@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.141.1",
+    "date": "2026-11-29",
+    "notes": "## Export window\n\n- In a short window, the Export window now scrolls down. Before, some exports were hidden off to the right."
+  },
+  {
     "version": "0.141.0",
     "date": "2026-11-25",
     "notes": "## No-go zones\n\n- QC mode now shows no-go zones, and the blocks inside them, outlined in red. They can't be changed there.\n- QC packages and shared projects include the zones. On a share link, only people who can edit change them.\n- Two copies of a project now merge their zones, rather than keeping one side's."
