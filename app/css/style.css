@@ -1139,7 +1139,9 @@ button.link:disabled { color: var(--faint); cursor: default; text-decoration: no
 .wzkeys { margin: 4px 0; }
 /* Export: the choices grouped by who they're for, the groups in two columns where there's room. */
 .exportdlg { width: min(780px, 92vw); }
-.expgroups { columns: 2 320px; column-gap: 12px; max-height: 70vh; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+/* Scroll in a wrapper: columns with a height limit grow sideways instead of down. */
+.expscroll { max-height: 70vh; overflow: hidden auto; margin: 0 -4px; padding: 0 4px; }
+.expgroups { columns: 2 320px; column-gap: 12px; }
 .expgroup { break-inside: avoid; padding: 4px 0 6px; }
 .mode-record .expgroup.record-only { display: block; }
 .expgroup h3 { margin: 0; }

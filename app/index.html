@@ -548,6 +548,7 @@ docker compose up -d --build</code></pre>
   <dialog id="exportDlg" class="updbox wizard exportdlg" aria-labelledby="exportTitle">
     <h2 id="exportTitle">Export</h2>
     <p id="exportAiWarn" class="menuwarn" role="status" hidden></p>
+    <div class="expscroll">
     <div class="expgroups" role="radiogroup" aria-labelledby="exportTitle">
       <section class="expgroup qc-export" aria-labelledby="expReviewer">
         <h3 id="expReviewer">For a reviewer</h3>
@@ -599,6 +600,7 @@ docker compose up -d --build</code></pre>
           <label class="wzcard"><input type="radio" name="expPick" value="exportBurn"><span><strong>Video with subtitles</strong><span class="dim">the script and timecode burnt into a copy of the video, to record or review against</span></span></label>
         </div>
       </section>
+    </div>
     </div>
     <div class="updbtns"><button id="exportGo" class="hl">Export</button><button id="exportCancel">Cancel</button></div>
   </dialog>
