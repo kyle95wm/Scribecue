@@ -212,7 +212,7 @@ try {
 
   await open(1100, 500);
   const stage = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);
-  report(stage >= 160, `the video keeps room at 1100 × 500 (${stage} px)`);
+  report(stage >= 200, `the video keeps room at 1100 × 500 (${stage} px)`);
 } catch (e) {
   failed = true;
   console.error(e.message);

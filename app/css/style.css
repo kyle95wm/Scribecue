@@ -36,6 +36,8 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
+  --headh: 44px; /* the header; slimmer in a short window, below */
+  --footh: 28px; /* the footer */
 }
 /* Appearance, from Settings. Amber, medium, dark and usual are the defaults above. */
 :root[data-accent="violet"] { --accent: var(--hl-violet); --accent-bg: rgba(185, 154, 255, 0.22); }
@@ -50,12 +52,16 @@
 :root[data-text-size="l"] { --list-text: 16px; --editor-text: 20px; }
 :root[data-text-size="xl"] { --list-text: 18px; --editor-text: 23px; }
 
+/* The header and footer. In a short window (640 px tall or less) they're slimmer, so the
+   video keeps more room. tlsize.js has the same heights. */
+@media (max-height: 640px) { :root { --headh: 36px; --footh: 22px; } }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) var(--tlh, clamp(110px, 30vh, 210px)) 28px;
+  grid-template-rows: var(--headh) minmax(0, 1fr) var(--tlh, clamp(110px, 30vh, 210px)) var(--footh);
   grid-template-columns: minmax(0, 1fr);
   background: var(--bg);
   color: var(--text);
@@ -550,6 +556,7 @@ body.floatdrag video { pointer-events: none; }
   background: var(--panel);
   border-top: 1px solid var(--line);
 }
+@media (max-height: 640px) { .transport { padding-top: 3px; padding-bottom: 3px; row-gap: 3px; } }
 .vwait { margin-left: 8px; font-size: 12px; }
 .clock { font: 600 15px var(--mono); white-space: nowrap; }
 button.clock { padding: 0; border: 0; background: none; color: inherit; }
@@ -840,7 +847,7 @@ textarea:disabled { opacity: 0.5; }
 #dialEdit[hidden] { display: none; }
 #dialWave { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Record mode: the chosen takes as clips, on a track of their own under the video's. */
-body.mode-record { grid-template-rows: 44px minmax(0, 1fr) var(--tlh, clamp(180px, 40vh, 290px)) 28px; }
+body.mode-record { grid-template-rows: var(--headh) minmax(0, 1fr) var(--tlh, clamp(180px, 40vh, 290px)) var(--footh); }
 .taketrack { position: relative; height: 84px; flex: none; border-top: 1px solid var(--line); touch-action: none; }
 #takeWave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .clipmenu { position: fixed; top: auto; right: auto; min-width: 220px; }
@@ -992,7 +999,7 @@ body.mode-record { grid-template-rows: 44px minmax(0, 1fr) var(--tlh, clamp(180p
    list and video. A job's slice stays until it ends; messages show under it. */
 .slices {
   position: fixed;
-  top: 44px;
+  top: var(--headh);
   left: 0;
   right: 0;
   z-index: 15;
@@ -1549,9 +1556,9 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 /* AI help drawer: slides in from the right, over the video side */
 .aidrawer {
   position: fixed;
-  top: 44px;
+  top: var(--headh);
   right: var(--rail); /* beside the side panels' icons */
-  bottom: calc(var(--tlh, clamp(110px, 30vh, 210px)) + 28px); /* above the timeline and footer, which stay in use while writing */
+  bottom: calc(var(--tlh, clamp(110px, 30vh, 210px)) + var(--footh)); /* above the timeline and footer, which stay in use while writing */
   width: min(420px, calc(100vw - var(--rail)));
   z-index: 40;
   display: flex;
