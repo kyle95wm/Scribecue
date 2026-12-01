@@ -612,8 +612,11 @@ Use this to bring blocks from other scripts into this one. For example:
   brings a hidden list back. With the Burnt in style, the text over the video keeps its size
   against the picture.
 - **Resize the timeline:** drag the bar above it. Double-click it for the usual height.
+- **Window size:** Scribecue needs a window at least 720 × 500 px inside the browser. In a
+  smaller one, a message says so. Zoom the page out (`Ctrl/Cmd+−`) to make room, such as in
+  split screen.
 - **Short windows:** the timeline starts smaller, and the header and footer get slimmer, so
-  the video keeps some room. Zooming the page out (`Ctrl/Cmd+−`) makes more.
+  the video keeps some room.
 - **Player controls:** the buttons under the video. Hover over one to see its key.
 - **Hide the text over the video:** click the last player control, or press `Shift+C`. Click
   it again to bring the text back. Exports aren't affected.

@@ -40,6 +40,7 @@ import { browserName, noticeItems, needsNotice, noticeTitle, isMobile, readProbl
 import { afterEdit, blockFromPlayhead, blockUnder, nudgeFor, nudges, NUDGE, takeFrom, stopAt, returnsToStart, scrubber, cleanLead, leadFrom } from './nav.js';
 import { readShare, shareFor, stepShare, widthOf, LIST_MIN, VIDEO_MIN } from './split.js';
 import { readHeight, heightOf, heightFor, stepHeight, leastHeight, mostHeight } from './tlsize.js';
+import { sizeWatcher, MIN_W, MIN_H } from './winsize.js';
 import { initTour, startTour, showLoop, maybeShowLoop, loopSeen } from './tour.js';
 import { initDockerTip } from './dockertip.js';
 import { initFfHelp, installSentence } from './ffhelp.js';
@@ -4034,6 +4035,20 @@ function setTlHeight(px, keep = true) {
 function fitTimeline() { setTlHeight(storedTl(), false); }
 fitTimeline();
 addEventListener('resize', fitTimeline);
+// A window smaller than Scribecue is made for: say so once, after the size settles, and how
+// to make room. Zooming out works where the window can't get bigger, as in split screen.
+{
+  const tooSmallNow = sizeWatcher();
+  let wait = 0;
+  const check = () => {
+    if (tooSmallNow(innerWidth, innerHeight)) toast(`This window is smaller than Scribecue is made for (${MIN_W} × ${MIN_H}). Make it bigger, or zoom out with ${IS_MAC ? '⌘' : 'Ctrl+'}−`);
+  };
+  addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(check, 600); });
+  // At start, after the other messages there have gone, so it isn't replaced (up to 30 s).
+  let tries = 0;
+  const atStart = () => { if (!toastEl.classList.contains('fade') && ++tries < 30) setTimeout(atStart, 1000); else check(); };
+  setTimeout(atStart, 2500);
+}
 {
   const bar = $('tlSplit');
   bar.addEventListener('pointerdown', (e) => {

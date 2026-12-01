@@ -1,7 +1,7 @@
 // Checks that Scribecue fits a short window, about 900 × 500 px, in headless Chrome. Every
 // dialog, drawer, menu, tour card and tooltip must stay inside the window, scroll downwards
 // rather than sideways, and leave the page where it was. At 900 × 500 and 1100 × 500 the
-// video must keep some room.
+// video must keep some room, and at 720 × 600 nothing may be cut off.
 // See "Short windows" in AGENTS.md.
 // Usage: node scripts/fit-check.mjs   (CHROME=/path/to/chrome to choose the browser)
 import { spawn, execFileSync } from 'node:child_process';
@@ -215,6 +215,22 @@ try {
   await open(900, 500);
   const narrow = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);
   report(narrow >= 160, `the video keeps room at 900 × 500 (${narrow} px)`);
+
+  // The narrowest window Scribecue fits: nothing cut off at the right of its part of the
+  // window, such as an indicator under the side bar, and no sideways scrolling.
+  await open(720, 600);
+  const cutoff = await js(`(() => {
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    const parts = 'header, .right, .rail, .timeline, footer';
+    const cut = [...document.querySelectorAll(parts.split(', ').map((p) => p + ' *').join(', '))].filter((e) => {
+      if (e.children.length || !e.getClientRects().length || e.closest('[hidden], .aidrawer')) return false;
+      const r = e.getBoundingClientRect(), part = e.closest(parts).getBoundingClientRect();
+      return r.width && r.right > Math.min(part.right, innerWidth) + 1;
+    }).map((e) => e.id ? '#' + e.id : (e.textContent.trim() || e.tagName.toLowerCase()).slice(0, 16));
+    if (document.scrollingElement.scrollWidth > innerWidth + 1) cut.unshift('the page scrolls sideways');
+    return [...new Set(cut)];
+  })()`);
+  report(!cutoff.length, `nothing is cut off at 720 × 600${cutoff.length ? ': ' + cutoff.join(', ') : ''}`);
 
   await open(1100, 500);
   const stage = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);
