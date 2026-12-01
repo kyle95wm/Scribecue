@@ -35,7 +35,8 @@ scripts/check.sh
 ```
 
 - It must end with "All checks passed". Fix any failure first. Don't commit around it.
-- Without Docker, run `scripts/check.sh --no-docker`, and say the Docker checks were skipped.
+- Without Docker, run `scripts/check.sh --no-docker`. It ends with "All checks passed (without
+  Docker)". Say the Docker checks were skipped.
 - The same checks run on GitHub for every pull request. Check they pass there too.
 - When adding a feature or fixing a bug, add or update tests in `tests/`, where the code can
   be tested without a browser.

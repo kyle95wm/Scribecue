@@ -28,7 +28,7 @@ node scripts/picker-check.mjs
 echo '== Short windows in Chrome'
 node scripts/fit-check.mjs
 
-[ "${1:-}" = "--no-docker" ] && { echo 'Skipped Docker checks'; exit 0; }
+[ "${1:-}" = "--no-docker" ] && { echo 'Skipped Docker checks'; echo 'All checks passed (without Docker)'; exit 0; }
 
 echo '== Docker Compose file'
 COMPOSE_PROFILES=piper,whisper,kokoro,ollama,ffmpeg docker compose config --quiet
