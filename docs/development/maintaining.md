@@ -111,7 +111,8 @@ To release, once the maintainer says yes:
    `scripts/check.sh`, then commit as "Release X.Y.Z" and push `dev`.
 3. Fast-forward `main` to it: `git push origin dev:main`. If that's refused, `main` has
    something `dev` hasn't: stop and say so. Pushing the release commit to `main` publishes
-   the web version to GitHub Pages.
+   the web version to GitHub Pages. Then bring the local `main` up to date too:
+   `git fetch origin main:main`. The push doesn't move it.
 4. Run `gh release create vX.Y.Z --target main --title "Scribecue X.Y.Z" --notes-file <(node scripts/release-notes.mjs X.Y.Z)`.
 5. Check that `https://api.github.com/repos/kyle95wm/Scribecue/releases/latest` returns
    the new tag, that the "Publish web app" workflow ran, and that
