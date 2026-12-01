@@ -592,7 +592,9 @@ button.clock { padding: 0; border: 0; background: none; color: inherit; }
 .ctrls .i-pause, .ctrls.playing .i-play { display: none; }
 .ctrls.playing .i-pause { display: inline; }
 .ctrlsep { width: 1px; height: 16px; margin: 0 4px; background: var(--line); }
-#ind { display: flex; flex-shrink: 0; margin-left: auto; gap: 6px; font: 12px var(--mono); }
+/* The indicators move to their own line when the row is full, and wrap there in a narrow
+   window, rather than running under the side bar. */
+#ind { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; margin-left: auto; gap: 4px 6px; font: 12px var(--mono); }
 #ind button {
   white-space: nowrap;
   padding: 1px 8px;
