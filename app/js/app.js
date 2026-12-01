@@ -9204,9 +9204,19 @@ function toggleMenu(menu, open = menu.hidden) {
   closeMenus();
   if (!open) return;
   menu.hidden = false;
+  fitMenu(menu);
   menu.previousElementSibling.setAttribute('aria-expanded', 'true');
   [...menu.querySelectorAll('[role="menuitem"]')].find((b) => b.offsetParent)?.focus();
 }
+// Never taller than the window: the menu scrolls inside, so every item can be reached and
+// the page doesn't move when the keys go down to one.
+function fitMenu(menu) {
+  menu.style.maxHeight = '';
+  menu.style.maxHeight = Math.max(120, innerHeight - menu.getBoundingClientRect().top - 8) + 'px';
+}
+// What each File item does shows as its tooltip; screen readers hear it after the name.
+for (const b of $('fileMenu').querySelectorAll('[data-tip]')) b.setAttribute('aria-description', b.dataset.tip);
+addEventListener('resize', () => { for (const m of document.querySelectorAll('.navwrap > .navmenu:not([hidden])')) fitMenu(m); });
 // A menu's button is just before it. The take menu on the timeline has none.
 const menuBtn = (m) => (m.previousElementSibling?.hasAttribute('aria-haspopup') ? m.previousElementSibling : null);
 function closeMenus() {

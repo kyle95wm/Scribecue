@@ -52,18 +52,21 @@
       <span class="navwrap file-wrap">
         <button data-act="fileMenu" id="fileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="fileMenu">File <span class="caret" aria-hidden="true">▾</span></button>
         <div class="navmenu filemenu" id="fileMenu" role="menu" aria-labelledby="fileBtn" hidden>
-          <button role="menuitem" data-act="newProject" class="not-qc not-record"><span><strong>New…</strong><span class="dim">a new project, or the next episode</span></span></button>
-          <button role="menuitem" data-act="openSubs"><span><strong>Open…</strong><span class="dim">a project, a script (SRT or VTT), or video or audio</span></span><kbd><span class="mod"></span>O</kbd></button>
-          <button role="menuitem" data-act="addScript" class="not-qc not-record"><span><strong>Add a script…</strong><span class="dim">episodes or other scripts, each where it starts in this video</span></span><span data-keys="addScript"><kbd>⌥⇧M</kbd></span></button>
-          <button role="menuitem" data-act="importZones" class="not-qc not-record"><span><strong>Import no-go zones…</strong><span class="dim">a broadcaster’s segment list: no blocks between segments</span></span><span data-keys="importZones"><kbd>⌥⇧N</kbd></span></button>
-          <button role="menuitem" data-act="recents" id="recentsItem"><span><strong>Recents…</strong><span class="dim">projects, packages and recording files opened or saved lately</span></span><span data-keys="recents"><kbd>⌥⇧R</kbd></span></button>
-          <button role="menuitem" data-act="openDrive" id="openDriveItem" hidden><span><strong>Open from Google Drive…</strong><span class="dim">a project you saved to Drive, on any computer</span></span><span data-keys="openDrive"><kbd>⌥⇧G</kbd></span></button>
-          <button role="menuitem" data-act="sharedProjects" id="sharedBtn" class="not-record" hidden><span><strong>Shared projects…</strong><span class="dim">open one kept in this browser again, without its link</span></span></button>
-          <button role="menuitem" data-act="saveProject"><span><strong>Save</strong><span class="dim">blocks, settings and where you were</span></span><kbd><span class="mod"></span>S</kbd></button>
-          <button role="menuitem" data-act="saveProjectAs"><span><strong>Save as…</strong><span class="dim">the project as a new file</span></span><kbd><span class="mod"></span>⇧S</kbd></button>
-          <button role="menuitem" data-act="saveDrive" id="saveDriveItem" class="not-record" hidden><span><strong>Save to Google Drive</strong><span class="dim">keep the project in your Drive, to open on any computer</span></span><span data-keys="saveDrive"><kbd>⌥⇧U</kbd></span></button>
-          <button role="menuitem" data-act="exportDialog" class="export-item"><span><strong>Export…</strong><span class="dim">a file to hand on: a package, audio, the script or a video</span></span><span data-keys="exportDialog"><kbd>⌥⇧E</kbd></span></button>
-          <button role="menuitem" data-act="closeProject"><span><strong>Close</strong><span class="dim">the project and the video, for different work</span></span><span data-keys="closeProject"><kbd>⌥⇧W</kbd></span></button>
+          <button role="menuitem" data-tip="A new project, or the next episode" data-act="newProject" class="not-qc not-record"><span>New…</span></button>
+          <button role="menuitem" data-tip="A project, a script (SRT or VTT), or video or audio" data-act="openSubs"><span>Open…</span><kbd><span class="mod"></span>O</kbd></button>
+          <button role="menuitem" data-tip="Projects, packages and recording files opened or saved lately" data-act="recents" id="recentsItem"><span>Recents…</span><span data-keys="recents"><kbd>⌥⇧R</kbd></span></button>
+          <button role="menuitem" data-tip="A project you saved to Drive, on any computer" data-act="openDrive" id="openDriveItem" hidden><span>Open from Google Drive…</span><span data-keys="openDrive"><kbd>⌥⇧G</kbd></span></button>
+          <button role="menuitem" data-tip="Open one kept in this browser again, without its link" data-act="sharedProjects" id="sharedBtn" class="not-record" hidden><span>Shared projects…</span></button>
+          <hr class="menusep not-qc not-record">
+          <button role="menuitem" data-tip="Episodes or other scripts, each where it starts in this video" data-act="addScript" class="not-qc not-record"><span>Add a script…</span><span data-keys="addScript"><kbd>⌥⇧M</kbd></span></button>
+          <button role="menuitem" data-tip="A broadcaster’s segment list: no blocks between segments" data-act="importZones" class="not-qc not-record"><span>Import no-go zones…</span><span data-keys="importZones"><kbd>⌥⇧N</kbd></span></button>
+          <hr class="menusep">
+          <button role="menuitem" data-tip="Blocks, settings and where you were" data-act="saveProject"><span>Save</span><kbd><span class="mod"></span>S</kbd></button>
+          <button role="menuitem" data-tip="The project as a new file" data-act="saveProjectAs"><span>Save as…</span><kbd><span class="mod"></span>⇧S</kbd></button>
+          <button role="menuitem" data-tip="Keep the project in your Drive, to open on any computer" data-act="saveDrive" id="saveDriveItem" class="not-record" hidden><span>Save to Google Drive</span><span data-keys="saveDrive"><kbd>⌥⇧U</kbd></span></button>
+          <hr class="menusep">
+          <button role="menuitem" data-tip="A file to hand on: a package, audio, the script or a video" data-act="exportDialog" class="export-item"><span>Export…</span><span data-keys="exportDialog"><kbd>⌥⇧E</kbd></span></button>
+          <button role="menuitem" data-tip="The project and the video, for different work" data-act="closeProject"><span>Close</span><span data-keys="closeProject"><kbd>⌥⇧W</kbd></span></button>
         </div>
       </span>
       <span id="qcPermission" class="autotag qc-only" aria-live="polite">Comments only</span>

@@ -138,3 +138,14 @@ test('each row in the block list fills its number, times and length by name, not
   assert.doesNotMatch(fill, /\[n, t, d\] = r\.children\[0\]\.children/);
   for (const k of ['n', 't', 'd']) assert.match(fill, new RegExp(`${k} = rh\\.querySelector\\('\\.${k}'\\)`));
 });
+
+test('the File menu fits a short window: one line an item, and it scrolls inside', () => {
+  const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../app/css/style.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app/js/app.js', import.meta.url), 'utf8');
+  const file = html.slice(html.indexOf('id="fileMenu"'), html.indexOf('</div>', html.indexOf('id="fileMenu"')));
+  assert.ok(!file.includes('class="dim"'), 'no explanation lines under the items');
+  for (const item of file.match(/<button role="menuitem"[^>]*>/g)) assert.match(item, /data-tip="[^"]+"/, `${item} has no tooltip`);
+  assert.match(css, /\.navwrap > \.navmenu \{ overflow-y: auto;/);
+  assert.match(app, /function fitMenu\(menu\)/);
+});
