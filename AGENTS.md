@@ -103,6 +103,23 @@ the nearest existing part and reuse how it does it.
 - If something truly needs a new style or token, add it to `style.css` with the others, and
   say so.
 
+### Short windows
+
+People use Scribecue on laptops, with browser tabs and a bookmarks bar taking room. The
+Export window (#149) and the File menu (#150) both broke in short windows.
+
+- Anything that opens over the page has to fit a page about 900 × 500 px. That covers
+  menus, dialogs, drawers, popovers and tooltips.
+- When it's taller than the window, it scrolls inside, downwards. It never runs off the
+  window, scrolls sideways or moves the page.
+- Menu items are one line: the name and its key. Put any explanation in a tooltip
+  (`data-tip`), not under the name.
+- When adding an item to a menu or a dialog, check the whole thing still fits.
+- Check it by eye at about 900 × 500 as well as full size, with every optional item
+  showing, such as the Google Drive items.
+- Reach the last item with the arrow keys and with Tab. The page and the header must not
+  move.
+
 ## Where things go
 
 Every part of the window has a job. Put a new feature in the part whose job it fits. Don't
