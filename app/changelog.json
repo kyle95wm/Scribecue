@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.141.3",
+    "date": "2026-12-01",
+    "notes": "## Short windows\n\n- In a short window, the timeline starts smaller, so the video keeps room.\n- Drag the bar above the timeline to make it taller or shorter. Double-click the bar for the usual height.\n- The guide window’s tabs wrap onto a second line, rather than scrolling sideways."
+  },
+  {
     "version": "0.141.2",
     "date": "2026-12-01",
     "notes": "## File menu\n\n- The File menu fits a short window. Each item is one line, and what it does shows when you rest on it.\n- Dividers group the items, and Recents sits beside Open.\n- If the window is still too short, the menu scrolls. Before, Export could be out of reach, and the arrow keys made the page jump."
