@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.142.1",
+    "date": "2026-12-01",
+    "notes": "## Narrow windows\n\n- In a narrow window, the settings under the video wrap onto a second line. Before, REPLAY could slide under the side icons.\n- Scribecue is made for a window at least 720 × 500. In a smaller one, a message says so. Zoom out (Ctrl/Cmd+−) to make room, such as in split screen.\n- Messages wrap onto a second line rather than being cut off."
+  },
+  {
     "version": "0.142.0",
     "date": "2026-12-01",
     "notes": "## Short windows\n\n- In a narrow window, the list stays beside the video, so the picture keeps its size. It only goes under the video when the window is taller than it is wide.\n- In a window 640 px tall or less, the header and footer are slimmer, so the video gets more room.\n- Comments, Bookmarks and AI help now end where the timeline starts. In a short window they scroll, so Send is always in reach.\n- Tour cards fit a short window. Their text scrolls, and Back and Next stay in view."
