@@ -611,8 +611,9 @@ Use this to bring blocks from other scripts into this one. For example:
   to hide the list. Double-click it for the usual width. Typing in a block or pressing `/`
   brings a hidden list back. With the Burnt in style, the text over the video keeps its size
   against the picture.
-- **Resize the timeline:** drag the bar above it. Double-click it for the usual height. In a
-  short window the timeline starts smaller, so the video keeps some room.
+- **Resize the timeline:** drag the bar above it. Double-click it for the usual height.
+- **Short windows:** the timeline starts smaller, and the header and footer get slimmer, so
+  the video keeps some room. Zooming the page out (`Ctrl/Cmd+−`) makes more.
 - **Player controls:** the buttons under the video. Hover over one to see its key.
 - **Hide the text over the video:** click the last player control, or press `Shift+C`. Click
   it again to bring the text back. Exports aren't affected.

@@ -2,7 +2,9 @@
 // shrinks, so the video and the list keep some room. Dragging the bar above it sets a height,
 // in px, which holds until the window is too short for it. null is the usual height.
 
-export const CHROME = 44 + 28; // px: the header and the footer
+// px: the header and the footer, slimmer in a window 640 px tall or less, as in style.css.
+export const SHORT = 640;
+export const chromeHeight = (winH) => (winH <= SHORT ? 36 + 22 : 44 + 28);
 export const MAIN_MIN = 200; // px always left for the list and the video
 export const SNAP = 12; // px: this close to the usual height, it snaps back to it
 export const STEP = 20; // px moved by one arrow key
@@ -14,7 +16,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export const leastHeight = (record = false) => pick('least', record);
 // The tallest it can be in a window `winH` tall.
-export const mostHeight = (winH, record = false) => Math.max(leastHeight(record), winH - CHROME - MAIN_MIN);
+export const mostHeight = (winH, record = false) => Math.max(leastHeight(record), winH - chromeHeight(winH) - MAIN_MIN);
 
 // The usual height, as the CSS has it: a share of the window, at most 210 px (290 in Record).
 export const usualHeight = (winH, record = false) =>
