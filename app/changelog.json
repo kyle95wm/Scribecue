@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.141.2",
+    "date": "2026-12-01",
+    "notes": "## File menu\n\n- The File menu fits a short window. Each item is one line, and what it does shows when you rest on it.\n- Dividers group the items, and Recents sits beside Open.\n- If the window is still too short, the menu scrolls. Before, Export could be out of reach, and the arrow keys made the page jump."
+  },
+  {
     "version": "0.141.1",
     "date": "2026-11-29",
     "notes": "## Export window\n\n- In a short window, the Export window now scrolls down. Before, some exports were hidden off to the right."
