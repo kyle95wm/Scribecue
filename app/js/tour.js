@@ -153,6 +153,7 @@ function place() {
   const hole = $('tourHole'), card = $('tourCard');
   $('tourTitle').textContent = typeof s.title === 'function' ? s.title(mode) : s.title;
   $('tourText').textContent = s.text(mode, { setupNext: !!state.then });
+  $('tourText').scrollTop = 0;
   $('tourStep').textContent = state.single ? '' : `${k + 1} of ${steps.length}`;
   $('tourSkip').hidden = !!state.single;
   $('tourBack').hidden = k === 0;
@@ -162,8 +163,8 @@ function place() {
   if (!el) {
     hole.hidden = true;
     $('tour').classList.add('dim');
-    card.style.left = `${Math.max(16, (vw - card.offsetWidth) / 2)}px`;
-    card.style.top = `${Math.max(16, (vh - card.offsetHeight) / 2)}px`;
+    card.style.left = `${Math.max(8, (vw - card.offsetWidth) / 2)}px`;
+    card.style.top = `${Math.max(8, (vh - card.offsetHeight) / 2)}px`;
     return;
   }
   $('tour').classList.remove('dim');
@@ -176,7 +177,7 @@ function place() {
   const cw = card.offsetWidth, ch = card.offsetHeight;
   let top = y + h + gap;
   if (top + ch > vh - 8) top = y - gap - ch;
-  if (top < 8) top = Math.min(vh - ch - 8, y + 16);
+  if (top < 8) top = Math.max(8, Math.min(vh - ch - 8, y + 16));
   const left = Math.min(Math.max(8, x + w / 2 - cw / 2), vw - cw - 8);
   card.style.left = `${left}px`;
   card.style.top = `${top}px`;

@@ -1638,6 +1638,10 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  /* In a short window the text scrolls, and Back and Next stay in view. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
 }
 .tourcard h2 { margin: 6px 0 6px; font-size: 17px; }
 .tourcard p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
@@ -1663,7 +1667,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .keychip:hover { border-color: var(--bad); }
 .keyadd { font-size: 12px; padding: 2px 8px; }
 .keyadd.on { border-color: var(--accent); color: var(--accent); }
-#tourText { white-space: pre-line; }
+#tourText { white-space: pre-line; min-height: 3em; overflow-y: auto; overscroll-behavior: contain; }
 #wzWebPiper[hidden] { display: none; }
 #wzWebPiper .dimmed { opacity: 0.5; }
 /* a small "Recommended" label, such as on Piper voices */
