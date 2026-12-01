@@ -55,7 +55,7 @@ html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) 210px 28px;
+  grid-template-rows: 44px minmax(0, 1fr) var(--tlh, clamp(110px, 30vh, 210px)) 28px;
   grid-template-columns: minmax(0, 1fr);
   background: var(--bg);
   color: var(--text);
@@ -276,6 +276,32 @@ body.listhidden.swapped .splitter .grip { left: -14px; border-right: 0; border-r
 .splitter:hover::before, .splitter.drag::before { background: linear-gradient(90deg, transparent 4px, var(--faint) 4px, var(--faint) 6px, transparent 6px); }
 .splitter.drag::before { background: linear-gradient(90deg, transparent 4px, var(--accent) 4px, var(--accent) 6px, transparent 6px); }
 body.splitting, body.splitting * { cursor: col-resize !important; user-select: none; }
+/* The bar above the timeline: drag it to make the timeline taller or shorter. It sits on the
+   line between the video and the timeline, in the timeline's row, so nothing clips it. */
+body > header { grid-row: 1; }
+body > main { grid-row: 2; }
+body > .timeline { grid-row: 3; grid-column: 1; }
+body > footer { grid-row: 4; }
+.tlsplit { grid-row: 3; grid-column: 1; align-self: start; position: relative; z-index: 4; height: 0; outline: none; }
+.tlsplit::before { content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 10px; cursor: row-resize; }
+.tlsplit .grip {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 26px;
+  margin-left: -13px;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel2) radial-gradient(circle, var(--faint) 1px, transparent 1.5px) center / 5px 4px;
+  cursor: row-resize;
+}
+.tlsplit:hover .grip, .tlsplit.drag .grip { border-color: var(--faint); background-color: var(--raise); }
+.tlsplit:focus-visible .grip, .tlsplit.drag .grip { border-color: var(--accent); }
+.tlsplit:hover::before { background: linear-gradient(180deg, transparent 4px, var(--faint) 4px, var(--faint) 6px, transparent 6px); }
+.tlsplit.drag::before { background: linear-gradient(180deg, transparent 4px, var(--accent) 4px, var(--accent) 6px, transparent 6px); }
+body.tlsizing, body.tlsizing * { cursor: row-resize !important; user-select: none; }
+body.tlsizing video { pointer-events: none; }
 body.splitting video { pointer-events: none; }
 .stage {
   position: relative;
@@ -814,7 +840,7 @@ textarea:disabled { opacity: 0.5; }
 #dialEdit[hidden] { display: none; }
 #dialWave { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Record mode: the chosen takes as clips, on a track of their own under the video's. */
-body.mode-record { grid-template-rows: 44px minmax(0, 1fr) 290px 28px; }
+body.mode-record { grid-template-rows: 44px minmax(0, 1fr) var(--tlh, clamp(180px, 40vh, 290px)) 28px; }
 .taketrack { position: relative; height: 84px; flex: none; border-top: 1px solid var(--line); touch-action: none; }
 #takeWave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .clipmenu { position: fixed; top: auto; right: auto; min-width: 220px; }
@@ -1201,6 +1227,8 @@ body.blocked > :not(.blocker) { display: none !important; }
 .guidetabs { display: flex; gap: 6px; padding: 0 20px 10px; border-bottom: 1px solid var(--line); margin: 0;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .guidetabs button { white-space: nowrap; flex-shrink: 0; }
+/* In a narrow window the tabs wrap onto another line, rather than hiding off to the side. */
+.guidetabs { flex-wrap: wrap; overflow-x: visible; }
 .guidetabs button.on { border-color: var(--accent); color: var(--accent); }
 .guide { flex: 1; overflow: auto; padding: 8px 24px 24px; line-height: 1.55; }
 .guide h2 { font-size: 20px; margin: 22px 0 8px; }

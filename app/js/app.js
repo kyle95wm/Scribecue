@@ -39,6 +39,7 @@ import { canMux } from './muxplan.js';
 import { browserName, noticeItems, needsNotice, noticeTitle, isMobile, readProblem } from './browser.js';
 import { afterEdit, blockFromPlayhead, blockUnder, nudgeFor, nudges, NUDGE, takeFrom, stopAt, returnsToStart, scrubber, cleanLead, leadFrom } from './nav.js';
 import { readShare, shareFor, stepShare, widthOf, LIST_MIN, VIDEO_MIN } from './split.js';
+import { readHeight, heightOf, heightFor, stepHeight, leastHeight, mostHeight } from './tlsize.js';
 import { initTour, startTour, showLoop, maybeShowLoop, loopSeen } from './tour.js';
 import { initDockerTip } from './dockertip.js';
 import { initFfHelp, installSentence } from './ffhelp.js';
@@ -4014,6 +4015,67 @@ splitter.addEventListener('keydown', (e) => {
   e.stopPropagation();
   setListShare(share);
 });
+// The bar above the timeline: drag it to make the timeline taller or shorter. Double-click
+// or Enter brings back the usual height, which shrinks in a short window. Remembered, with
+// Record mode's apart, since its timeline has the takes too.
+function tlKey() { return S.mode === 'record' ? 'scribecue.recordTimelineHeight' : 'scribecue.timelineHeight'; }
+function storedTl() { try { return readHeight(localStorage.getItem(tlKey())); } catch { return null; } }
+function setTlHeight(px, keep = true) {
+  const bar = $('tlSplit'), rec = S.mode === 'record', h = heightOf(px, innerHeight, rec);
+  document.body.style.setProperty('--tlh', `${h}px`);
+  bar.setAttribute('aria-valuemin', String(leastHeight(rec)));
+  bar.setAttribute('aria-valuemax', String(mostHeight(innerHeight, rec)));
+  bar.setAttribute('aria-valuenow', String(h));
+  bar.setAttribute('aria-valuetext', px === null ? 'Usual height' : `Timeline ${h} pixels tall`);
+  tlDirty = true;
+  if (keep) try { localStorage.setItem(tlKey(), px === null ? '' : String(px)); } catch { /* ignore */ }
+}
+// After the window changes size or the mode changes.
+function fitTimeline() { setTlHeight(storedTl(), false); }
+fitTimeline();
+addEventListener('resize', fitTimeline);
+{
+  const bar = $('tlSplit');
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('drag');
+    document.body.classList.add('tlsizing');
+    const bottom = $('tl').getBoundingClientRect().bottom, rec = S.mode === 'record';
+    let y = e.clientY, frame = 0;
+    const move = (ev) => {
+      y = ev.clientY;
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; setTlHeight(heightFor(bottom - y, innerHeight, rec), false); });
+    };
+    const end = () => {
+      cancelAnimationFrame(frame);
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', end);
+      bar.classList.remove('drag');
+      document.body.classList.remove('tlsizing');
+      setTlHeight(heightFor(bottom - y, innerHeight, rec));
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+  });
+  bar.addEventListener('dblclick', () => { setTlHeight(null); toast('Timeline back to its usual height'); });
+  bar.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const rec = S.mode === 'record';
+    let px;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') px = stepHeight(storedTl(), e.key === 'ArrowUp' ? 1 : -1, innerHeight, rec);
+    else if (e.key === 'Enter' || e.key === ' ') px = null;
+    else if (e.key === 'Home') px = mostHeight(innerHeight, rec);
+    else if (e.key === 'End') px = leastHeight(rec);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    setTlHeight(px);
+  });
+}
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
   // older path for browsers that refuse the async clipboard API
@@ -5411,6 +5473,7 @@ function setMode(m, quiet = false) {
   // Record mode belongs to an open recording file, so it isn't what the next visit starts in.
   if (m !== 'record') try { localStorage.setItem('scribecue.mode', m); } catch { /* ignore */ }
   document.body.classList.toggle('mode-record', m === 'record');
+  fitTimeline();
   document.body.classList.toggle('mode-write', m === 'write');
   document.body.classList.toggle('mode-transcribe', m === 'transcribe');
   for (const b of document.querySelectorAll('#modeSw button')) {

@@ -608,9 +608,11 @@ Use this to bring blocks from other scripts into this one. For example:
 - **Side panels:** Comments, Bookmarks and AI help open from the icons at the right edge.
   Point at one for its name. Click it again to close it.
 - **Resize the video:** drag the bar between the list and the video. Drag it to the edge
-  to hide the list, and double-click it to go back to the usual width. Typing in a block or
-  pressing `/` brings a hidden list back. With the Burnt in style, the text over the video keeps
-  its size against the picture.
+  to hide the list. Double-click it for the usual width. Typing in a block or pressing `/`
+  brings a hidden list back. With the Burnt in style, the text over the video keeps its size
+  against the picture.
+- **Resize the timeline:** drag the bar above it. Double-click it for the usual height. In a
+  short window the timeline starts smaller, so the video keeps some room.
 - **Player controls:** the buttons under the video. Hover over one to see its key.
 - **Hide the text over the video:** click the last player control, or press `Shift+C`. Click
   it again to bring the text back. Exports aren't affected.
