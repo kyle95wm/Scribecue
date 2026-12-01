@@ -23,6 +23,8 @@ const SETTINGS = [
   ['videoText', 'text', 'Display'],
   ['swapped', 'text', 'Display'],
   ['listWidth', 'text', 'Display'],
+  ['timelineHeight', 'text', 'Display'],
+  ['recordTimelineHeight', 'text', 'Display'],
   ['appearance', 'json', 'Appearance'],
   ['floatVideo', 'text', 'Appearance'],
   ['offset', 'text', 'Transcribing'],
