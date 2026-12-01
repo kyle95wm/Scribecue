@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.142.0",
+    "date": "2026-12-01",
+    "notes": "## Short windows\n\n- In a narrow window, the list stays beside the video, so the picture keeps its size. It only goes under the video when the window is taller than it is wide.\n- In a window 640 px tall or less, the header and footer are slimmer, so the video gets more room.\n- Comments, Bookmarks and AI help now end where the timeline starts. In a short window they scroll, so Send is always in reach.\n- Tour cards fit a short window. Their text scrolls, and Back and Next stay in view."
+  },
+  {
     "version": "0.141.3",
     "date": "2026-12-01",
     "notes": "## Short windows\n\n- In a short window, the timeline starts smaller, so the video keeps room.\n- Drag the bar above the timeline to make it taller or shorter. Double-click the bar for the usual height.\n- The guide window’s tabs wrap onto a second line, rather than scrolling sideways."
