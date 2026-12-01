@@ -56,6 +56,9 @@ Run `scripts/check.sh` before every commit, push, pull request or release, as in
   Docker checks were skipped.
 - After pushing or opening a pull request, check the "Checks" workflow passed on GitHub
   (`gh run list --limit 1`, or the pull request's checks). Say if it failed.
+- In a cloud session, `gh run list` and other `gh pr` or `gh run` commands may be blocked.
+  Use the REST API instead:
+  `gh api 'repos/kyle95wm/Scribecue/actions/runs?per_page=1' --jq '.workflow_runs[0] | .name + " " + .status + " " + (.conclusion // "")'`.
 - If a check couldn't run, such as the Chrome checks or `scripts/slow-chromium.sh`, say
   so in the pull request.
 
