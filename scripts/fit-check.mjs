@@ -1,6 +1,7 @@
 // Checks that Scribecue fits a short window, about 900 × 500 px, in headless Chrome. Every
-// dialog, drawer, menu, tour card and tooltip must stay inside the window, scroll downwards rather than
-// sideways, and leave the page where it was. At 1100 × 500 the video must keep some room.
+// dialog, drawer, menu, tour card and tooltip must stay inside the window, scroll downwards
+// rather than sideways, and leave the page where it was. At 900 × 500 and 1100 × 500 the
+// video must keep some room.
 // See "Short windows" in AGENTS.md.
 // Usage: node scripts/fit-check.mjs   (CHROME=/path/to/chrome to choose the browser)
 import { spawn, execFileSync } from 'node:child_process';
@@ -209,6 +210,11 @@ try {
   await open(900, 500);
   const more = await js(AUDIT_MORE);
   report(!more.length, `drawers, Settings, the tour, menus and tooltips fit 900 × 500${more.length ? ':\n       ' + more.join('\n       ') : ''}`);
+
+  // A narrow, short window keeps the list beside the video, so the picture has room.
+  await open(900, 500);
+  const narrow = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);
+  report(narrow >= 160, `the video keeps room at 900 × 500 (${narrow} px)`);
 
   await open(1100, 500);
   const stage = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);

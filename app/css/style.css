@@ -1102,7 +1102,10 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; f
 dt { white-space: nowrap; color: var(--dim); }
 dd { margin: 0; }
 
-@media (max-width: 900px) {
+/* A narrow window puts the list under the video only when it's taller than it is wide (by
+   4 to 3 or more). In a landscape window the video row would be left with little more than
+   its controls: at 900 × 500 the picture is 48 px tall under the list, 200 px beside it. */
+@media (max-width: 900px) and (max-aspect-ratio: 3/4) {
   main, body.swapped main { grid-template-columns: minmax(0, 1fr) var(--rail); grid-template-rows: 40% minmax(0, 1fr); }
   .right, .listwrap { grid-column: 1; }
   .rail, body.swapped .rail { grid-column: 2; grid-row: 1 / -1; }
@@ -1110,6 +1113,8 @@ dd { margin: 0; }
   .splitter { display: none; }
   .listwrap, body.swapped .listwrap { order: 0; border-right: 0; border-left: 0; border-top: 1px solid var(--line); }
   body.listhidden .listwrap { visibility: visible; }
+}
+@media (max-width: 900px) {
   nav button kbd, .hint, .mode-record .hint.record-only { display: none; }
   .cols { grid-template-columns: 1fr; }
 }
