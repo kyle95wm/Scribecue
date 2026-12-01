@@ -1,5 +1,5 @@
 // Checks that Scribecue fits a short window, about 900 × 500 px, in headless Chrome. Every
-// dialog and the File menu must stay inside the window, scroll downwards rather than
+// dialog, drawer, menu, tour card and tooltip must stay inside the window, scroll downwards rather than
 // sideways, and leave the page where it was. At 1100 × 500 the video must keep some room.
 // See "Short windows" in AGENTS.md.
 // Usage: node scripts/fit-check.mjs   (CHROME=/path/to/chrome to choose the browser)
@@ -61,6 +61,115 @@ const AUDIT = `(() => {
   return out;
 })()`;
 
+// The rest of what opens over the page: the drawers, each section of Settings, the tour's
+// cards, the right-click menus and the tallest tooltip. Runs in the page.
+const AUDIT_MORE = `(async () => {
+  const W = innerWidth, H = innerHeight, out = [];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sideways = (root) => [...root.querySelectorAll('*')].find((e) => e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX));
+  const outside = (r) => r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1;
+  const page = () => document.scrollingElement.scrollTop || document.scrollingElement.scrollLeft;
+  const focusable = (root) => [...root.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')].filter((e) => !e.disabled && e.getClientRects().length);
+  // Its last control can be reached: focused, it scrolls into sight inside the window.
+  const reach = (root, what) => {
+    const last = focusable(root).at(-1);
+    if (!last) return;
+    last.focus();
+    if (page()) out.push('reaching the last control in ' + what + ' moved the page');
+    const r = last.getBoundingClientRect(), box = root.getBoundingClientRect();
+    if (outside(r) || r.bottom > box.bottom + 1 || r.top < box.top - 1) out.push('the last control in ' + what + ' is out of reach (' + (last.id || last.textContent.trim().slice(0, 20)) + ' at ' + Math.round(r.top) + '–' + Math.round(r.bottom) + ' px)');
+    last.blur();
+  };
+  // Something cut off at its right edge, with no way to scroll to it.
+  const cut = (root) => {
+    const edge = root.getBoundingClientRect().right + 1;
+    return [...root.querySelectorAll('*')].find((e) => {
+      if (!e.getClientRects().length || e.getBoundingClientRect().right <= edge) return false;
+      for (let a = e.parentElement; a && a !== root; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) return false;
+      return true;
+    });
+  };
+  const check = (el, what) => {
+    if (outside(el.getBoundingClientRect())) out.push(what + ' runs off the window');
+    if (sideways(el)) out.push(what + ' scrolls sideways');
+    const c = cut(el);
+    if (c) out.push(what + ' cuts off ' + (c.id ? '#' + c.id : c.tagName.toLowerCase() + '.' + c.className) + ' at its right');
+    reach(el, what);
+  };
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+
+  // Drawers, from the side bar.
+  for (const b of document.querySelectorAll('#rail button[aria-controls]')) {
+    if (!b.getClientRects().length) continue;
+    for (const x of document.querySelectorAll('dialog[open]')) x.close(); // such as the update check's, which opens late
+    const d = document.getElementById(b.getAttribute('aria-controls'));
+    b.click();
+    await wait(300);
+    if (d.hidden) { out.push(d.getAttribute('aria-label') + ' did not open'); continue; }
+    for (const el of d.querySelectorAll('[hidden]')) el.hidden = false; // every optional part
+    await wait(50);
+    check(d, 'the ' + d.getAttribute('aria-label') + ' drawer');
+    const log = d.querySelector('.ailog');
+    if (log && log.getBoundingClientRect().height < 60) out.push('the ' + d.getAttribute('aria-label') + ' drawer leaves ' + Math.round(log.getBoundingClientRect().height) + ' px for its messages');
+    b.click();
+    await wait(300);
+  }
+
+  // Settings, a section at a time.
+  document.querySelector('[data-act="settings"]').click();
+  await wait(100);
+  const set = document.getElementById('settingsDlg');
+  if (!set.open) out.push('Settings did not open');
+  else {
+    for (const tab of [...document.querySelectorAll('#setTabs [role="tab"]')].filter((t) => t.getClientRects().length)) {
+      tab.click();
+      await wait(50);
+      check(set, 'Settings → ' + tab.textContent.trim());
+    }
+    set.close();
+  }
+
+  // The tour and the loop cards.
+  const tour = await import('./js/tour.js');
+  for (const mode of ['write', 'transcribe', 'qc', 'record']) {
+    tour.startTour(mode);
+    for (let k = 0; k < 40 && !document.getElementById('tour').hidden; k++) {
+      await wait(30);
+      const card = document.querySelector('.tourcard');
+      const name = mode + ' tour card ' + (k + 1);
+      if (outside(card.getBoundingClientRect())) out.push('the ' + name + ' runs off the window');
+      reach(card, 'the ' + name);
+      document.getElementById('tourNext').click();
+    }
+    tour.endTour();
+    tour.showLoop(mode);
+    await wait(30);
+    check(document.querySelector('.tourcard'), 'the ' + mode + ' loop card');
+    tour.endTour();
+  }
+
+  // Right-click menus: they open above the click, so each must be shorter than the window.
+  for (const m of document.querySelectorAll('.clipmenu')) {
+    m.hidden = false;
+    for (const el of m.querySelectorAll('[hidden]')) el.hidden = false;
+    if (m.getBoundingClientRect().height > H - 16) out.push('#' + m.id + ' is taller than the window');
+    m.hidden = true;
+  }
+
+  // The tallest tooltip still fits: the longest text, as wide as a tooltip gets.
+  const tip = document.getElementById('tip');
+  const longest = [...document.querySelectorAll('[data-tip]')].map((e) => e.getAttribute('data-tip')).sort((a, b) => b.length - a.length)[0];
+  if (tip && longest) {
+    tip.textContent = longest;
+    try { tip.showPopover?.(); } catch { /* already open */ }
+    if (tip.offsetHeight > H - 16) out.push('the longest tooltip is taller than the window (' + tip.offsetHeight + ' px)');
+    else if (!tip.offsetHeight) out.push('the tooltip could not be measured');
+    try { tip.hidePopover?.(); } catch { /* already closed */ }
+    tip.textContent = '';
+  }
+  return out;
+})()`;
+
 const profile = await mkdtemp(join(tmpdir(), 'scribecue-fit-'));
 const sandbox = process.env.CI ? ['--no-sandbox'] : [];
 const browser = spawn(chrome, ['--headless=new', '--mute-audio', '--no-first-run', ...sandbox, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -97,6 +206,9 @@ try {
   await open(900, 500);
   const problems = await js(AUDIT);
   report(!problems.length, `dialogs and the File menu fit 900 × 500${problems.length ? ':\n       ' + problems.join('\n       ') : ''}`);
+  await open(900, 500);
+  const more = await js(AUDIT_MORE);
+  report(!more.length, `drawers, Settings, the tour, menus and tooltips fit 900 × 500${more.length ? ':\n       ' + more.join('\n       ') : ''}`);
 
   await open(1100, 500);
   const stage = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);

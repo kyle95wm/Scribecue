@@ -1551,7 +1551,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
   position: fixed;
   top: 44px;
   right: var(--rail); /* beside the side panels' icons */
-  bottom: 238px; /* above the timeline, which stays in use while writing */
+  bottom: calc(var(--tlh, clamp(110px, 30vh, 210px)) + 28px); /* above the timeline and footer, which stay in use while writing */
   width: min(420px, calc(100vw - var(--rail)));
   z-index: 40;
   display: flex;
@@ -1562,6 +1562,12 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
   transform: translateX(0);
   transition: transform 0.18s ease-out;
 }
+/* In a short window the drawer scrolls as a whole, downwards, with its head kept in view;
+   the messages keep room for a few lines rather than being squeezed out. */
+.aidrawer { overflow-y: auto; overscroll-behavior: contain; }
+.aidrawer > * { flex-shrink: 0; }
+.aidrawer > .ailog { flex-shrink: 1; min-height: 120px; }
+.aidrawer > .aihead { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 .aidrawer[hidden] { display: flex; transform: translateX(105%); visibility: hidden; transition: transform 0.18s ease-in, visibility 0s 0.18s; }
 .aihead { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .aihead strong { white-space: nowrap; }
@@ -1632,6 +1638,10 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  /* In a short window the text scrolls, and Back and Next stay in view. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
 }
 .tourcard h2 { margin: 6px 0 6px; font-size: 17px; }
 .tourcard p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
@@ -1657,7 +1667,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .keychip:hover { border-color: var(--bad); }
 .keyadd { font-size: 12px; padding: 2px 8px; }
 .keyadd.on { border-color: var(--accent); color: var(--accent); }
-#tourText { white-space: pre-line; }
+#tourText { white-space: pre-line; min-height: 3em; overflow-y: auto; overscroll-behavior: contain; }
 #wzWebPiper[hidden] { display: none; }
 #wzWebPiper .dimmed { opacity: 0.5; }
 /* a small "Recommended" label, such as on Piper voices */

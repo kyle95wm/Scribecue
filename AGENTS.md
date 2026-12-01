@@ -124,8 +124,9 @@ Export window (#149) and the File menu (#150) both broke in short windows.
   showing, such as the Google Drive items.
 - Reach the last item with the arrow keys and with Tab. The page and the header must not
   move.
-- `scripts/check.sh` runs `scripts/fit-check.mjs`, which checks every dialog and the File
-  menu at 900 × 500. A new menu or popover that opens over the page needs adding to it.
+- `scripts/check.sh` runs `scripts/fit-check.mjs` at 900 × 500. It checks every dialog,
+  the File menu, the drawers, each Settings section, the tour's cards, the right-click
+  menus and the longest tooltip. A new kind of menu or popover needs adding to it.
 
 ## Where things go
 
