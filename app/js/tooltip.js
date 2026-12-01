@@ -52,7 +52,7 @@ export function startTips(doc = document) {
     const r = anchor.getBoundingClientRect(), view = { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight };
     // Its element scrolled out of sight, or went.
     if (!anchor.isConnected || !r.width && !r.height || r.bottom < 0 || r.top > view.height || r.right < 0 || r.left > view.width) { hide(); return; }
-    const p = placeTip(r, { width: tip.offsetWidth, height: tip.offsetHeight }, view, { above: !!anchor.closest('.status'), left: !!anchor.closest('.rail') });
+    const p = placeTip(r, { width: tip.offsetWidth, height: tip.offsetHeight }, view, { above: !!anchor.closest('.status'), left: !!anchor.closest('.rail, .navmenu') });
     tip.style.left = p.x + 'px'; tip.style.top = p.y + 'px';
     tip.dataset.side = p.side;
   }
