@@ -16,6 +16,10 @@ Before anything else, look for these files in the repository root and read any t
 Where a local file disagrees with this one, follow the local file. It knows more about your
 setup.
 
+Working for the maintainer, such as in a cloud session? Also follow
+[Working for the maintainer](docs/development/maintaining.md): branches, hotfixes and
+releases.
+
 ## The project
 
 Scribecue is plain HTML, CSS and JavaScript, with no build step. The app is in `app/`,
@@ -185,6 +189,7 @@ Some features won't be added. Don't build or suggest them.
 
 ## Pull requests
 
-- Work on a branch and open a pull request against `main`.
+- Branch from `dev` and open a pull request against `dev`. Changes are tried there before
+  a release.
 - Leave `VERSION`, `app/changelog.json` and releases to the maintainer.
 - Describe what changed for users, what you tested, and what you couldn't test.
