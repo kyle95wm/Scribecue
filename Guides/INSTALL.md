@@ -395,6 +395,8 @@ files.
 3. Open each session package, and choose a folder for its takes.
 4. Open each shared project's link once. With Google Drive, they're already there.
 
+**Stats stay behind.** Each browser keeps its own, under **Settings → Stats**.
+
 **Check the voices.** A project keeps its voice choices, not the voices.
 
 | Moving to | Do this |

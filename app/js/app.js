@@ -46,6 +46,7 @@ import { initDockerTip } from './dockertip.js';
 import { initFfHelp, installSentence } from './ffhelp.js';
 import { initWhatsNew, openWhatsNew } from './whatsnew.js';
 import { initSettings, addSection, adopt, share, place, openSettings, closeSettings } from './settings.js';
+import { initStats, initStatsView, showStats, check as statsCheck, rebase as statsRebase } from './stats.js';
 import { initReminder } from './reminder.js';
 import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
@@ -1295,6 +1296,7 @@ function applyShared(uids, timeline, suggestions = false, marks = false) {
   if (!uids.length && !timeline && !marks) return;
   // Suggestions are for the owner and editors to choose from; a reviewer sees their own.
   if (suggestions && myShare?.role !== 'review') { refreshLive(); return; }
+  statsCheck(); // what this person wrote counts; what arrives from others doesn't
   const incoming = shared.readBlocks(uids);
   if (myShare?.role === 'review') {
     const mine = shared.myProposals(myShare.link);
@@ -1336,6 +1338,7 @@ function applyShared(uids, timeline, suggestions = false, marks = false) {
   if (lostSel) select(null, { seek: false });
   if (!suggestions) refreshLive();
   if (lost.length) noteLost(lost);
+  statsRebase();
 }
 // Blocks someone else deleted while this person's change to them was on its way. Their
 // version waits in Pending review, in this browser only, until they choose: accepting
@@ -1389,6 +1392,7 @@ function refreshLive() {
 // whoever suggested them; every suggestion chosen leaves the list, for everyone.
 function acceptLive(decisions) {
   const props = new Map(shared.readProposals().map((p) => [p.uid, p])), done = [];
+  statsCheck(); // accepted suggestions are the reviewers' writing, not this person's
   pushUndo();
   const kept = readLost();
   for (const d of decisions) {
@@ -1422,6 +1426,7 @@ function acceptLive(decisions) {
   }
   keepLost(kept);
   changed();
+  statsRebase();
   shared.clearProposals(done);
   liveCount = 0;
   refreshLive();
@@ -3063,12 +3068,14 @@ function addGo() {
   const overlaps = countOverlaps([S.cues, ...moved.map((m) => m.blocks)]);
   pushUndo({ ...snapshot(), scenes: S.scenes, words: S.words });
   const added = moved.flatMap((m) => m.blocks.map(revive));
+  statsCheck(); // an added script isn't writing
   S.cues.push(...added);
   S.bookmarks = cleanBookmarks([...S.bookmarks, ...moved.flatMap((m) => m.bookmarks)]);
   S.comments = [...S.comments, ...moved.flatMap((m) => m.comments)];
   S.scenes = mergeScenes(S.scenes, moved.map((m) => m.scenes));
   S.words = mergeWords(S.words, adding.map((a) => a.script.words));
   changed();
+  statsRebase();
   startTicking();
   ticked.clear();
   for (const c of added) ticked.add(c.id);
@@ -6729,9 +6736,11 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   projectSound(p.settings);
   S.extendedAll = p.settings.extendedAll === true;
   setTtsOff(p.settings.ttsOff === true);
+  statsCheck(); // a project opened isn't writing, even one with the same id, such as a QC package back from review
   S.projectId = p.projectId || newIdentity();
   S.reviewHistory = p.reviewHistory || null;
   S.cues = p.blocks.map(revive);
+  statsRebase();
   S.handle = handle;
   handleStore.set(handle);
   AUTO.error = '';
@@ -9921,6 +9930,15 @@ adopt($('keysDlg'), 'keys', { skip: ['#keysDone'] });
 addSection('drive', 'Google Drive', { open: () => { refreshDrive(); openSettings('drive'); }, content: $('setDrive') });
 addSection('storage', HOSTED ? 'Offline and storage' : 'Storage', { open: () => openOffline() });
 adopt($('offlineDlg'), 'storage', { skip: ['.updbtns:has(#offlineClose)'] });
+addSection('stats', 'Stats', { open: () => { showStats(); openSettings('stats'); }, content: $('setStats') });
+initStatsView();
+// Stats count only while there's something to work on: a video or some blocks.
+initStats({
+  project: () => ({ id: S.projectId, name: projectTitle() || 'Untitled', empty: !S.videoFile && !S.cues.length }),
+  mode: () => S.mode,
+  busy: () => !video.paused || !!recorder?.active,
+  script: () => ({ gen: S.changeGen, cues: S.cues }),
+});
 addSection('diagnostics', 'Diagnostics', { open: () => openDiagnostics() });
 adopt($('diagDlg'), 'diagnostics', { skip: ['#diagClose'] });
 $('setWhatsNew').addEventListener('click', () => openWhatsNew(VERSION));

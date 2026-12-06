@@ -1633,11 +1633,11 @@ docker compose up -d --build</code></pre>
     <input type="file" id="setsFile" accept=".json,application/json" hidden>
     <h3>Remove all data</h3>
     <p class="small hosted-only">Removes everything Scribecue keeps in this browser: unsaved blocks, recorded takes,
-      settings and shortcuts, AI and Google keys, downloaded Piper voices and Whisper, and its offline copy. Project and script
+      settings and shortcuts, stats, AI and Google keys, downloaded Piper voices and Whisper, and its offline copy. Project and script
       files on your computer aren't touched, and neither is anything in Docker, such as Piper, Whisper
       or Ollama models.</p>
     <p class="small docker-only">Removes everything Scribecue keeps in this browser: unsaved blocks,
-      recorded takes, settings and shortcuts, and AI and Google keys. Project and script files on your computer aren't touched,
+      recorded takes, settings and shortcuts, stats, and AI and Google keys. Project and script files on your computer aren't touched,
       and neither are the containers or anything in them, such as Piper voices, Whisper or Ollama
       models.</p>
     <p id="wipeAsk"><button id="wipeBtn">Remove all data…</button></p>
@@ -1846,6 +1846,31 @@ docker compose up -d --build</code></pre>
       <p class="updstatus lookrow" role="group" aria-labelledby="sideTitle" id="videoSide"><button type="button" data-value="right" aria-pressed="true">Right</button><button type="button" data-value="left" aria-pressed="false">Left</button></p>
       <p class="dim small">Which side of the window the video is on. Left swaps it with the list and block editor.</p>
       <p class="updstatus"><button id="lookReset">Reset to defaults</button></p>
+    </div>
+    <div id="setStats" hidden>
+      <p class="updstatus lookrow" role="group" aria-label="Period" id="statsPeriod"></p>
+      <p id="statsSince" class="dim small"></p>
+      <h3>Time worked</h3>
+      <dl class="statgrid" id="statsTime"></dl>
+      <h3>Writing</h3>
+      <dl class="statgrid" id="statsWriting"></dl>
+      <h3>Recording</h3>
+      <dl class="statgrid" id="statsRecording"></dl>
+      <h3>Projects</h3>
+      <p id="statsNone" class="dim small" hidden>Nothing counted in this period yet.</p>
+      <table class="stattable" id="statsProjects">
+        <thead><tr><th scope="col">Project</th><th scope="col">Time</th><th scope="col">Blocks written</th><th scope="col">Takes</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="dim small">Time counts while you type, click, play or record, in the mode you're in.
+        It stops after 5 minutes without any of them. Stats stay in this browser, and aren't in
+        project files or settings backups.</p>
+      <h3>Reset stats</h3>
+      <p id="statsResetAsk"><button id="statsReset">Reset stats…</button></p>
+      <div id="statsResetConfirm" class="warnbox" hidden>
+        <p>Start counting again from now? The stats so far are gone for good.</p>
+        <p class="updstatus"><button id="statsResetGo" class="danger">Reset stats</button> <button id="statsResetCancel">Cancel</button></p>
+      </div>
     </div>
     <div id="setMarking" hidden>
       <h3>Marking with H</h3>

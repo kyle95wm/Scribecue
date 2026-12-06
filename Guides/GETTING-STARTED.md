@@ -35,6 +35,7 @@ you work. It's in sections down the left:
 | **AI help** | Your AI provider, a TMDB key for the cast, and an OpenSubtitles key |
 | **Keyboard shortcuts** | Changing your keys |
 | **Storage** | What's kept in this browser, and backing up your settings |
+| **Stats** | Time worked, blocks written and takes recorded |
 | **Diagnostics** | Details to send with a problem report |
 
 To find a setting, type in **Search settings** at the top (`Ctrl/Cmd+F`). Press `Enter`
@@ -71,6 +72,16 @@ To keep clear of captions already in the video, pick Classic and put the text at
 browser to set it up the same way. Projects aren't in the file. API keys are only in it if
 you turn on **Include API keys** when exporting. To take everything, see
 [Moving your work](INSTALL.md#moving-your-work).
+
+**Stats** shows how much you've done: time in each mode, projects worked on, blocks and
+words written, and recording time and takes. Pick **Last 7 days**, **Last 30 days** or
+**All time**.
+
+- Time counts while you type, click, play or record. It stops after 5 minutes without any.
+- Blocks and words count what you write. Scripts you open or add don't count, and neither
+  do others' changes or suggestions you accept.
+- Stats stay in this browser. They aren't in projects or settings backups.
+- **Reset stats…** starts counting again from now.
 
 ![Settings, with its sections down the left and General showing](../docs/screenshots/settings.png)
 

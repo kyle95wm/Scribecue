@@ -22,6 +22,7 @@ What Scribecue does, and where each part works: the web version at
 | Fix the dialogue lane: take lines out, trim their ends, correct their words | ✓ | ✓ |
 | Floating the video | ✓ | ✓ |
 | Comments and bookmarks | ✓ | ✓ |
+| Stats: time worked, blocks written, takes recorded | ✓ | ✓ |
 | Extended blocks, which pause the video | ✓ | ✓ |
 
 ## Voices
