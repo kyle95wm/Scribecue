@@ -20,7 +20,7 @@ for its part of Scribecue: see [More help](#more-help).
 | Problem | What to do |
 | --- | --- |
 | A notice says the browser is missing features | Use Chrome or Edge. The notice lists what won't work in this browser. |
-| It won't open on a phone or tablet | Use a laptop or desktop. Scribecue needs a keyboard. |
+| It won't open on a phone or tablet | Use a laptop or desktop. Scribecue needs a keyboard, a bigger screen and a mouse or trackpad. |
 | Everything is slow, or the video stutters | See [On a slower computer](GETTING-STARTED.md#on-a-slower-computer). |
 | "Couldn't copy: the browser blocked clipboard access" | Allow the clipboard for Scribecue in the browser's site settings, or copy the text by hand. |
 
