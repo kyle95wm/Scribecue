@@ -116,7 +116,9 @@ const AUDIT_MORE = `(async () => {
     await wait(300);
   }
 
-  // Settings, a section at a time.
+  // Settings, a section at a time. A long line in Diagnostics first, as an error with the
+  // places it came from gives: the report wraps it, rather than scrolling sideways.
+  console.warn('A long warning for the fit check ' + 'app.js:1234 < '.repeat(30));
   document.querySelector('[data-act="settings"]').click();
   await wait(100);
   const set = document.getElementById('settingsDlg');
@@ -125,6 +127,7 @@ const AUDIT_MORE = `(async () => {
     for (const tab of [...document.querySelectorAll('#setTabs [role="tab"]')].filter((t) => t.getClientRects().length)) {
       tab.click();
       await wait(50);
+      for (let i = 0; i < 40 && /Gathering the details/.test(set.textContent); i++) await wait(50); // Diagnostics fills in
       check(set, 'Settings → ' + tab.textContent.trim());
     }
     set.close();
