@@ -99,6 +99,12 @@ export function pictureWatch() {
   };
 }
 
+// Which kind of voice reads with this voice ID: what it is, not which voice.
+export function voiceKind(uri) {
+  const m = /^(piper|kokoro|google|polly):/.exec(String(uri || ''));
+  return m ? { piper: 'Piper', kokoro: 'Kokoro', google: 'Google Cloud', polly: 'Amazon Polly' }[m[1]] : 'the browser';
+}
+
 // Each name in the text, as ‹file›: whole words only, so a film called "Short" leaves
 // "shortcuts" alone.
 export function hideNames(text, names) {
@@ -135,6 +141,7 @@ export function report(info, { names = false } = {}) {
   L.push('', 'App');
   row('Version', [a.version, a.branch && `${a.branch} branch`, a.web ? 'web version' : 'run with Docker', a.installed && 'installed app'].filter(Boolean).join(', '));
   row('Mode', a.mode);
+  if (a.open != null) row('Open for', clock(a.open / 1000));
 
   const b = info.browser || {};
   L.push('', 'Computer');
@@ -158,6 +165,18 @@ export function report(info, { names = false } = {}) {
     if (v.frames?.total) row('Frames', `${Math.max(0, v.frames.total - v.frames.dropped)} shown, ${v.frames.dropped} dropped (${(100 * v.frames.dropped / v.frames.total).toFixed(1)}%)`);
   }
 
+  const pr = info.project;
+  if (pr) {
+    L.push('', 'Project');
+    const many = (n) => n.toLocaleString('en');
+    row('Blocks', pr.blocks ? `${many(pr.blocks)}, ${many(pr.withText)} with text${pr.lastAt ? `, the last at ${clock(pr.lastAt)}` : ''}` : 'none');
+    if (pr.comments || pr.bookmarks) row('Notes', `${many(pr.comments || 0)} comments, ${many(pr.bookmarks || 0)} bookmarks`);
+    row('Voices', pr.voices == null ? 'text to speech off' : Object.entries(pr.voices).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} (${many(n)})`).join(', ') || 'no blocks to read');
+    row('Transcribing', pr.stt);
+    row('Google Drive', pr.drive);
+    row('Sharing', pr.sharing);
+  }
+
   L.push('', 'Performance');
   const w = info.waveform;
   if (w) row('Waveform', w.building ? `building, ${w.building}` : w.kept ? 'from the saved copy' : w.ms ? `built in ${secs(w.ms)}` : 'none');
@@ -169,6 +188,8 @@ export function report(info, { names = false } = {}) {
     row('Jump picture', [shown ? `last ${shown.n}: typical ${secs(shown.typical)}, slowest ${secs(shown.slowest)}` : !late && 'none yet', late].filter(Boolean).join('; '));
     row('Frozen video', p.freezes ? `${p.freezes} while playing, longest ${secs(p.longest * 1e3)}${p.frozen ? ', frozen now' : ''}` : 'none while playing');
   }
+  if (info.memory) row('Page memory', `${size(info.memory.used)} of ${size(info.memory.limit)}`);
+  if (info.job) row('Job now', info.job);
   const lt = info.longTasks;
   if (lt) row('Long tasks', lt.count ? `${lt.count} in the last ${lt.minutes} min, longest ${Math.round(lt.longest)} ms` : `none in the last ${lt.minutes} min`);
 

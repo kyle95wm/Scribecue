@@ -121,6 +121,8 @@ Found a problem that isn't here? Report it with the diagnostics:
 ![Settings, at Diagnostics: the report, with buttons to include file names, save it or copy it](../docs/screenshots/diagnostics.png)
 
 They show your browser, the video's format, how playback is going and recent errors.
+They also outline the project: how many blocks, which kinds of voice, and whether Google
+Drive or sharing is on.
 Nothing is sent by Scribecue. File names are left out unless you click **Include file names**.
 Issues are public, so read the diagnostics before you post them.
 

@@ -80,6 +80,7 @@ unless you're asked to. Show any reply as a draft first.
 | --- | --- | --- |
 | **Version** | The release, and "web version" or "run with Docker". "installed app" means it runs in its own window. | Line numbers in errors belong to this release, not to `main`. |
 | **Mode** | Transcribe, Write, QC or Record. | Only the mode when the report was made. |
+| **Open for** | How long since the page loaded. | Hours open can explain memory growing, or slowness that a reload fixes. Short means a recent reload, which empties the log. |
 
 ### Computer
 
@@ -105,6 +106,19 @@ The section says "none open" if no video was loaded. Performance numbers then me
 | **Audio** | Track codecs. "plays alongside the video" means a separate player for the chosen track. | Separate playback is extra work. A track that isn't the video's own is silent until **Getting the sound ready** finishes. Most browsers can't play AC-3 or E-AC-3, so Scribecue makes a copy of the sound, which is silent until **Getting the sound ready** finishes. DTS and TrueHD have no sound or waveform in most browsers. |
 | **Frames** | Shown and dropped since the video loaded. | A total: one bad minute fades in a long session. With few frames shown, the percentage is noisy. |
 
+### Project
+
+Counts and kinds only: no names, voices or text. Missing in older reports.
+
+| Row | Meaning | Watch out for |
+| --- | --- | --- |
+| **Blocks** | How many, how many have text, and where the last one ends. | Over 1,000 blocks is a big project: compare with the 1,500-block tour. |
+| **Notes** | Comments and bookmarks, when there are any. | Missing when there are none. |
+| **Voices** | Which kinds of voice read the blocks with text, and how many each: Piper, Kokoro, Google Cloud, Amazon Polly or the browser. "text to speech off" means it's off for this project or in Settings. | Piper and Kokoro run in Docker. Cloud voices need a key and a connection. Browser voices differ between browsers and systems. |
+| **Transcribing** | Speech to text: Whisper in the browser, Whisper in Docker with its model, or "not set up". "not ready" means it can't transcribe yet. | Whisper in the browser downloads its model first. |
+| **Google Drive** | "not available here", "not connected", "connected", or whether this project is in Drive. | Only some copies of Scribecue can connect Drive. |
+| **Sharing** | "off", or the live link and this person's part in it: owner, editor, reviewer or comments only. | Reviewers and comments-only links can't edit in Write. |
+
 ### Performance
 
 | Row | Meaning | Watch out for |
@@ -113,7 +127,9 @@ The section says "none open" if no video was loaded. Performance numbers then me
 | **Jumps** | Up to 20 jumps since the video loaded, from seeking to seeked. | A drag merges into one long jump, so "slowest" can be a drag. Times stop when the browser finishes seeking, not when the picture shows: see **Jump picture**. |
 | **Jump picture** | Up to 20 jumps of a second or more, from seeking to the first new picture. "not shown yet after 41 s" means the latest one still hadn't shown when the report was made. | Much slower than **Jumps** means the seek finished but the decoder didn't. Missing if the browser can't report frames. |
 | **Frozen video** | Times the film played on for 3 s or more with no new picture, and the longest. "frozen now" means it was still happening. | A film with very few frames, such as long still images, can look frozen. Stalls while loading don't count, since the film isn't moving. Missing if the browser can't report frames. |
-| **Long tasks** | Tasks on the page over 50 ms, in the last 5 minutes. | Chromium only. Missing in other browsers. Video decoding isn't on the page, so slow decoding won't show here. |
+| **Page memory** | What the page's JavaScript uses, of what it may use. | Chromium only. Leaves out the video, which the browser keeps apart. Near the limit, the tab may crash. |
+| **Job now** | A job under the header that was still running, with its progress. | Missing when none was. A job running while playing or jumping slows both. |
+| **Long tasks** | Tasks on the page over 50 ms, in the last 5 minutes. Those of half a second or more are also in the log, as "The page was busy". | Chromium only. Missing in other browsers. Video decoding isn't on the page, so slow decoding won't show here. |
 
 ### Rough guides
 
