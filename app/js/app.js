@@ -7462,7 +7462,8 @@ async function writeSubs(fmt) {
   const ext = hasExtended(), length = readLength;
   const cues = scriptCues();
   const blob = fmt === 'xlsx'
-    ? await toXlsx(cues, { fps: S.fps, lang: scriptLanguage(chosenVoiceInfo(), chosenVoice()) })
+    ? await toXlsx(cues, { fps: S.fps, lang: scriptLanguage(chosenVoiceInfo(), chosenVoice()),
+      text: S.mode === 'transcribe' ? 'Transcript' : 'Description' })
     : new Blob([fmt === 'vtt' ? toVTT(cues) : toSRT(cues)], { type: 'text/plain;charset=utf-8' });
   const name = `${baseName()}.${fmt}`;
   const a = document.createElement('a');

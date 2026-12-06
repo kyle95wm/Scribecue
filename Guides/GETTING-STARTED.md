@@ -359,8 +359,9 @@ When the script is finished, or to share it with someone who doesn't use Scribec
 - **Script as SRT** (`Ctrl/Cmd+E`).
 - **Script as WebVTT** (`Ctrl/Cmd+Shift+E`). This also keeps each block's speed, voice and
   sounds-like words.
-- **Script as Excel:** a spreadsheet with a row for each block: its number, timecodes in
-  and out, text and notes. The headers carry the voice's language, such as **Script (en)**.
+- **Script as Excel:** a spreadsheet with a row for each block: its number, start and end
+  timecodes, text and notes. The sheet is named for the voice's language, such as
+  **Script – English**.
 - **Description track:** all the readings as one WAV or MP3 file, in Write mode with a
   [Piper](VOICES.md#piper-voices), [Kokoro](VOICES.md#kokoro-voices), [Google](VOICES.md#google-cloud-voices)
   or [Amazon Polly](VOICES.md#amazon-polly-voices) voice.
