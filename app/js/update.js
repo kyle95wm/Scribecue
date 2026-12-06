@@ -103,7 +103,7 @@ export async function updateState() {
   }
   const opt = get(K_OPT), c = lastCheck();
   return { web: false, check: opt === '1' ? 'on' : opt === '0' ? 'off' : 'unasked', latest: c?.latest?.replace(/^v/, '') || null,
-    at: c?.at || null, newer: !!(c?.latest && newer(c.latest, VERSION)) };
+    at: c?.at || null, newer: !!(c?.latest && newer(c.latest, VERSION)), ahead: !!(c?.latest && newer(VERSION, c.latest)) };
 }
 
 // Footer notice and the dialog's contents both follow the stored state.

@@ -232,6 +232,8 @@ test('the report says when this copy is behind', () => {
   assert.equal(updatesLine({ ...docker, newer: false, at: now - 3600e3 }, now), 'newest release 0.143.0, checked today');
   assert.equal(updatesLine({ ...docker, at: now - 864e5 }, now), 'newest release 0.143.0, newer than this copy, checked yesterday');
   assert.equal(updatesLine({ ...docker, latest: null }, now), 'no check yet');
+  assert.equal(updatesLine({ ...docker, latest: '0.142.1', newer: false, ahead: true, at: now - 3600e3 }, now),
+    'this copy is newer than 0.142.1, which the last check found today');
   assert.equal(updatesLine({ web: false, check: 'off' }, now), 'update check off');
   assert.equal(updatesLine({ web: false, check: 'unasked' }, now), 'update check not set up');
   assert.match(report({ now, app: { version: '0.142.1' }, updates: docker }), /Updates {6}newest release 0\.143\.0, newer than this copy/);

@@ -89,6 +89,10 @@ const diagLog = createLog();
 watchErrors(diagLog);
 // What the user did, for the same log: what it is, never what's in the project.
 const act = (what) => diagLog.add('action', what);
+// Every file name seen since the page opened. The report leaves them all out, not only
+// the ones open now: the log can name a project closed since.
+const seenNames = new Set();
+const noteNames = (...names) => { for (const n of names) if (n) seenNames.add(n); };
 
 // Phones and tablets get a notice instead of the editor, which needs a keyboard and a
 // bigger screen. Nothing else starts.
@@ -5495,7 +5499,8 @@ function setMode(m, quiet = false) {
   // the mode switch, or a file that opens in it. Read before the mode changes.
   // Record mode's comes with the recording file, even on a first visit.
   const fresh = m !== S.mode && (welcomed() || m === 'record') && !modeSetUp(m);
-  if (S.mode !== m) act(`${MODE_NAMES[m]} mode`);
+  // A project being opened passes through QC; openProject logs only the mode it ends in.
+  if (S.mode !== m && !S.loadingProject) act(`${MODE_NAMES[m]} mode`);
   S.mode = m;
   if (qc() && !S.qcSettings) S.qcSettings = readingSettings();
   $('edText').readOnly = $('edStart').readOnly = $('edEnd').readOnly = qcLocked();
@@ -5781,6 +5786,7 @@ const hideToast = () => { clearTimeout(toastTimer); toastEl.classList.add('fade'
 // onClick: something a click on the message does, such as bringing back a deleted take.
 // Any other message closes when clicked. Pointing at it keeps it up.
 function toast(msg, onClick = null) {
+  noteNames(...openNames());
   diagLog.add('message', msg);
   toastEl.textContent = pcKeys(msg);
   toastEl.onclick = () => { hideToast(); if (onClick) { toastEl.classList.remove('act'); onClick(); } };
@@ -5808,6 +5814,7 @@ toastEl.addEventListener('pointerleave', () => {
 // dialog with OK, rather than a toast that goes by itself.
 const noticeDlg = $('noticeDlg');
 function notice(title, text) {
+  noteNames(...openNames());
   diagLog.add('message', `${title}: ${text}`);
   hideToast();
   $('noticeTitle').textContent = title;
@@ -5838,6 +5845,11 @@ helpEl.addEventListener('click', (e) => { if (e.target === helpEl) toggleHelp(fa
 
 function baseName() {
   return projectTitle() || 'script';
+}
+
+// The names of the files open now, for the report to leave out.
+function openNames() {
+  return [S.videoFile?.name, S.projectMedia?.name, S.handle?.name, S.subName, projectTitle()];
 }
 
 // The project or script name in the header, with a dot while there are unsaved changes.
@@ -6709,6 +6721,7 @@ function okToReplace(what) {
 }
 
 async function openProject(file, handle = null, confirmed = false, expectedGeneration = null, attachedAudio = null) {
+  noteNames(file.name);
   if (isRecordingFile(file.name) || isSessionPackage(file.name)) noteRecent(handle, file.name);
   if (isRecordingFile(file.name)) return openRecording(file);
   if (isSessionPackage(file.name)) return openSessionPackage(file);
@@ -6748,6 +6761,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   endPending();
   // The project's dip and Video / TTS slider first, as its blocks' dips and volumes build
   // on them, and exact dips from older projects become the difference from its dip.
+  const modeBefore = S.mode;
   S.loadingProject = true;
   projectSound(p.settings);
   S.extendedAll = p.settings.extendedAll === true;
@@ -6794,6 +6808,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   const opening = openingMode(mode, { review: !!review, missingVoice: missing });
   if (opening !== 'qc') setMode(opening, true);
   S.loadingProject = false;
+  if (S.mode !== modeBefore) act(`${MODE_NAMES[S.mode]} mode`);
   fitQcAll();
   changed();
   select(S.cues[p.view.selected]?.id ?? S.cues[0]?.id ?? null, { seek: false });
@@ -6807,7 +6822,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
     if (attachedAudio) await restoring;
   }
   if (opening === 'qc' && missing && !review && !S.reviewAudio) openQcPlayback();
-  toast(`Opened ${file.name} (${S.cues.length} blocks)` + (apart ? ', on its own: it doesn’t change the shared project' : '') + (p.media && !ready
+  toast(`Opened ${file.name} (${plural(S.cues.length)})` + (apart ? ', on its own: it doesn’t change the shared project' : '') + (p.media && !ready
     ? `. Now open its video, ${p.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}` : ''));
   // A different video is open: this project's one replaces it, if it's remembered.
   if (p.media && !ready && S.videoFile && await handleStore.get(mediaKey(p.media))) closeVideo();
@@ -7127,7 +7142,7 @@ async function openRecording(file) {
   await enterRecording(r, file.name, raw);
   const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null });
   if (r.edited) toast(`${file.name} was changed outside Scribecue. Whoever sent it will see that when they check the narration`);
-  else toast(`Record mode: ${file.name} (${S.cues.length} blocks). ` + (ready || !r.media ? 'Select a block and press Enter to record it'
+  else toast(`Record mode: ${file.name} (${plural(S.cues.length)}). ` + (ready || !r.media ? 'Select a block and press Enter to record it'
     : `Now open the video, ${r.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`));
   if (r.media && !ready) reopenVideo(r.media, { ask: true });
 }
@@ -7749,6 +7764,7 @@ function loadVideoFile(file) {
   v.textContent = file.name;
   v.classList.remove('dim');
   shareName();
+  noteNames(file.name);
   toast(`Loading ${file.name}…`);
   loadTracks(file);
   ownerVideoChanged(file);
@@ -9770,7 +9786,7 @@ if (reRec) {
   if (reRec.media) reopenVideo(reRec.media).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.media.name}`); });
 } else if (restored) {
   select(S.cues[0]?.id ?? null, { seek: false });
-  toast(`Restored ${restored} cues from autosave`);
+  toast(`Restored ${plural(restored)} from autosave`);
   // Its video too, straight away if the browser still allows it, or with one click.
   if (S.projectMedia) reopenVideo(S.projectMedia).then((ok) => { if (ok) toast(`Restored ${restored} cues, and reopened ${S.projectMedia.name}`); });
 } else {
@@ -10201,7 +10217,7 @@ async function diagnosticsInfo() {
   const q = video.getVideoPlaybackQuality?.();
   return {
     now: Date.now(),
-    names: [f?.name, S.projectMedia?.name, S.handle?.name, S.subName, baseName()],
+    names: [...seenNames, ...openNames()],
     app: { version: VERSION, branch: BRANCH || undefined, web: HOSTED, installed: matchMedia('(display-mode: standalone)').matches, mode: MODE_NAMES[S.mode] || S.mode, open: now },
     browser: { name: browserVersion(), platform: navigator.userAgentData?.platform || navigator.platform, cores: navigator.hardwareConcurrency,
       memory: navigator.deviceMemory, screen: `${screen.width}×${screen.height}`, dpr: devicePixelRatio || 1 },
