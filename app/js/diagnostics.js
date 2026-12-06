@@ -265,9 +265,9 @@ export function report(info, { names = false } = {}) {
   const pr = info.project;
   if (pr) {
     L.push('', 'Project');
-    const many = (n) => n.toLocaleString('en');
+    const many = (n) => n.toLocaleString('en'), some = (n, one) => `${many(n)} ${one}${n === 1 ? '' : 's'}`;
     row('Blocks', pr.blocks ? `${many(pr.blocks)}, ${many(pr.withText)} with text${pr.lastAt ? `, the last at ${clock(pr.lastAt)}` : ''}` : 'none');
-    if (pr.comments || pr.bookmarks) row('Notes', `${many(pr.comments || 0)} comments, ${many(pr.bookmarks || 0)} bookmarks`);
+    if (pr.comments || pr.bookmarks) row('Notes', `${some(pr.comments || 0, 'comment')}, ${some(pr.bookmarks || 0, 'bookmark')}`);
     row('Voices', pr.voices == null ? 'text to speech off' : Object.entries(pr.voices).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} (${many(n)})`).join(', ') || 'no blocks to read');
     row('Transcribing', pr.stt);
     row('Google Drive', pr.drive);

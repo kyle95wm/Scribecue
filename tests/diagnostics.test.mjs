@@ -263,6 +263,7 @@ test('the project shows as counts and kinds, never names or text', () => {
   assert.match(text, /Job now {6}Fit speeds: 40%/);
   const off = report({ now: 0, project: { ...project, blocks: 0, withText: 0, lastAt: 0, comments: 0, voices: null } });
   assert.match(off, /Blocks {7}none/);
+  assert.match(report({ now: 0, project: { ...project, comments: 1, bookmarks: 1 } }), /Notes {8}1 comment, 1 bookmark\n/);
   assert.match(off, /Voices {7}text to speech off/);
   assert.doesNotMatch(off, /Notes|Page memory|Job now|Open for/, 'rows with nothing to say are left out');
   assert.doesNotMatch(report({ now: 0 }), /\nProject\n/, 'older pages send no project');
