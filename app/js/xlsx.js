@@ -44,7 +44,7 @@ const COLS = 'ABCDE';
 // Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text.
 const STYLES = { header: 1, cell: 2, text: 3 };
 // Column widths, in characters: narrow for the number and times, wide for the text.
-const WIDTHS = [8, 13, 13, 70, 40];
+const WIDTHS = [8, 13, 13, 55, 30];
 function cell(ref, v, s) {
   if (typeof v === 'number') return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
   if (v === '') return `<c r="${ref}" s="${s}"/>`;
