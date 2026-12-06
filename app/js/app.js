@@ -8786,6 +8786,7 @@ function resetWaveform() {
   closeWorker?.terminate();
   clearTimeout(closeTimer);
   closeWorker = closeWant = closeUp = closeFailed = null;
+  waveBuild = null; // the report says nothing about a waveform that's gone
   S.peaks = null;
   S.peakLen = 0;
   S.peakMax = 0;
