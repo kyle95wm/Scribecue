@@ -90,6 +90,22 @@ function available() {
   return get(K_OPT) === '1' && c?.latest && newer(c.latest, VERSION) ? c : null;
 }
 
+// Whether this copy is behind, for Diagnostics. Web version: whether a newer version is
+// waiting, and whether the offline copy is this version's. Docker version: what the
+// update check last found, if it's on. Asks nothing new of GitHub.
+export async function updateState() {
+  if (HOSTED) {
+    const sw = navigator.serviceWorker;
+    if (!sw) return { web: true, offline: 'unsupported' };
+    const reg = await sw.getRegistration().catch(() => null);
+    const kept = !!sw.controller && (await caches.has(`scribecue-${VERSION}`).catch(() => false));
+    return { web: true, ready: !!reg?.waiting, offline: kept ? 'kept' : sw.controller ? 'other' : 'none' };
+  }
+  const opt = get(K_OPT), c = lastCheck();
+  return { web: false, check: opt === '1' ? 'on' : opt === '0' ? 'off' : 'unasked', latest: c?.latest?.replace(/^v/, '') || null,
+    at: c?.at || null, newer: !!(c?.latest && newer(c.latest, VERSION)) };
+}
+
 // Footer notice and the dialog's contents both follow the stored state.
 function render() {
   const up = available();

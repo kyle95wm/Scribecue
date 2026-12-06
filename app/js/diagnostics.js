@@ -179,6 +179,19 @@ const ago = (ms) => `−${clock(Math.max(0, ms) / 1000)}`;
 const pad = (label) => `  ${label.padEnd(13)}`;
 const two = (n) => String(n).padStart(2, '0');
 
+// Whether this copy is behind, in a few words. u is updateState() from update.js.
+export function updatesLine(u, now) {
+  if (u.web) {
+    const kept = { kept: 'kept for offline use', other: 'the offline copy is from another version: reload', none: 'not kept for offline use yet', unsupported: 'this browser can’t keep it offline' }[u.offline] || '';
+    return [u.ready && 'a newer version is ready, not used yet', kept].filter(Boolean).join('; ');
+  }
+  if (u.check === 'off') return 'update check off';
+  if (u.check === 'unasked') return 'update check not set up';
+  if (!u.latest) return 'no check yet';
+  const days = Math.floor((now - u.at) / 864e5);
+  return `newest release ${u.latest}${u.newer ? ', newer than this copy' : ''}, checked ${days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+}
+
 // The report, as plain text. info is gathered by the page (see diagnosticsInfo in app.js);
 // any part can be missing. names: whether file names stay in.
 export function report(info, { names = false } = {}) {
@@ -192,6 +205,7 @@ export function report(info, { names = false } = {}) {
   L.push('', 'App');
   row('Version', [a.version, a.branch && `${a.branch} branch`, a.web ? 'web version' : 'run with Docker', a.installed && 'installed app'].filter(Boolean).join(', '));
   row('Mode', a.mode);
+  if (info.updates) row('Updates', updatesLine(info.updates, info.now));
 
   const b = info.browser || {};
   L.push('', 'Computer');

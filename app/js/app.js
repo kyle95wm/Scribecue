@@ -11,7 +11,7 @@ import { initComments, toggleComments, refreshComments, openBlockComments, showN
 import { bookmarksAllowed, cleanBookmarks, adcBookmarks, bookmarkNear, shownTitle, KINDS as BOOKMARK_KINDS } from './bookmarks.js';
 import { initBookmarks, toggleBookmarks, refreshBookmarks, addBookmark, revealBookmark, bookmarksOpen } from './bookmarksdrawer.js';
 import { parseSubs, parseAdc, tidyText, scriptVoices, scriptVoicesHere, swapVoices, toSRT, toVTT, fmtTC, fmtTime, parseTC } from './formats.js';
-import { initUpdates, openUpdates, updateChoice, renderUpdates } from './update.js';
+import { initUpdates, openUpdates, updateChoice, renderUpdates, updateState } from './update.js';
 import { HOSTED, BRANCH } from './config.js';
 import { CHOICES, DEFAULTS, shownAppearance, loadAppearance, saveAppearance, applyAppearance, fillChoices, markChoices } from './appearance.js';
 import { initFloat, loadKind, saveKind, canOwnWindow } from './floatvideo.js';
@@ -10155,7 +10155,8 @@ async function diagnosticsInfo() {
   // The video's own length: duration() also covers blocks that run past its end.
   const length = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
   const recent = longTasks.filter(([at]) => now - at < minutes * 60e3);
-  let storage = null, decode = null;
+  let storage = null, decode = null, updates = null;
+  try { updates = await updateState(); } catch { /* not available */ }
   try { const e = await navigator.storage?.estimate(); if (e) storage = { used: e.usage, quota: e.quota }; } catch { /* not available */ }
   if (f && S.hasVideo && TESTS[S.videoCodec] && navigator.mediaCapabilities) {
     try {
@@ -10173,6 +10174,7 @@ async function diagnosticsInfo() {
     browser: { name: browserVersion(), platform: navigator.userAgentData?.platform || navigator.platform, cores: navigator.hardwareConcurrency,
       memory: navigator.deviceMemory, screen: `${screen.width}×${screen.height}`, dpr: devicePixelRatio || 1 },
     storage,
+    updates,
     video: f && S.hasVideo ? {
       name: f.name, bytes: f.size, duration: length, width: video.videoWidth, height: video.videoHeight,
       codec: S.videoCodec, fps: S.fps, decode, audio: S.tracks.map((t) => t.codec).filter(Boolean), separate: !!alt,
