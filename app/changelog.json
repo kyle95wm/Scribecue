@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.143.0",
+    "date": "2026-12-06",
+    "notes": "## Stats\n\n- Settings → Stats shows your time worked, by mode, over the last 7 days, 30 days or all time.\n- It counts blocks and words written, and recording time and takes.\n- A table lists each project with its time, blocks and takes.\n- Only active time counts. A gap of 5 minutes or more is a break.\n- Stats stay in this browser. Reset stats… starts again from now.\n\n## Opening projects\n\n- Transcribe projects open in Transcribe, even when their voice isn’t on this computer. Before, they opened in QC.\n- Write projects no longer open in QC by mistake while voices are still loading.\n\n## Diagnostics\n\n- Errors say where in the code they came from.\n- Recent activity lists what you did, such as opening a file or an export, alongside the errors. Repeats show once, with a count.\n- The report outlines the project, and says how long Scribecue has been open and what job is running.\n- With Docker, it says whether Piper, Kokoro, Whisper and ffmpeg are answering.\n- It says whether this copy is behind the latest version.\n- It shows the sound output, and the microphone as the last take used it.\n- Long lines in the report wrap, rather than scrolling sideways."
+  },
+  {
     "version": "0.142.1",
     "date": "2026-12-01",
     "notes": "## Narrow windows\n\n- In a narrow window, the settings under the video wrap onto a second line. Before, REPLAY could slide under the side icons.\n- Scribecue is made for a window at least 720 × 500. In a smaller one, a message says so. Zoom out (Ctrl/Cmd+−) to make room, such as in split screen.\n- Messages wrap onto a second line rather than being cut off."
