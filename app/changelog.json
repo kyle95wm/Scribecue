@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.143.2",
+    "date": "2026-12-06",
+    "notes": "## Phones and tablets\n\n- The page shown on a phone or tablet now says why Scribecue needs a computer: a keyboard, a bigger screen, and a mouse or trackpad, with what each is for."
+  },
+  {
     "version": "0.143.1",
     "date": "2026-12-06",
     "notes": "## Diagnostics\n\n- The report hides the name of every project and video you opened, not only the ones open now.\n- When the last update check ran before this version was out, Updates says this copy is newer.\n- Opening a project lists only the mode it opens in.\n\n## Fixes\n\n- Messages say “1 block”, not “1 blocks”.\n- After a restore, the message says blocks, not cues."
