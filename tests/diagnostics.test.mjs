@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
-import { createLog, describe, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
+import { createLog, describe, checkServices, SERVICES, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
 
 test('the log keeps the most recent entries, on one line each', () => {
   let t = 0;
@@ -156,6 +156,43 @@ test('file names are left out unless asked for', () => {
   assert.match(report({ now }), /none open[\s\S]*Jumps {8}none yet[\s\S]*Recent messages\n {2}/);
 });
 
+test('each Docker service is asked, and says what it is or why not', async () => {
+  const asked = [];
+  const answer = (status, body) => ({ ok: status < 300, status, json: async () => (typeof body === 'string' ? JSON.parse(body) : body) });
+  let t = 0;
+  const fetcher = async (path, { signal }) => {
+    asked.push(path);
+    await null;
+    t = 40; // every service answers 40 ms after being asked
+    if (path === 'tts/voices') return answer(200, { 'en_GB-alba-medium': {}, 'en_US-ryan-medium': {} });
+    if (path === 'tts/kokoro/voices') return answer(502);
+    if (path === 'stt/status') return new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('aborted'))));
+    return answer(200, { ffmpeg: '6.1.1', burn: true });
+  };
+  const found = await checkServices({ fetcher, wait: 30, clock: () => t });
+  assert.deepEqual(asked, SERVICES.map(([, path]) => path), 'all four, at once');
+  assert.deepEqual(found, [
+    { name: 'Piper', state: 'on', detail: '2 voices', ms: 40 },
+    { name: 'Kokoro', state: 'off' },
+    { name: 'Whisper', state: 'slow', ms: 30 },
+    { name: 'ffmpeg', state: 'on', detail: 'version 6.1.1', ms: 40 },
+  ]);
+  const broken = await checkServices({ fetcher: async (path) => (path === 'stt/status' ? answer(500) : path === 'ffmpeg/status' ? answer(200, 'not json') : Promise.reject(new TypeError('Failed to fetch'))), clock: () => 0 });
+  assert.deepEqual(broken.map((v) => v.state), ['unreachable', 'unreachable', 'error', 'on']);
+  assert.equal(broken[3].detail, 'an answer it couldn’t read');
+
+  const text = report({ now: 0, services: [...found, { name: 'Whisper', state: 'error', status: 500, ms: 12 }, { name: 'Kokoro', state: 'unreachable' }] });
+  assert.match(text, /\nServices\n/);
+  assert.match(text, /Piper {8}2 voices, answered in 40 ms/);
+  assert.match(text, /Kokoro {7}not running/);
+  assert.match(text, /Whisper {6}no answer after 30 ms/);
+  assert.match(text, /ffmpeg {7}version 6\.1\.1, answered in 40 ms/);
+  assert.match(text, /Whisper {6}answered with error 500 in 12 ms/);
+  assert.match(text, /Kokoro {7}couldn’t be reached/);
+  assert.match(report({ now: 0, services: null }), /Services\n {15}none in the web version/);
+  assert.doesNotMatch(report({ now: 0 }), /Services/, 'older pages don’t ask');
+});
+
 test('the diagnostics skill explains every row of the report, for Claude and Codex', () => {
   const skill = '.claude/skills/scribecue-diagnostics/SKILL.md';
   const text = readFileSync(skill, 'utf8');
@@ -165,7 +202,7 @@ test('the diagnostics skill explains every row of the report, for Claude and Cod
   const rows = [...code.matchAll(/row\('([^']+)'/g)].map((m) => m[1]);
   assert.ok(rows.length >= 15);
   for (const label of new Set(rows)) assert.ok(text.includes(`| **${label}** |`), `${label} is missing from the skill`);
-  for (const section of ['App', 'Computer', 'Video', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
+  for (const section of ['App', 'Computer', 'Video', 'Services', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
   const form = readFileSync('.github/ISSUE_TEMPLATE/bug_report.yml', 'utf8');
   assert.match(form, /id: diagnostics\n\s+attributes:\n\s+label: Diagnostics\n[\s\S]*?render: text/);
   for (const heading of ['Diagnostics', 'What happened', 'What you expected', 'Steps to make it happen', 'Analysis']) {

@@ -105,6 +105,27 @@ The section says "none open" if no video was loaded. Performance numbers then me
 | **Audio** | Track codecs. "plays alongside the video" means a separate player for the chosen track. | Separate playback is extra work. A track that isn't the video's own is silent until **Getting the sound ready** finishes. Most browsers can't play AC-3 or E-AC-3, so Scribecue makes a copy of the sound, which is silent until **Getting the sound ready** finishes. DTS and TrueHD have no sound or waveform in most browsers. |
 | **Frames** | Shown and dropped since the video loaded. | A total: one bad minute fades in a long session. With few frames shown, the percentage is noisy. |
 
+### Services
+
+The Docker services, asked when the report was made, through Scribecue's own server.
+Missing in older reports. "none in the web version" means there are none to ask.
+
+| Row | Meaning | Watch out for |
+| --- | --- | --- |
+| **Piper** | Piper voices: how many, and how quickly it answered. | Only the voices built into the image. Change them with `PIPER_VOICES` in `.env` and a rebuild. |
+| **Kokoro** | Kokoro voices, the same. | It reads one block at a time, so it can be slow to answer while a job reads every block. |
+| **Whisper** | Speech to text, and its model. | A bigger model is more accurate and much slower. |
+| **ffmpeg** | ffmpeg and its version, for the full mix in other formats and in the video. | Without it, some exports end with an ffmpeg command to run by hand. |
+
+- "not running" means its server answered that the service isn't there: it's not in
+  `COMPOSE_PROFILES` in `.env`, it's still starting, or it stopped. Check with
+  `docker compose ps`.
+- "answered with error 500" means it's running but failing. Read its logs.
+- "no answer after 2.0 s" means it's running but busy or stuck, such as while
+  transcribing or making a long mix.
+- "couldn't be reached" means the page couldn't reach Scribecue's own server at all.
+- A service answering in seconds rather than milliseconds is short of CPU or memory.
+
 ### Performance
 
 | Row | Meaning | Watch out for |

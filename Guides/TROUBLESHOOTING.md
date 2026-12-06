@@ -121,6 +121,7 @@ Found a problem that isn't here? Report it with the diagnostics:
 ![Settings, at Diagnostics: the report, with buttons to include file names, save it or copy it](../docs/screenshots/diagnostics.png)
 
 They show your browser, the video's format, how playback is going and recent errors.
+With Docker, they also say whether Piper, Kokoro, Whisper and ffmpeg are answering.
 Nothing is sent by Scribecue. File names are left out unless you click **Include file names**.
 Issues are public, so read the diagnostics before you post them.
 
