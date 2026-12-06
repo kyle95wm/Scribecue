@@ -120,7 +120,8 @@ Found a problem that isn't here? Report it with the diagnostics:
 
 ![Settings, at Diagnostics: the report, with buttons to include file names, save it or copy it](../docs/screenshots/diagnostics.png)
 
-They show your browser, the video's format, how playback is going and recent errors.
+They show your browser, the video's format and how playback is going. They also list
+recent errors and what you did just before, such as opening a file or an export.
 Nothing is sent by Scribecue. File names are left out unless you click **Include file names**.
 Issues are public, so read the diagnostics before you post them.
 

@@ -72,7 +72,7 @@ import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
 import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
-import { createLog, watchErrors, pictureWatch, report as diagReport, exposeReport } from './diagnostics.js';
+import { createLog, watchErrors, pictureWatch, track, report as diagReport, exposeReport } from './diagnostics.js';
 import { waveKey, loadWave, saveWave, loadSound, saveSound } from './wavestore.js';
 import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn, MIN_CLASH, bestTrack, drawDialogue, dialogueKey, loadDialogue, saveDialogue, cleanLaneEdits, editLines, retimeLine, lineAt, MIN_LINE, MAX_TEXT } from './dialogue.js';
 import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
@@ -87,6 +87,8 @@ const $ = (id) => document.getElementById(id);
 // Errors, warnings and messages, kept from the start for Diagnostics in Settings.
 const diagLog = createLog();
 watchErrors(diagLog);
+// What the user did, for the same log: what it is, never what's in the project.
+const act = (what) => diagLog.add('action', what);
 
 // Phones and tablets get a notice instead of the editor, which needs a keyboard and a
 // bigger screen. Nothing else starts.
@@ -861,6 +863,7 @@ async function startRelay(record, copy, fresh, seq, seen) {
     },
     onStatus: (status, detail) => {
       if (relay !== client) return;
+      act(`Live link: ${status}${detail ? ` (${detail})` : ''}`);
       if (status === 'online') {
         let now = sharedLib.getShare(id);
         if (now && create && !now.created) { now.created = true; sharedLib.setShare(id, now); }
@@ -1036,6 +1039,7 @@ async function sendNewLinks(id, record) {
 // kept here, which may hold changes not sent yet.
 let reopening = null;
 async function openShared(record, id, keep = false) {
+  act('Open a shared project');
   await stopJob();
   await endRecording();
   stopRelay(); shared = null; sharedStarting = null; // keeps what's waiting to be kept
@@ -4338,10 +4342,10 @@ let measuring = false;
 const jobBox = $('jobBox'), jobBar = $('jobBar'), jobText = $('jobText');
 let jobActive = false;
 let aiRun = null; // AbortController of the AI drafting the script, while it runs
-async function asJob(fn) {
+async function asJob(fn, name = 'A job') {
   if (jobActive) return toast('Another job is running. Wait for it to finish, or press Stop at the top');
   jobActive = true;
-  try { return await fn(); } finally { jobActive = false; jobBox.hidden = true; }
+  try { return await track(diagLog, name, fn); } finally { jobActive = false; jobBox.hidden = true; }
 }
 function progress(ui, frac, text) {
   ui.bar.value = jobBar.value = frac;
@@ -4457,7 +4461,7 @@ async function updateAllTimings(ask = true) {
     (estimated && !audio ? ` ${estimated === n ? 'All' : estimated} used estimated lengths: tick the box above for exact ones.` : '');
   report(ttsAllStatus, msg);
 }
-ttsAll.addEventListener('click', () => asJob(() => updateAllTimings()));
+ttsAll.addEventListener('click', () => asJob(() => updateAllTimings(), 'Update all timings'));
 
 // Make all readings: every block's reading, made now and kept, so each plays straight away.
 const ttsMakeAll = $('ttsMakeAll'), ttsMakeStatus = $('ttsMakeStatus');
@@ -4473,7 +4477,7 @@ async function makeAllReadings() {
   report(ttsMakeStatus, failed ? `Made ${todo - failed} of ${todo} readings. ${failed} couldn’t be made: try again in a moment.`
     : `Made ${todo} reading${todo > 1 ? 's' : ''}. All ${blocks.length} are ready.`);
 }
-ttsMakeAll.addEventListener('click', () => asJob(() => makeAllReadings()));
+ttsMakeAll.addEventListener('click', () => asJob(() => makeAllReadings(), 'Make all readings'));
 $('ttsMakeStop').addEventListener('click', () => { measuring = false; stopSpeech(); });
 
 // Fits Piper or Google readings to their blocks one block at a time, so the progress runs once from
@@ -4581,7 +4585,7 @@ async function fitAllSpeeds(ask = true) {
     (stopped && !audio ? ' Some speeds are from estimates.' : !stopped && estimated && !audio ? ' Speeds are from estimates: tick "Read each block silently first" for exact ones.' : '');
   report(ttsFitStatus, msg);
 }
-ttsFitAll.addEventListener('click', () => asJob(() => fitAllSpeeds()));
+ttsFitAll.addEventListener('click', () => asJob(() => fitAllSpeeds(), 'Fit all speeds'));
 
 // Opening a script in Write mode with text to speech on: ask what to do with its
 // timings, or do what was chosen before. It runs in the background, with its progress
@@ -4590,7 +4594,7 @@ const importDlg = $('importDlg');
 function runImportChoice(choice) {
   if (choice === 'off') return projectTtsOff();
   if (choice !== 'fit' && choice !== 'ends') return;
-  asJob(() => (choice === 'fit' ? fitAllSpeeds(false) : updateAllTimings(false)));
+  asJob(() => (choice === 'fit' ? fitAllSpeeds(false) : updateAllTimings(false)), choice === 'fit' ? 'Fit all speeds' : 'Update all timings');
 }
 // ownVoices, the toast from loading it: the script reads with its own voices, all here, as
 // Frazier read it, so its timings already fit. Keep them without asking.
@@ -4641,7 +4645,7 @@ let changedFrom = null; // { what, was }: the voice or base speed before, to go 
 function readingChanged(what, was) {
   const n = S.cues.filter((c) => spoken(c.text)).length;
   if (!writing() || !ttsOn() || !n || tts.onChange === 'leave') return;
-  if (tts.onChange === 'ends') return asJob(() => updateAllTimings(false));
+  if (tts.onChange === 'ends') return asJob(() => updateAllTimings(false), 'Update all timings');
   const now = { voice: () => `The voice is now ${chosenVoiceName()}`,
     base: () => `The base speed is now ${Math.round(tts.base * 100)}%` }[what]();
   $('chgWhat').textContent = `${now}, so the readings of ${n === 1 ? 'the 1 block' : `all ${n} blocks`} take a different time.`;
@@ -4658,7 +4662,7 @@ for (const b of changeDlg.querySelectorAll('.wzchoice')) {
     changeDlg.close();
     if (choice === 'back') return setTtsOption(changedFrom.what, changedFrom.was);
     if ($('chgAlways').checked) setTtsOption('onChange', choice);
-    if (choice === 'ends') asJob(() => updateAllTimings(false));
+    if (choice === 'ends') asJob(() => updateAllTimings(false), 'Update all timings');
   });
 }
 changeDlg.addEventListener('click', (e) => { if (e.target === changeDlg) changeDlg.close(); });
@@ -4671,6 +4675,7 @@ ttsFitStop.addEventListener('click', () => { measuring = false; stopSpeech(); })
 const ttsExport = $('ttsExport'), ttsExportStatus = $('ttsExportStatus'), ttsExportBar = $('ttsExportBar');
 ttsExport.addEventListener('click', () => checkFirst(exportTrack));
 async function exportTrack() {
+  act('Export description track');
   const pausing = withPauses();
   const blocks = S.cues.filter((c) => spoken(c.text)).map((c) => ({ start: c.start, text: said(c), speed: c.speed, voice: c.voice, gain: volGain(c), extended: pausing && isExt(c) }));
   if (!blocks.length) return (ttsExportStatus.textContent = 'There are no blocks with text yet.');
@@ -4823,6 +4828,7 @@ const mixBlocks = (pausing) => S.cues.filter((c) => spoken(c.text)).map((c) => {
 const mixing = () => !ttsMixStop.hidden || !ttsExtStop.hidden;
 ttsMixExport.addEventListener('click', () => checkFirst(exportMix));
 async function exportMix() {
+  act('Export full mix');
   const file = S.videoFile;
   if (!file) return (ttsMixStatus.textContent = 'Open the programme’s video or audio first.');
   if (mixing()) return (ttsMixStatus.textContent = 'Wait for the extended video to finish first.');
@@ -4932,6 +4938,7 @@ const saveBlob = (blob, name) => {
 };
 ttsExtVideoExport.addEventListener('click', () => checkFirst(exportExtended));
 async function exportExtended() {
+  act('Export extended video');
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(ttsExtStatus, 'Open the programme’s video first.');
   if (mixing()) return (ttsExtStatus.textContent = 'Wait for the full mix to finish first.');
@@ -4985,6 +4992,7 @@ async function exportExtended() {
 const ttsPauseList = $('ttsPauseList'), ttsPauseStatus = $('ttsPauseStatus');
 ttsPauseList.addEventListener('click', () => checkFirst(exportPauses));
 async function exportPauses() {
+  act('Export pause list');
   const cues = S.cues.filter((c) => isExt(c) && spoken(c.text));
   if (!cues.length) return report(ttsPauseStatus, 'No block is extended yet.');
   ttsPauseList.disabled = true;
@@ -5487,6 +5495,7 @@ function setMode(m, quiet = false) {
   // the mode switch, or a file that opens in it. Read before the mode changes.
   // Record mode's comes with the recording file, even on a first visit.
   const fresh = m !== S.mode && (welcomed() || m === 'record') && !modeSetUp(m);
+  if (S.mode !== m) act(`${MODE_NAMES[m]} mode`);
   S.mode = m;
   if (qc() && !S.qcSettings) S.qcSettings = readingSettings();
   $('edText').readOnly = $('edStart').readOnly = $('edEnd').readOnly = qcLocked();
@@ -6060,7 +6069,7 @@ async function getSharedVideo(info) {
     };
     w.onerror = () => end(false, 'Couldn’t download the video. Try again');
     w.postMessage({ op: 'fetch', url: videoUrl(info.id), key: info.key, info });
-  }));
+  }), 'Download the shared video');
   if (!ok || shared !== copy) return;
   const h = await keptVideo(info);
   if (!h) return toast('Couldn’t download the video. Try again');
@@ -6108,7 +6117,7 @@ async function sendSharedVideo() {
           : e.code === 'full' ? sv.fullText(sealedSize, null)
           : `Couldn’t send the video: ${e.message}`);
     } finally { videoRun = null; w.terminate(); for (const ok of waiting.values()) ok({ status: 0 }); }
-  });
+  }, 'Send the shared video');
   sendingVideo = false;
   if (driveId && shared !== copy) { deleteVideo(driveId).catch(() => {}); driveId = ''; }
   if (driveId) {
@@ -6155,6 +6164,7 @@ async function driveForProjects() {
 }
 
 async function saveToDrive(typed = '') {
+  act('Save to Google Drive');
   closeMenus();
   const no = driveNotReady();
   if (no) return toast(no);
@@ -6286,6 +6296,7 @@ function renderDrive() {
   empty.textContent = driveFiles.length ? 'Nothing here matches.' : 'No projects in Google Drive yet. File → Save to Google Drive puts the open one there.';
 }
 async function openDriveProject(f) {
+  act('Open a project from Google Drive');
   const h = driveHandle({ id: f.id, name: f.name, revision: f.headRevisionId });
   try {
     $('driveEmpty').hidden = false;
@@ -6483,6 +6494,7 @@ function projectSaved(name) {
 // Ctrl/Cmd+S saves in place once the project has a file; Ctrl/Cmd+Shift+S always asks.
 // Browsers that can't save in place download a copy instead.
 async function saveProject(as = false) {
+  act(as ? 'Save as' : 'Save');
   if (!canMakeFiles()) return toast('Your changes reach the shared project as you make them. Its owner saves the file');
   if (S.reviewId && !S.review) return toast('Reopen the QC package to restore its audio before saving');
   if (S.mode === 'record') return toast('Takes are kept as you record them. Export the narration when you’re done');
@@ -6700,6 +6712,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   if (isRecordingFile(file.name) || isSessionPackage(file.name)) noteRecent(handle, file.name);
   if (isRecordingFile(file.name)) return openRecording(file);
   if (isSessionPackage(file.name)) return openSessionPackage(file);
+  act(isReview(file.name) ? 'Open a QC package' : 'Open a project');
   let p, review = null;
   if (isReview(file.name)) toast('Opening QC package…');
   try { if (isReview(file.name)) { review = await openReview(file); p = review.parsed; } else p = fromProject(JSON.parse(await file.text())); }
@@ -6893,6 +6906,7 @@ document.addEventListener('keydown', (e) => {
 
 // A narration zip (from Record mode) is checked by the narration WAV inside it.
 async function openPackage(f) {
+  act('Open a narration zip');
   const files = (await readZip(f)) || [];
   const wavs = files.filter((x) => /\.wav$/i.test(x.name));
   const notes = await Promise.all(wavs.map((x) => readNote(x.blob)));
@@ -7042,7 +7056,7 @@ function exportNarrationVideo({ note, name, wav }) {
       if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
       toast(e.stopped || mixStopped ? 'Stopped the extended video' : `Couldn’t make the extended video: ${e.message}`);
     }
-  });
+  }, 'Export narrated video');
 }
 // Alts: wording the narrator recorded as well as the block's own. With the script as sent,
 // each can become the block's text. Its timing stays, since the alt was read in its slot.
@@ -7102,6 +7116,7 @@ recorder = initRecord({
 
 // Opens a recording file in Record mode: the script, locked, ready to record against.
 async function openRecording(file) {
+  act('Open a recording file');
   let r, raw;
   try { raw = JSON.parse(await file.text()); r = fromRecordingFile(raw); }
   catch (e) { return toast(`Couldn’t open ${file.name}: ${e instanceof SyntaxError ? 'the file is damaged' : e.message}`); }
@@ -7154,6 +7169,7 @@ async function enterRecording(r, name, raw = null) {
 // computer): its takes go in a folder the narrator chooses, or in the browser, and the
 // recording opens in Record mode with them.
 async function openSessionPackage(file) {
+  act('Open a recording session');
   let s, r;
   const files = await readZip(file);
   const index = files?.find((f) => f.name === SESSION_FILE);
@@ -7185,12 +7201,13 @@ async function openSessionPackage(file) {
     toast(`Record mode: ${file.name}, with ${takes}` + (got === 'browser' ? '' : `, kept in ${dir.name}`));
     const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null });
     if (r.media && !ready) reopenVideo(r.media, { ask: true });
-  });
+  }, 'Open a recording session');
 }
 // The script stays locked: it closes with the recording, and neither undo nor a reload
 // brings it back to edit. The video stays open.
 async function endRecording() {
   if (S.mode !== 'record') return;
+  act('Close the recording');
   try { localStorage.removeItem(REC_OPEN); } catch { /* ignore */ }
   await recorder.close();
   undoStack.length = 0;
@@ -7338,7 +7355,7 @@ async function nextEpisode() {
         try { return { text: await writeRecap(previous, scenes, episode, aiRun.signal) }; }
         catch (e) { return e.name === 'AbortError' ? { stopped: true } : { text: null, error: e.message }; }
         finally { aiRun = null; jobBar.value = 0; }
-      });
+      }, 'AI: story so far');
       if (!out) return; // another job is running, and asJob said so
       if (out.stopped) return toast('Stopped. Nothing changed');
     }
@@ -7419,6 +7436,7 @@ function exportSubs(fmt) {
   if (S.mode === 'record') return toast('The script is locked in Record mode');
   if (qc() && S.reviewId) return toast('To send your review back, save the QC package and send that file');
   if (!S.cues.length) return toast('Nothing to export yet');
+  act(`Export ${fmt}`);
   checkFirst(() => writeSubs(fmt));
 }
 // Blocks marked extended are short on the timeline, but not in another tool. pauses: timed
@@ -7549,7 +7567,7 @@ burnStop.addEventListener('click', () => {
   ffXhr?.abort();
   if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
 });
-burnGo.addEventListener('click', () => checkFirst(makeBurn));
+burnGo.addEventListener('click', () => { act('Make video with burned-in text'); checkFirst(makeBurn); });
 async function makeBurn() {
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(burnStatus, 'Open the programme’s video first.');
@@ -7591,6 +7609,7 @@ async function makeBurn() {
 // Scripts Scribecue opens: SRT, VTT, plain text, and Frazier's .adc files.
 const SCRIPT = /\.(srt|vtt|txt|adc)$/i;
 async function loadSubsFile(file) {
+  act('Open a script');
   let text;
   try { text = await file.text(); } catch (e) { return toast(`Couldn’t read ${file.name}${readProblem(e)}`); }
   const adc = /\.adc$/i.test(file.name) ? parseAdc(text) : null;
@@ -7714,6 +7733,7 @@ document.addEventListener('keydown', (e) => { if (voiceDlg.open) e.stopPropagati
 
 let videoURL = null;
 function loadVideoFile(file) {
+  act('Open a video');
   openKeptId = null;
   if (videoURL) URL.revokeObjectURL(videoURL);
   videoURL = URL.createObjectURL(file);
@@ -8520,7 +8540,7 @@ function findDialogue(again = false) {
     if (problem) toast(`Couldn’t finish finding the dialogue: ${problem}. What was found is kept`);
     else if (d && !heardFull(d)) toast(`Stopped after the first ${span(d.heardTo)}. Find dialogue again to carry on`);
     else toast(n ? `Dialogue lane: ${n.toLocaleString('en')} lines from speech to text. Check them against the sound. D and Shift+D jump between free gaps` : 'Speech to text heard no dialogue in this video');
-  });
+  }, 'Find dialogue');
 }
 
 $('heardLocal').addEventListener('click', () => setHeardEngine('local'));
@@ -8618,7 +8638,7 @@ function runAiScript(fn, label = 'AI drafts') {
       // Nothing added: the undo step would do nothing.
       if (undoStack.at(-1) === before && S.cues.length === had) undoStack.pop();
     }
-  });
+  }, label);
 }
 
 function showClashes() {
@@ -9181,7 +9201,7 @@ function runAiReview(fn) {
       aiRun = null;
       if (undoStack.at(-1) === before && commentCount() === had) undoStack.pop();
     }
-  });
+  }, 'AI review');
 }
 
 // AI help: the drawer asks the editor for the script and puts drafts into blocks.
