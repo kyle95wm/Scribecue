@@ -117,8 +117,9 @@ spending limit. Then paste it under **Amazon Polly voices** in **Settings → On
 ## Voices on another computer
 
 A plain project keeps voice choices, not the voices or their audio. Another voice can
-take a different time to read the same words. Missing voices open a project in QC
-with its saved timings fixed. An approximate preview must be chosen explicitly.
+take a different time to read the same words. A Write project with a missing voice
+opens in QC, with its saved timings fixed. An approximate preview must be chosen
+explicitly. A Transcribe project opens in Transcribe, as it doesn't read aloud.
 
 For accurate TTS review, send a [QC package](QC.md#make-a-portable-qc-package).
 It keeps the Google Cloud, Amazon Polly and Kokoro readings, so the reviewer needs no key or Docker.

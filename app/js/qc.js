@@ -34,6 +34,14 @@ export function voiceReport(blocks, settings, available) {
   }
   return [...used.values()];
 }
+// The mode a project opens in. A QC package opens in QC. A project saved in Write stays in
+// QC while a voice it reads with is missing here, so no stand-in voice retimes its blocks.
+// Transcribe doesn't read aloud, so a missing voice doesn't hold it back.
+export function openingMode(saved, { review = false, missingVoice = false } = {}) {
+  if (review || !saved || saved === 'qc') return 'qc';
+  if (saved === 'transcribe') return 'transcribe';
+  return saved === 'write' && !missingVoice ? 'write' : 'qc';
+}
 // Early packages included timeline times in the key. Audio can move independently.
 const audioKey = (key) => {
   try { const parts = JSON.parse(key); return Array.isArray(parts) && parts.length === 8 ? JSON.stringify(parts.slice(2)) : key; }
