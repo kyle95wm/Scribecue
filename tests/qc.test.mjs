@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
+import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
 import { toProject, fromProject } from '../app/js/project.js';
 const block = { start: 3, end: 6, text: 'Mara arrives.', speed: 1, say: [['Mara', 'Mah-ra']] };
 const project = () => toProject({ blocks: [block, { start: 10, end: 12, text: 'Another block.', voice: 'kokoro:af_heart' }], settings: { mode: 'qc', ttsBase: 1, ttsVoice: 'kokoro:bf_emma', ttsSkipNotes: true } });
@@ -179,4 +179,15 @@ test('packages without Piper voices keep their version and all their audio', asy
   const r = await readReview(await buildReview(project(), make));
   assert.equal(r.live, false); assert.equal(r.readings.length, 2);
   assert.equal(JSON.parse(await r.file.slice(r.audioEnd, -12).text()).review, 2);
+});
+
+test('a project opens in its saved mode, unless a missing voice would retime it', () => {
+  assert.equal(openingMode('transcribe'), 'transcribe');
+  assert.equal(openingMode('transcribe', { missingVoice: true }), 'transcribe', 'Transcribe doesn’t read aloud');
+  assert.equal(openingMode('write'), 'write');
+  assert.equal(openingMode('write', { missingVoice: true }), 'qc', 'Write waits in QC for its voices');
+  assert.equal(openingMode('qc'), 'qc');
+  assert.equal(openingMode('transcribe', { review: true }), 'qc', 'a QC package opens in QC');
+  assert.equal(openingMode(undefined), 'qc');
+  assert.equal(openingMode('record'), 'qc', 'Record isn’t a saved mode');
 });

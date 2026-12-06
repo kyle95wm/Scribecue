@@ -699,6 +699,21 @@ export function missingVoiceAdvice(uri, { googleKey = false, pollyKey = false, h
 // once for each voice, as soon as the voices are known. Kept in the settings and projects,
 // so it's used again once it's back.
 let piperKnown = false, missingSaid = '';
+// The first look for Piper and Kokoro voices, as the page opens.
+let firstVoices = Promise.resolve();
+// Resolves once the voices that arrive after the page opens are known: Piper and Kokoro,
+// and the browser's own. Google's and Amazon's lists are kept, so they're known already.
+// Gives up after ms, as some browsers never say their voices are ready. Waits once a page.
+let settled = null;
+export function voicesSettled(ms = 3000) {
+  if (settled) return settled;
+  const browser = !tts.available || speechSynthesis.getVoices().length ? null
+    : new Promise((done) => speechSynthesis.addEventListener('voiceschanged', done, { once: true }));
+  let timer;
+  settled = Promise.race([Promise.all([firstVoices, browser]), new Promise((done) => { timer = setTimeout(done, ms); })])
+    .finally(() => clearTimeout(timer));
+  return settled;
+}
 function missingVoice() {
   const uri = tts.voice;
   if (!uri || !piperKnown || voices.some((v) => v.voiceURI === uri)) return '';
@@ -1840,6 +1855,6 @@ export function initTts(h) {
   if (tts.available) {
     speechSynthesis.addEventListener('voiceschanged', () => { voices = allowed(); if (d.open) render(); hooks.changed(); checkVoice(); });
   }
-  loadPiper();
+  firstVoices = loadPiper().catch(() => 0);
   loadSavedLengths();
 }

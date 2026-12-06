@@ -1,7 +1,7 @@
 import './syncstart.js'; // first: uses settings that came from Google Drive, before anything reads them
 import { startNewProject } from './newproject.js';
 import { createQcPlayer } from './qcplayer.js';
-import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, reviewAudioKey } from './qc.js';
+import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, reviewAudioKey } from './qc.js';
 import { reviewedRewrite, speechKey, rereads, canReread, bundledFor, keyName } from './qcspeech.js';
 import { offerLiveVoices, initQc, refreshQc, openQcPlayback, openQcExport } from './qcdrawer.js';
 import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
@@ -80,7 +80,7 @@ import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { startTips } from './tooltip.js';
 import { tts, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
-  reviewVoices, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
+  reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -6724,6 +6724,9 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   // and its script would otherwise replace everyone's changes.
   const apart = !!review && !!p.projectId && !!sharedLib?.getShare(p.projectId);
   if (apart) p.projectId = null;
+  // A Write project checks its voices are here, so wait for the ones that come in as the
+  // page opens: Drive may open its newer version before they have.
+  if (!review && p.settings.mode === 'write') await voicesSettled();
   if (!confirmed && !okToReplace(`Open ${file.name}`)) return;
   await stopJob();
   await endRecording();
@@ -6775,7 +6778,8 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   syncQcPermission();
   if (review) { const wanted = S.reviewId; storedReview({ id: wanted, file }).then((saved) => { if (!saved && S.reviewId === wanted) toast('The QC audio could not be kept for recovery. Reopen the package after reloading'); }); } else storedReview(null);
   const missing = voiceReport(S.cues, p.settings, reviewVoices()).some((v) => v.id && !v.available);
-  if (!review && !missing && mode && mode !== 'qc') setMode(mode, true);
+  const opening = openingMode(mode, { review: !!review, missingVoice: missing });
+  if (opening !== 'qc') setMode(opening, true);
   S.loadingProject = false;
   fitQcAll();
   changed();
@@ -6789,7 +6793,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
     const restoring = restoreAuthorAudio(attachedAudio);
     if (attachedAudio) await restoring;
   }
-  if (missing && !review && !S.reviewAudio) openQcPlayback();
+  if (opening === 'qc' && missing && !review && !S.reviewAudio) openQcPlayback();
   toast(`Opened ${file.name} (${S.cues.length} blocks)` + (apart ? ', on its own: it doesn’t change the shared project' : '') + (p.media && !ready
     ? `. Now open its video, ${p.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}` : ''));
   // A different video is open: this project's one replaces it, if it's remembered.
