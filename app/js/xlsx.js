@@ -44,7 +44,7 @@ const COLS = 'ABCDE';
 // Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text.
 const STYLES = { header: 1, cell: 2, text: 3 };
 // Column widths, in characters: narrow for the number and times, wide for the text.
-const WIDTHS = [8, 13, 13, 70, 40];
+const WIDTHS = [8, 13, 13, 55, 30];
 function cell(ref, v, s) {
   if (typeof v === 'number') return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
   if (v === '') return `<c r="${ref}" s="${s}"/>`;
@@ -66,7 +66,7 @@ export function sheetXml(rows, text = 'Description') {
     '<sheetViews><sheetView tabSelected="1" workbookViewId="0">' +
     '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
     '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>' +
-    '<sheetFormatPr defaultRowHeight="15"/>' +
+    '<sheetFormatPr defaultRowHeight="21"/>' +
     '<cols>' + WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' +
     `<sheetData>${body.join('')}</sheetData>` +
     // Printed one page wide, as many pages down as it takes.
@@ -76,8 +76,8 @@ export function sheetXml(rows, text = 'Description') {
 
 const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-  '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
-  '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>' +
+  '<fonts count="2"><font><sz val="16"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><b/><sz val="16"/><name val="Calibri"/><family val="2"/></font></fonts>' +
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
   '<border><left/><right/><top/><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>' +
