@@ -22,7 +22,7 @@ writes it. `diagnosticsInfo` in `app/js/app.js` gathers it.
 1. **Check the version.** Compare it with the top entry of `app/changelog.json`. If it's
    older, read the newer entries: the problem may already be fixed.
 2. **Read every row,** using the table below. Note what each one can't tell you.
-3. **Read the messages.** See [Errors and messages](#errors-and-messages).
+3. **Read the activity.** See [Recent activity](#recent-activity).
 4. **Check the running copy,** if the problem is on this computer. See
    [Checking the running copy](#checking-the-running-copy). With no report, start here.
 5. **Match the symptoms** to [Causes](#causes). Look for two or three rows that agree.
@@ -80,6 +80,8 @@ unless you're asked to. Show any reply as a draft first.
 | --- | --- | --- |
 | **Version** | The release, and "web version" or "run with Docker". "installed app" means it runs in its own window. | Line numbers in errors belong to this release, not to `main`. |
 | **Mode** | Transcribe, Write, QC or Record. | Only the mode when the report was made. |
+| **Updates** | Web version: whether a newer version is downloaded but not used yet, and whether the offline copy is this version's. Docker version: the newest release the update check found, and when. | "newer than this copy" or "ready, not used yet": ask them to update, then try again, before looking further. "from another version" means files from two versions may be mixed: a reload fixes it. The Docker version can't tell without the update check, which is optional. Missing in older reports. |
+| **Open for** | How long since the page loaded. | Hours open can explain memory growing, or slowness that a reload fixes. Short means a recent reload, which empties the log. |
 
 ### Computer
 
@@ -104,6 +106,19 @@ The section says "none open" if no video was loaded. Performance numbers then me
 | **Decoding** | The browser's `mediaCapabilities` answer. | An estimate, not a measurement. "not power-efficient" suggests decoding without the graphics chip. `chrome://gpu` confirms it. The row is missing if the browser couldn't say. |
 | **Audio** | Track codecs. "plays alongside the video" means a separate player for the chosen track. | Separate playback is extra work. A track that isn't the video's own is silent until **Getting the sound ready** finishes. Most browsers can't play AC-3 or E-AC-3, so Scribecue makes a copy of the sound, which is silent until **Getting the sound ready** finishes. DTS and TrueHD have no sound or waveform in most browsers. |
 | **Frames** | Shown and dropped since the video loaded. | A total: one bad minute fades in a long session. With few frames shown, the percentage is noisy. |
+
+### Project
+
+Counts and kinds only: no names, voices or text. Missing in older reports.
+
+| Row | Meaning | Watch out for |
+| --- | --- | --- |
+| **Blocks** | How many, how many have text, and where the last one ends. | Over 1,000 blocks is a big project: compare with the 1,500-block tour. |
+| **Notes** | Comments and bookmarks, when there are any. | Missing when there are none. |
+| **Voices** | Which kinds of voice read the blocks with text, and how many each: Piper, Kokoro, Google Cloud, Amazon Polly or the browser. "text to speech off" means it's off for this project or in Settings. | Piper and Kokoro run in Docker. Cloud voices need a key and a connection. Browser voices differ between browsers and systems. |
+| **Transcribing** | Speech to text: Whisper in the browser, Whisper in Docker with its model, or "not set up". "not ready" means it can't transcribe yet. | Whisper in the browser downloads its model first. |
+| **Google Drive** | "not available here", "not connected", "connected", or whether this project is in Drive. | Only some copies of Scribecue can connect Drive. |
+| **Sharing** | "off", or the live link and this person's part in it: owner, editor, reviewer or comments only. | Reviewers and comments-only links can't edit in Write. |
 
 ### Services
 
@@ -134,7 +149,9 @@ Missing in older reports. "none in the web version" means there are none to ask.
 | **Jumps** | Up to 20 jumps since the video loaded, from seeking to seeked. | A drag merges into one long jump, so "slowest" can be a drag. Times stop when the browser finishes seeking, not when the picture shows: see **Jump picture**. |
 | **Jump picture** | Up to 20 jumps of a second or more, from seeking to the first new picture. "not shown yet after 41 s" means the latest one still hadn't shown when the report was made. | Much slower than **Jumps** means the seek finished but the decoder didn't. Missing if the browser can't report frames. |
 | **Frozen video** | Times the film played on for 3 s or more with no new picture, and the longest. "frozen now" means it was still happening. | A film with very few frames, such as long still images, can look frozen. Stalls while loading don't count, since the film isn't moving. Missing if the browser can't report frames. |
-| **Long tasks** | Tasks on the page over 50 ms, in the last 5 minutes. | Chromium only. Missing in other browsers. Video decoding isn't on the page, so slow decoding won't show here. |
+| **Page memory** | What the page's JavaScript uses, of what it may use. | Chromium only. Leaves out the video, which the browser keeps apart. Near the limit, the tab may crash. |
+| **Job now** | A job under the header that was still running, with its progress. | Missing when none was. A job running while playing or jumping slows both. |
+| **Long tasks** | Tasks on the page over 50 ms, in the last 5 minutes. Those of half a second or more are also in the log, as "The page was busy". | Chromium only. Missing in other browsers. Video decoding isn't on the page, so slow decoding won't show here. |
 
 ### Rough guides
 
@@ -157,22 +174,38 @@ Linux Chromium in `scripts/slow-chromium.sh`, with half a core and no graphics c
 | 1080p H.264, 3 Mbps, keyframes every 10 s, waveform finished | 0.6–1.5% | typical 5 s, slowest 11–12 s | about 165 in 5 min, longest 208 ms |
 | 720p H.264 proxy, waveform building at 4% | 16.2% | typical 0.6 s, slowest 1.2 s | 117 in 5 min, longest 704 ms |
 
-## Errors and messages
+## Recent activity
 
-The last 50 show, newest last. `−0:12` means 12 seconds before the report was made.
+Up to 200 entries, newest last. `−0:12` means 12 seconds before the report was made.
 
 | Kind | Source |
 | --- | --- |
-| `error` | An uncaught error, a failed promise or `console.error`. |
+| `error` | An uncaught error, a failed promise, `console.error`, or an action that failed. |
 | `warning` | `console.warn`. |
-| `message` | A toast the person saw. |
+| `message` | A toast or notice the person saw. |
+| `action` | Something the person did, such as a mode switch, opening or saving, an export, or the live link changing state. |
 
 - The list is kept in memory. Reloading the page empties it, so an empty list may only
   mean the report came after a reload.
+- Older reports have no actions, show only the last 50 entries, and repeat an error on
+  every line it came.
+- Read the actions before the first error: they're the steps to make it happen.
+- A job under the header shows as its name, then `ended after 12 s`, or as an error
+  saying it failed and after how long.
+- `(×30, first −4:10)` means the same entry came 30 times, the first 4 min 10 s before.
+  A repeat moves to the end, so the entries around it may be out of order.
+- Actions name what was done, never what's in the project.
 - Compare the times with what the person says they did.
+
+### Finding the code
+
 - Run `git fetch --tags`, so the report's release is here.
-- Find the code with `git grep` at the report's release: `git grep -n "text" vX.Y.Z -- app/js`.
-- `(app.js:5561)` is a line in that release. Read it with `git show vX.Y.Z:app/js/app.js`.
+- `(at tts.js:812 < app.js:4470)` is where an error came from, innermost first, in that
+  release. Read it with `git show vX.Y.Z:app/js/tts.js`.
+- A warning or `console.error` without an error object gives the line that logged it.
+- Older reports give only `(app.js:5561)`, the line an uncaught error surfaced at.
+- Find a message's code with `git grep` at the report's release:
+  `git grep -n "text" vX.Y.Z -- app/js`.
 
 ## Checking the running copy
 

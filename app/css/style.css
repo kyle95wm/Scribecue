@@ -1689,7 +1689,8 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 /* Only the report scrolls: it takes what's left of the window's height. */
 .diagbox { width: min(760px, calc(100vw - 24px)); }
 .diagbox[open] { display: flex; flex-direction: column; overflow: hidden; }
-.diagtext { flex: 0 1 520px; min-height: 120px; overflow: auto; font: 12px/1.5 var(--mono); white-space: pre; user-select: text; }
+/* Long lines, such as an error with the places it came from, wrap: it never scrolls sideways. */
+.diagtext { flex: 0 1 520px; min-height: 120px; overflow: hidden auto; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .wnlist { max-height: min(58vh, 540px); overflow-y: auto; padding-right: 6px; }
 .wnrelease + .wnrelease { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .wnrelease h3 { margin: 0 0 4px; font-size: 15px; color: var(--accent); }
