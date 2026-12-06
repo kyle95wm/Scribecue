@@ -72,7 +72,7 @@ import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
 import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
-import { createLog, watchErrors, pictureWatch, track, voiceKind, report as diagReport, exposeReport } from './diagnostics.js';
+import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
 import { waveKey, loadWave, saveWave, loadSound, saveSound } from './wavestore.js';
 import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn, MIN_CLASH, bestTrack, drawDialogue, dialogueKey, loadDialogue, saveDialogue, cleanLaneEdits, editLines, retimeLine, lineAt, MIN_LINE, MAX_TEXT } from './dialogue.js';
 import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
@@ -10178,6 +10178,8 @@ async function diagnosticsInfo() {
   // The video's own length: duration() also covers blocks that run past its end.
   const length = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
   const recent = longTasks.filter(([at]) => now - at < minutes * 60e3);
+  // Asked while the rest is gathered: the slowest takes up to 2 s.
+  const services = HOSTED ? Promise.resolve(null) : checkServices();
   let storage = null, decode = null, updates = null;
   try { updates = await updateState(); } catch { /* not available */ }
   try { const e = await navigator.storage?.estimate(); if (e) storage = { used: e.usage, quota: e.quota }; } catch { /* not available */ }
@@ -10201,6 +10203,7 @@ async function diagnosticsInfo() {
     project: projectOutline(),
     memory: performance.memory?.jsHeapSizeLimit ? { used: performance.memory.usedJSHeapSize, limit: performance.memory.jsHeapSizeLimit } : null,
     job: jobBox.hidden ? null : jobText.textContent,
+    services: await services,
     video: f && S.hasVideo ? {
       name: f.name, bytes: f.size, duration: length, width: video.videoWidth, height: video.videoHeight,
       codec: S.videoCodec, fps: S.fps, decode, audio: S.tracks.map((t) => t.codec).filter(Boolean), separate: !!alt,

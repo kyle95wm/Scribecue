@@ -163,6 +163,32 @@ export function voiceKind(uri) {
   return m ? { piper: 'Piper', kokoro: 'Kokoro', google: 'Google Cloud', polly: 'Amazon Polly' }[m[1]] : 'the browser';
 }
 
+// The Docker services the page reaches through its own server, asked now, all at once.
+// Each answers with what it is, or says why not: nginx answers 502 while a service isn't
+// running. Only the Docker version has them.
+export const SERVICES = [
+  ['Piper', 'tts/voices', (j) => `${Array.isArray(j?.voices) ? j.voices.length : Object.keys(j || {}).length} voices`],
+  ['Kokoro', 'tts/kokoro/voices', (j) => `${j?.voices?.length ?? 0} voices`],
+  ['Whisper', 'stt/status', (j) => (j?.model ? `model ${j.model}` : '')],
+  ['ffmpeg', 'ffmpeg/status', (j) => (j?.ffmpeg ? `version ${j.ffmpeg}` : '')],
+];
+export async function checkServices({ fetcher = globalThis.fetch, wait = 2000, clock = () => performance.now() } = {}) {
+  return Promise.all(SERVICES.map(async ([name, path, what]) => {
+    const t0 = clock(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);
+    try {
+      const r = await fetcher(path, { cache: 'no-store', signal: stop.signal });
+      const ms = clock() - t0;
+      if (r.status >= 502 && r.status <= 504) return { name, state: 'off' };
+      if (!r.ok) return { name, state: 'error', status: r.status, ms };
+      let detail = '';
+      try { detail = what(await r.json()); } catch { detail = 'an answer it couldn’t read'; }
+      return { name, state: 'on', detail, ms };
+    } catch {
+      return stop.signal.aborted ? { name, state: 'slow', ms: wait } : { name, state: 'unreachable' };
+    } finally { clearTimeout(timer); }
+  }));
+}
+
 // Each name in the text, as ‹file›: whole words only, so a film called "Short" leaves
 // "shortcuts" alone.
 export function hideNames(text, names) {
@@ -246,6 +272,17 @@ export function report(info, { names = false } = {}) {
     row('Transcribing', pr.stt);
     row('Google Drive', pr.drive);
     row('Sharing', pr.sharing);
+  }
+
+  if (info.services !== undefined) {
+    L.push('', 'Services');
+    if (!info.services) L.push(pad('') + 'none in the web version');
+    for (const v of info.services || []) {
+      row(v.name, v.state === 'on' ? [v.detail, `answered in ${secs(v.ms)}`].filter(Boolean).join(', ')
+        : v.state === 'off' ? 'not running'
+          : v.state === 'error' ? `answered with error ${v.status} in ${secs(v.ms)}`
+            : v.state === 'slow' ? `no answer after ${secs(v.ms)}` : 'couldn’t be reached');
+    }
   }
 
   L.push('', 'Performance');
