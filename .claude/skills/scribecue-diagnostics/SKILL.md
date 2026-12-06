@@ -80,7 +80,7 @@ unless you're asked to. Show any reply as a draft first.
 | --- | --- | --- |
 | **Version** | The release, and "web version" or "run with Docker". "installed app" means it runs in its own window. | Line numbers in errors belong to this release, not to `main`. |
 | **Mode** | Transcribe, Write, QC or Record. | Only the mode when the report was made. |
-| **Updates** | Web version: whether a newer version is downloaded but not used yet, and whether the offline copy is this version's. Docker version: the newest release the update check found, and when. | "newer than this copy" or "ready, not used yet": ask them to update, then try again, before looking further. "from another version" means files from two versions may be mixed: a reload fixes it. The Docker version can't tell without the update check, which is optional. Missing in older reports. |
+| **Updates** | Web version: whether a newer version is downloaded but not used yet, and whether the offline copy is this version's. Docker version: the newest release the update check found, and when. "This copy is newer than … which the last check found" means the check ran before this version was out. | "newer than this copy" or "ready, not used yet": ask them to update, then try again, before looking further. "from another version" means files from two versions may be mixed: a reload fixes it. The Docker version can't tell without the update check, which is optional. Missing in older reports. |
 | **Open for** | How long since the page loaded. | Hours open can explain memory growing, or slowness that a reload fixes. Short means a recent reload, which empties the log. |
 
 ### Computer

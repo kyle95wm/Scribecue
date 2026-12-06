@@ -221,7 +221,10 @@ export function updatesLine(u, now) {
   if (u.check === 'unasked') return 'update check not set up';
   if (!u.latest) return 'no check yet';
   const days = Math.floor((now - u.at) / 864e5);
-  return `newest release ${u.latest}${u.newer ? ', newer than this copy' : ''}, checked ${days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+  const when = days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  // Checked before this copy's release, so what it found is older than what's running.
+  if (u.ahead) return `this copy is newer than ${u.latest}, which the last check found ${when}`;
+  return `newest release ${u.latest}${u.newer ? ', newer than this copy' : ''}, checked ${when}`;
 }
 
 // The report, as plain text. info is gathered by the page (see diagnosticsInfo in app.js);
