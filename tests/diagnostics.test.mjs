@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
-import { createLog, describe, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
+import { createLog, describe, updatesLine, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
 
 test('the log keeps the most recent entries, on one line each', () => {
   let t = 0;
@@ -154,6 +154,26 @@ test('file names are left out unless asked for', () => {
   assert.match(report(info, { names: true }), /File {9}Alien Theatrical\.mkv/);
   assert.match(report({ ...info, video: { ...info.video, decode: { supported: false } } }), /Decoding {5}this browser says it can’t/);
   assert.match(report({ now }), /none open[\s\S]*Jumps {8}none yet[\s\S]*Recent messages\n {2}/);
+});
+
+test('the report says when this copy is behind', () => {
+  const now = Date.UTC(2026, 11, 6, 12);
+  assert.equal(updatesLine({ web: true, ready: false, offline: 'kept' }, now), 'kept for offline use');
+  assert.equal(updatesLine({ web: true, ready: true, offline: 'kept' }, now), 'a newer version is ready, not used yet; kept for offline use');
+  assert.equal(updatesLine({ web: true, offline: 'other' }, now), 'the offline copy is from another version: reload');
+  assert.equal(updatesLine({ web: true, offline: 'none' }, now), 'not kept for offline use yet');
+  const docker = { web: false, check: 'on', latest: '0.143.0', at: now - 3 * 864e5, newer: true };
+  assert.equal(updatesLine(docker, now), 'newest release 0.143.0, newer than this copy, checked 3 days ago');
+  assert.equal(updatesLine({ ...docker, newer: false, at: now - 3600e3 }, now), 'newest release 0.143.0, checked today');
+  assert.equal(updatesLine({ ...docker, at: now - 864e5 }, now), 'newest release 0.143.0, newer than this copy, checked yesterday');
+  assert.equal(updatesLine({ ...docker, latest: null }, now), 'no check yet');
+  assert.equal(updatesLine({ web: false, check: 'off' }, now), 'update check off');
+  assert.equal(updatesLine({ web: false, check: 'unasked' }, now), 'update check not set up');
+  assert.match(report({ now, app: { version: '0.142.1' }, updates: docker }), /Updates {6}newest release 0\.143\.0, newer than this copy/);
+  assert.doesNotMatch(report({ now }), /Updates/, 'older pages don’t say');
+  const update = readFileSync(new URL('../app/js/update.js', import.meta.url), 'utf8');
+  const state = update.slice(update.indexOf('export async function updateState'), update.indexOf('// Footer notice'));
+  assert.doesNotMatch(state, /fetch\(/, 'it asks nothing new of GitHub');
 });
 
 test('the diagnostics skill explains every row of the report, for Claude and Codex', () => {
