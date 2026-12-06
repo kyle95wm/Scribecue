@@ -11,6 +11,7 @@ import { to24, from24, wav24, buildBwf, fadeEnds24, WAV24_HEADER } from './bwf.j
 import { listTakes, saveTake, chooseTake, editTake, deleteTake, restoreTake, takeAudio, takesWhere, relinkTakes, moveTakes, openSession, useSession, currentSession,
   rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder } from './takestore.js';
 import { SESSION_EXT } from './session.js';
+import { noteTake } from './stats.js';
 import { picker } from './pickers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -933,6 +934,7 @@ export function initRecord(h) {
       return h.notice('Take not kept', `Couldn’t keep the take: ${e.message}` + (where === 'browser' ? '. The browser’s storage may be full.' : '.'));
     }
     state = 'idle';
+    if (!discard) noteTake({ seconds: take.duration, first: !takes.some((t) => t.block === c.block && t.id !== take.id) });
     await reload();
     if (discard) {
       deleted.push({ id: take.id, chosen: true, what });

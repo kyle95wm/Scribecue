@@ -1859,3 +1859,15 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .cue.nogo:not(.sel):not(.ticked) { border-color: var(--bad); }
 .cue.nogo:not(.sel):not(.ticked) .ci { color: var(--bad); }
 #reviewCompareDlg button:disabled { color: var(--dim); border-color: var(--line); cursor: default; }
+
+/* Settings → Stats: figures beside their names, and a table of projects. */
+.statgrid { display: grid; grid-template-columns: minmax(11em, max-content) minmax(7em, max-content); gap: 4px 24px; margin: 8px 0 14px; font-size: 13px; }
+.statgrid dt { color: var(--dim); }
+.statgrid dd { margin: 0; font-family: var(--mono); text-align: right; }
+.stattable { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 13px; }
+.stattable[hidden] { display: none; }
+.stattable th { text-align: left; font-weight: 600; color: var(--dim); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+.stattable td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.stattable th:not(:first-child), .stattable td:not(:first-child) { text-align: right; white-space: nowrap; }
+.stattable td:not(:first-child) { font-family: var(--mono); }
+#statsPeriod button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
