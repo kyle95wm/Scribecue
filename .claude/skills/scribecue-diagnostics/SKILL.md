@@ -105,6 +105,15 @@ The section says "none open" if no video was loaded. Performance numbers then me
 | **Audio** | Track codecs. "plays alongside the video" means a separate player for the chosen track. | Separate playback is extra work. A track that isn't the video's own is silent until **Getting the sound ready** finishes. Most browsers can't play AC-3 or E-AC-3, so Scribecue makes a copy of the sound, which is silent until **Getting the sound ready** finishes. DTS and TrueHD have no sound or waveform in most browsers. |
 | **Frames** | Shown and dropped since the video loaded. | A total: one bad minute fades in a long session. With few frames shown, the percentage is noisy. |
 
+### Audio
+
+| Row | Meaning | Watch out for |
+| --- | --- | --- |
+| **Sound out** | The sample rate the browser plays at, and its base latency. | From a context that's never started. Bluetooth and some interfaces add latency it doesn't show. |
+| **Microphone** | The last time the microphone was used, for a take or the sync test: its rate, any conversion to 48 kHz, the delay in and out, and whether the output looks like Bluetooth. "not used since the page opened" means no take since the last reload. | A rate other than 48 kHz is converted: set the interface to 48 kHz. Bluetooth delays sound: use wired headphones, or set **Sync**. Never names the device. |
+| **Lost sound** | Sound the microphone made that never reached Scribecue, in the last take. | Chromium only. Anything lost leaves a click or a gap in the take: look at **Long tasks**, and close other tabs and apps. |
+| **Sync** | "the browser's own figure", or the delay set by hand in Record mode. | Shown once the microphone's been used, or when it's set. A hand-set figure overrides the browser's. |
+
 ### Performance
 
 | Row | Meaning | Watch out for |

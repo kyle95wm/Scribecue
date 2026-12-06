@@ -31,6 +31,7 @@ export function initRecord(h) {
   let takes = [];            // every take of this recording
   let state = 'idle';        // idle | arming | lead | rec | saving
   let cap = null;            // { stream, ctx, node, chunks, trail, t0, slot, prevEnd, block, inLatency, punch, from }
+  let lastMic = null;        // the microphone as the last take used it, for Diagnostics (see disarm)
   let level = 0, hold = 0;   // meter: current and held peak, 0…1
   let loudest = 0;           // the loudest peak since a check started or was reset, 0…1
   let raf = 0, playing = null, warned = new Set();
@@ -763,7 +764,7 @@ export function initRecord(h) {
     ctx.createMediaStreamSource(stream).connect(node);
     node.connect(mute).connect(ctx.destination);
     const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
-    cap = { stream, ctx, node, chunks: [], inLatency: settings.latency || 0, outLatency: (ctx.outputLatency || 0) };
+    cap = { stream, ctx, node, chunks: [], inLatency: settings.latency || 0, outLatency: (ctx.outputLatency || 0), micRate: settings.sampleRate || 0 };
     node.port.onmessage = (e) => {
       if (e.data.peak != null) { level = Math.max(level, e.data.peak); loudest = Math.max(loudest, e.data.peak); }
       if (e.data.pcm && cap) { cap.chunks.push(e.data.pcm); cap.trail?.add(e.data.pcm); }
@@ -773,9 +774,10 @@ export function initRecord(h) {
     // What's worth saying about this setup: the sample rate it converts from, if any, and
     // whether the headphones look like Bluetooth.
     const out = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).find((d) => d.kind === 'audiooutput' && d.deviceId === 'default');
+    cap.bluetooth = looksBluetooth(out?.label, cap.outLatency);
     return {
       rate: settings.sampleRate && settings.sampleRate !== RATE ? settings.sampleRate : 0,
-      bluetooth: syncMs == null && looksBluetooth(out?.label, cap.outLatency),
+      bluetooth: syncMs == null && cap.bluetooth,
     };
   }
   function warn({ rate, bluetooth }) {
@@ -790,6 +792,11 @@ export function initRecord(h) {
   }
   function disarm() {
     if (!cap) return;
+    // How the microphone went, before it closes. Chromium counts the frames it made and
+    // those that arrived: the difference is sound lost on the way. Never the device's name.
+    const st = cap.stream.getAudioTracks()[0]?.stats;
+    lastMic = { at: Date.now(), rate: cap.micRate, to: cap.ctx.sampleRate, inLatency: cap.inLatency, outLatency: cap.outLatency, bluetooth: !!cap.bluetooth,
+      frames: st && Number.isFinite(st.totalFramesDuration) ? { total: st.totalFrames, delivered: st.deliveredFrames, totalMs: st.totalFramesDuration, deliveredMs: st.deliveredFramesDuration } : null };
     cap.stream.getTracks().forEach((t) => t.stop());
     cap.ctx.close().catch(() => {});
     cap = null;
@@ -1572,6 +1579,8 @@ export function initRecord(h) {
   // ---- opening and leaving
   return {
     get active() { return state !== 'idle'; },
+    // For Diagnostics: the last take's microphone, and the sync setting.
+    get audio() { return { mic: lastMic && { ...lastMic }, sync: syncMs }; },
     get open() { return !!rec; },
     toggle, punch, exportWav, exportSession, chooseWhere, finish, render, nextPickup, undoDelete,
     get session() { return !!rec && !!currentSession(); },

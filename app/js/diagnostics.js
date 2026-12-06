@@ -158,6 +158,26 @@ export function report(info, { names = false } = {}) {
     if (v.frames?.total) row('Frames', `${Math.max(0, v.frames.total - v.frames.dropped)} shown, ${v.frames.dropped} dropped (${(100 * v.frames.dropped / v.frames.total).toFixed(1)}%)`);
   }
 
+  const au = info.audio;
+  if (au) {
+    L.push('', 'Audio');
+    const khz = (hz) => `${+(hz / 1000).toFixed(1)} kHz`, ms = (s) => `${Math.round(s * 1000)} ms`;
+    if (au.out) row('Sound out', `${khz(au.out.rate)}${au.out.base ? `, base latency ${ms(au.out.base)}` : ''}`);
+    const m = au.mic;
+    if (!m) row('Microphone', 'not used since the page opened');
+    else {
+      row('Microphone', [m.rate ? `${khz(m.rate)}${m.to && m.rate !== m.to ? `, converted to ${khz(m.to)}` : ''}` : 'rate not given',
+        `delay in ${ms(m.inLatency)}, out ${ms(m.outLatency)}`, m.bluetooth && 'output looks like Bluetooth', `last used ${ago(info.now - m.at)}`].filter(Boolean).join('; '));
+      const f = m.frames;
+      if (!f) row('Lost sound', 'this browser can’t say');
+      else {
+        const lost = Math.max(0, f.totalMs - f.deliveredMs), heard = secs(f.totalMs);
+        row('Lost sound', lost >= 1 ? `${secs(lost)} of ${heard} (${(100 * lost / f.totalMs).toFixed(2)}%)` : `none, in ${heard}`);
+      }
+    }
+    if (m || au.sync != null) row('Sync', au.sync == null ? 'the browser’s own figure' : `${String(au.sync).replace('-', '−')} ms, set by hand`);
+  }
+
   L.push('', 'Performance');
   const w = info.waveform;
   if (w) row('Waveform', w.building ? `building, ${w.building}` : w.kept ? 'from the saved copy' : w.ms ? `built in ${secs(w.ms)}` : 'none');

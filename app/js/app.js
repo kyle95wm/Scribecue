@@ -10130,6 +10130,13 @@ function browserVersion() {
   if (!m) return s;
   return m[2] === 'Safari' ? `Safari ${m[1]}` : `${m[1] === 'Edg' ? 'Edge' : m[1]} ${m[2]}`;
 }
+// The sound output's rate, from a context that's never started, so nothing plays.
+function soundOut() {
+  let ctx = null;
+  try { ctx = new AudioContext(); return { rate: ctx.sampleRate, base: ctx.baseLatency || 0 }; }
+  catch { return null; }
+  finally { ctx?.close().catch(() => {}); }
+}
 async function diagnosticsInfo() {
   const f = S.videoFile, now = performance.now(), minutes = 5;
   // The video's own length: duration() also covers blocks that run past its end.
@@ -10153,6 +10160,7 @@ async function diagnosticsInfo() {
     browser: { name: browserVersion(), platform: navigator.userAgentData?.platform || navigator.platform, cores: navigator.hardwareConcurrency,
       memory: navigator.deviceMemory, screen: `${screen.width}×${screen.height}`, dpr: devicePixelRatio || 1 },
     storage,
+    audio: { out: soundOut(), ...(recorder?.audio || {}) },
     video: f && S.hasVideo ? {
       name: f.name, bytes: f.size, duration: length, width: video.videoWidth, height: video.videoHeight,
       codec: S.videoCodec, fps: S.fps, decode, audio: S.tracks.map((t) => t.codec).filter(Boolean), separate: !!alt,
