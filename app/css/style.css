@@ -1229,6 +1229,8 @@ button.link:disabled { color: var(--faint); cursor: default; text-decoration: no
 body.blocked > :not(.blocker) { display: none !important; }
 .blocker { max-width: 34rem; margin: 0 auto; padding: 40px 24px; line-height: 1.5; font-size: 17px; }
 .blocker h1 { font-size: 24px; margin: 24px 0 12px; }
+.blocker ul { padding-left: 20px; }
+.blocker li { margin-bottom: 8px; }
 
 /* The guides, inside Scribecue (guide.js). */
 .guidebox { width: min(900px, 94vw); height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
