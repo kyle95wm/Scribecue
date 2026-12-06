@@ -22,7 +22,7 @@ writes it. `diagnosticsInfo` in `app/js/app.js` gathers it.
 1. **Check the version.** Compare it with the top entry of `app/changelog.json`. If it's
    older, read the newer entries: the problem may already be fixed.
 2. **Read every row,** using the table below. Note what each one can't tell you.
-3. **Read the messages.** See [Errors and messages](#errors-and-messages).
+3. **Read the activity.** See [Recent activity](#recent-activity).
 4. **Check the running copy,** if the problem is on this computer. See
    [Checking the running copy](#checking-the-running-copy). With no report, start here.
 5. **Match the symptoms** to [Causes](#causes). Look for two or three rows that agree.
@@ -80,6 +80,7 @@ unless you're asked to. Show any reply as a draft first.
 | --- | --- | --- |
 | **Version** | The release, and "web version" or "run with Docker". "installed app" means it runs in its own window. | Line numbers in errors belong to this release, not to `main`. |
 | **Mode** | Transcribe, Write, QC or Record. | Only the mode when the report was made. |
+| **Updates** | Web version: whether a newer version is downloaded but not used yet, and whether the offline copy is this version's. Docker version: the newest release the update check found, and when. | "newer than this copy" or "ready, not used yet": ask them to update, then try again, before looking further. "from another version" means files from two versions may be mixed: a reload fixes it. The Docker version can't tell without the update check, which is optional. Missing in older reports. |
 | **Open for** | How long since the page loaded. | Hours open can explain memory growing, or slowness that a reload fixes. Short means a recent reload, which empties the log. |
 
 ### Computer
@@ -152,22 +153,38 @@ Linux Chromium in `scripts/slow-chromium.sh`, with half a core and no graphics c
 | 1080p H.264, 3 Mbps, keyframes every 10 s, waveform finished | 0.6–1.5% | typical 5 s, slowest 11–12 s | about 165 in 5 min, longest 208 ms |
 | 720p H.264 proxy, waveform building at 4% | 16.2% | typical 0.6 s, slowest 1.2 s | 117 in 5 min, longest 704 ms |
 
-## Errors and messages
+## Recent activity
 
-The last 50 show, newest last. `−0:12` means 12 seconds before the report was made.
+Up to 200 entries, newest last. `−0:12` means 12 seconds before the report was made.
 
 | Kind | Source |
 | --- | --- |
-| `error` | An uncaught error, a failed promise or `console.error`. |
+| `error` | An uncaught error, a failed promise, `console.error`, or an action that failed. |
 | `warning` | `console.warn`. |
-| `message` | A toast the person saw. |
+| `message` | A toast or notice the person saw. |
+| `action` | Something the person did, such as a mode switch, opening or saving, an export, or the live link changing state. |
 
 - The list is kept in memory. Reloading the page empties it, so an empty list may only
   mean the report came after a reload.
+- Older reports have no actions, show only the last 50 entries, and repeat an error on
+  every line it came.
+- Read the actions before the first error: they're the steps to make it happen.
+- A job under the header shows as its name, then `ended after 12 s`, or as an error
+  saying it failed and after how long.
+- `(×30, first −4:10)` means the same entry came 30 times, the first 4 min 10 s before.
+  A repeat moves to the end, so the entries around it may be out of order.
+- Actions name what was done, never what's in the project.
 - Compare the times with what the person says they did.
+
+### Finding the code
+
 - Run `git fetch --tags`, so the report's release is here.
-- Find the code with `git grep` at the report's release: `git grep -n "text" vX.Y.Z -- app/js`.
-- `(app.js:5561)` is a line in that release. Read it with `git show vX.Y.Z:app/js/app.js`.
+- `(at tts.js:812 < app.js:4470)` is where an error came from, innermost first, in that
+  release. Read it with `git show vX.Y.Z:app/js/tts.js`.
+- A warning or `console.error` without an error object gives the line that logged it.
+- Older reports give only `(app.js:5561)`, the line an uncaught error surfaced at.
+- Find a message's code with `git grep` at the report's release:
+  `git grep -n "text" vX.Y.Z -- app/js`.
 
 ## Checking the running copy
 

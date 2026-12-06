@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
-import { createLog, describe, voiceKind, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
+import { createLog, describe, frames, track, updatesLine, voiceKind, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
 
 test('the log keeps the most recent entries, on one line each', () => {
   let t = 0;
@@ -23,17 +23,82 @@ test('errors, rejections and console errors and warnings are logged, and still r
   watchErrors(log, w);
   handlers.error({ message: 'Boom', filename: 'http://x/js/app.js', lineno: 12 });
   handlers.error({ message: '' });
-  handlers.unhandledrejection({ reason: new TypeError('bad type') });
-  w.console.error('Couldn’t read', new RangeError('too far'));
+  handlers.unhandledrejection({ reason: Object.assign(new TypeError('bad type'), { stack: CHROME }) });
+  w.console.error('Couldn’t read', Object.assign(new RangeError('too far'), { stack: '' }));
   w.console.warn({ a: 1 });
-  assert.deepEqual(log.entries.map((e) => [e.kind, e.text]), [
-    ['error', 'Boom (app.js:12)'],
-    ['error', 'TypeError: bad type'],
+  handlers.error({ message: 'Uncaught Error: deep', filename: 'http://x/js/app.js', lineno: 1, error: { stack: FIREFOX } });
+  const [boom, bad, read, warned, deep] = log.entries.map((e) => [e.kind, e.text]);
+  assert.deepEqual([boom, bad, read, deep], [
+    ['error', 'Boom (at app.js:12)'],
+    ['error', 'TypeError: bad type (at tts.js:812 < app.js:4470 < app.js:4341 < app.js:9000)'],
     ['error', 'Couldn’t read RangeError: too far'],
-    ['warning', '{"a":1}'],
-  ]);
+    ['error', 'Uncaught Error: deep (at record.js:90 < app.js:7200)'],
+  ], 'an error’s own stack says where, rather than the file it surfaced in');
+  assert.equal(warned[0], 'warning');
+  assert.match(warned[1], /^\{"a":1\} \(at diagnostics\.test\.mjs:\d+\)$/, 'a warning without an error says where it was logged');
   assert.equal(seen.length, 2, 'the console still gets them');
   assert.equal(describe(null), 'null');
+});
+
+const CHROME = `TypeError: bad type
+    at speak (http://localhost:8484/js/tts.js:812:9)
+    at http://localhost:8484/js/app.js:4470:30
+    at asJob (http://localhost:8484/js/app.js:4341:22)
+    at track (http://localhost:8484/js/diagnostics.js:66:23)
+    at async HTMLButtonElement.<anonymous> (http://localhost:8484/js/app.js:9000:1)`;
+const FIREFOX = `take@https://scribecue.example/js/record.js:90:5
+@https://scribecue.example/js/app.js:7200:12`;
+
+test('a stack gives up to four places, innermost first, without the address or the report’s own code', () => {
+  assert.deepEqual(frames(CHROME), ['tts.js:812', 'app.js:4470', 'app.js:4341', 'app.js:9000']);
+  assert.deepEqual(frames(FIREFOX), ['record.js:90', 'app.js:7200']);
+  assert.deepEqual(frames(CHROME, 1), ['tts.js:812']);
+  assert.deepEqual(frames(undefined), []);
+  assert.deepEqual(frames('Error: no places here'), []);
+  const long = Object.assign(new Error('x'.repeat(1000)), { stack: '' });
+  assert.ok(describe(long).length <= 310, 'a long message is cut short');
+});
+
+test('an error that comes back takes one place, with how often and since when', () => {
+  let t = 0;
+  const log = createLog(5, () => (t += 1000));
+  log.add('action', 'Open a project');
+  for (let i = 0; i < 30; i++) { log.add('error', 'TypeError: x'); log.add('warning', 'slow'); }
+  assert.deepEqual(log.entries.map((e) => [e.kind, e.text, e.count]), [
+    ['action', 'Open a project', undefined],
+    ['error', 'TypeError: x', 30],
+    ['warning', 'slow', 30],
+  ], 'what came before them stays');
+  const err = log.entries[1];
+  assert.equal(err.first, 2000);
+  assert.equal(err.at, 60000);
+  const text = report({ now: 61000, log: log.entries });
+  assert.match(text, / {3}−0:01 {2}error {4}TypeError: x \(×30, first −0:59\)/);
+  assert.match(text, /Recent activity, newest last/);
+});
+
+test('actions repeat only straight after themselves, so their order stays', () => {
+  const log = createLog();
+  for (const m of ['Write mode', 'Write mode', 'Record mode', 'Write mode']) log.add('action', m);
+  assert.deepEqual(log.entries.map((e) => [e.text, e.count]), [['Write mode', 2], ['Record mode', undefined], ['Write mode', undefined]]);
+});
+
+test('a tracked action logs its start and how long it took, or how it failed', async () => {
+  let t = 0;
+  const clock = () => (t += 1500);
+  const log = createLog();
+  assert.equal(await track(log, 'Fit all speeds', async () => 7, clock), 7);
+  const handlers = {};
+  watchErrors(log, { addEventListener: (type, fn) => { handlers[type] = fn; } });
+  const boom = Object.assign(new Error('no voice'), { stack: '' });
+  await assert.rejects(track(log, 'Make all readings', async () => { throw boom; }, clock), boom);
+  handlers.unhandledrejection({ reason: boom });
+  assert.deepEqual(log.entries.map((e) => [e.kind, e.text]), [
+    ['action', 'Fit all speeds'],
+    ['action', 'Fit all speeds: ended after 1.5 s'],
+    ['action', 'Make all readings'],
+    ['error', 'Make all readings failed after 1.5 s: Error: no voice'],
+  ], 'the failure is logged once, even when nothing catches it');
 });
 
 test('jump times show as typical and slowest', () => {
@@ -153,7 +218,27 @@ test('file names are left out unless asked for', () => {
   assert.ok(!text.includes('Alien'), 'no file name anywhere');
   assert.match(report(info, { names: true }), /File {9}Alien Theatrical\.mkv/);
   assert.match(report({ ...info, video: { ...info.video, decode: { supported: false } } }), /Decoding {5}this browser says it can’t/);
-  assert.match(report({ now }), /none open[\s\S]*Jumps {8}none yet[\s\S]*Recent messages\n {2}/);
+  assert.match(report({ now }), /none open[\s\S]*Jumps {8}none yet[\s\S]*Recent activity\n {2}/);
+});
+
+test('the report says when this copy is behind', () => {
+  const now = Date.UTC(2026, 11, 6, 12);
+  assert.equal(updatesLine({ web: true, ready: false, offline: 'kept' }, now), 'kept for offline use');
+  assert.equal(updatesLine({ web: true, ready: true, offline: 'kept' }, now), 'a newer version is ready, not used yet; kept for offline use');
+  assert.equal(updatesLine({ web: true, offline: 'other' }, now), 'the offline copy is from another version: reload');
+  assert.equal(updatesLine({ web: true, offline: 'none' }, now), 'not kept for offline use yet');
+  const docker = { web: false, check: 'on', latest: '0.143.0', at: now - 3 * 864e5, newer: true };
+  assert.equal(updatesLine(docker, now), 'newest release 0.143.0, newer than this copy, checked 3 days ago');
+  assert.equal(updatesLine({ ...docker, newer: false, at: now - 3600e3 }, now), 'newest release 0.143.0, checked today');
+  assert.equal(updatesLine({ ...docker, at: now - 864e5 }, now), 'newest release 0.143.0, newer than this copy, checked yesterday');
+  assert.equal(updatesLine({ ...docker, latest: null }, now), 'no check yet');
+  assert.equal(updatesLine({ web: false, check: 'off' }, now), 'update check off');
+  assert.equal(updatesLine({ web: false, check: 'unasked' }, now), 'update check not set up');
+  assert.match(report({ now, app: { version: '0.142.1' }, updates: docker }), /Updates {6}newest release 0\.143\.0, newer than this copy/);
+  assert.doesNotMatch(report({ now }), /Updates/, 'older pages don’t say');
+  const update = readFileSync(new URL('../app/js/update.js', import.meta.url), 'utf8');
+  const state = update.slice(update.indexOf('export async function updateState'), update.indexOf('// Footer notice'));
+  assert.doesNotMatch(state, /fetch\(/, 'it asks nothing new of GitHub');
 });
 
 test('the project shows as counts and kinds, never names or text', () => {

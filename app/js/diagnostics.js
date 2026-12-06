@@ -1,29 +1,81 @@
 // Diagnostics: what to send with a problem report, gathered in this browser and shown in
-// Settings to copy or save. Nothing is sent anywhere. Recent errors, warnings and messages
-// are kept in memory only, and file names are left out unless asked for.
+// Settings to copy or save. Nothing is sent anywhere. Recent errors, warnings, messages and
+// actions are kept in memory only, and file names are left out unless asked for.
 
 export const MAX_LOG = 200;
 const MAX_TEXT = 500;
 
-// The last `max` things that happened: { at, kind, text }. kind: 'error', 'warning' or 'message'.
+// The last `max` things that happened: { at, kind, text }, with { count, first } once the
+// same thing happens again. kind: 'error', 'warning', 'message' or 'action'. An error that
+// comes back moves to the end rather than taking another place, so one error repeating
+// can't push out what came before it. An action counts as a repeat only straight after
+// itself, so the order of what was done stays.
+const NEAR = 10;
 export function createLog(max = MAX_LOG, clock = () => Date.now()) {
   const entries = [];
   return {
     add(kind, text) {
       const t = String(text ?? '').replace(/\s+/g, ' ').trim();
       if (!t) return;
-      entries.push({ at: clock(), kind, text: t.length > MAX_TEXT ? t.slice(0, MAX_TEXT - 1) + '…' : t });
+      const short = t.length > MAX_TEXT ? t.slice(0, MAX_TEXT - 1) + '…' : t, now = clock();
+      const from = kind === 'action' ? entries.length - 1 : entries.length - NEAR;
+      for (let i = entries.length - 1; i >= Math.max(0, from); i--) {
+        const e = entries[i];
+        if (e.kind !== kind || e.text !== short) continue;
+        entries.splice(i, 1);
+        entries.push({ ...e, at: now, count: (e.count || 1) + 1, first: e.first ?? e.at });
+        return;
+      }
+      entries.push({ at: now, kind, text: short });
       if (entries.length > max) entries.splice(0, entries.length - max);
     },
-    get entries() { return entries.slice(); },
+    get entries() { return entries.map((e) => ({ ...e })); },
   };
 }
 
-// One line for anything thrown or logged.
+// Where in the code something happened, from a stack: up to `n` places as file:line,
+// innermost first, without the address. The report's own code is left out.
+export function frames(stack, n = 4) {
+  const out = [];
+  for (const line of String(stack ?? '').split('\n')) {
+    const m = /([^/\s()@]+\.m?js):(\d+)(?::\d+)?\)?\s*$/.exec(line);
+    if (!m || m[1] === 'diagnostics.js') continue;
+    out.push(`${m[1]}:${m[2]}`);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+const at = (places) => (places.length ? ` (at ${places.join(' < ')})` : '');
+
+// One line for anything thrown or logged. Errors say where they came from.
 export function describe(v) {
-  if (v instanceof Error || (v && typeof v === 'object' && 'message' in v && 'name' in v)) return `${v.name}: ${v.message}`;
+  if (v instanceof Error || (v && typeof v === 'object' && 'message' in v && 'name' in v)) {
+    const msg = String(v.message ?? '');
+    return `${v.name}: ${msg.length > 300 ? msg.slice(0, 299) + '…' : msg}${at(frames(v.stack))}`;
+  }
   if (typeof v === 'string') return v;
   try { return JSON.stringify(v) ?? String(v); } catch { return String(v); }
+}
+
+const secs = (ms) => (ms < 1e3 ? `${Math.round(ms)} ms` : ms < 10e3 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
+
+// Errors track has logged already, so they aren't logged again when nothing catches them.
+const logged = new WeakSet();
+
+// Runs fn as an action in the log: its start, then how long it took, or how it failed.
+// The failure still reaches the caller. name says what it is, never what's in the project.
+export async function track(log, name, fn, clock = () => performance.now()) {
+  const t0 = clock();
+  log.add('action', name);
+  try {
+    const out = await fn();
+    log.add('action', `${name}: ended after ${secs(clock() - t0)}`);
+    return out;
+  } catch (e) {
+    if (e && typeof e === 'object') logged.add(e);
+    log.add('error', `${name} failed after ${secs(clock() - t0)}: ${describe(e)}`);
+    throw e;
+  }
 }
 
 // Adds the page's errors, and what it logs as errors and warnings, to the log. The console
@@ -31,14 +83,20 @@ export function describe(v) {
 export function watchErrors(log, w = globalThis) {
   w.addEventListener?.('error', (e) => {
     if (!e.message) return; // a file that failed to load, already reported where it's used
-    const where = e.filename ? ` (${e.filename.replace(/^.*\//, '')}:${e.lineno})` : '';
-    log.add('error', e.message + where);
+    const places = frames(e.error?.stack);
+    if (!places.length && e.filename) places.push(`${e.filename.replace(/^.*\//, '')}:${e.lineno}`);
+    log.add('error', e.message + at(places));
   });
-  w.addEventListener?.('unhandledrejection', (e) => log.add('error', describe(e.reason)));
+  w.addEventListener?.('unhandledrejection', (e) => { if (!(e.reason && typeof e.reason === 'object' && logged.has(e.reason))) log.add('error', describe(e.reason)); });
   for (const [level, kind] of [['error', 'error'], ['warn', 'warning']]) {
     const real = w.console?.[level];
     if (!real) continue;
-    w.console[level] = (...args) => { log.add(kind, args.map(describe).join(' ')); real.apply(w.console, args); };
+    // Without an error to say where, the place that logged it does.
+    w.console[level] = (...args) => {
+      const where = args.some((a) => a instanceof Error) ? '' : at(frames(new Error().stack, 2));
+      log.add(kind, args.map(describe).join(' ') + where);
+      real.apply(w.console, args);
+    };
   }
 }
 
@@ -117,7 +175,6 @@ export function hideNames(text, names) {
   return out;
 }
 
-const secs = (ms) => (ms < 1e3 ? `${Math.round(ms)} ms` : ms < 10e3 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
 const size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
 const clock = (s) => {
   s = Math.round(s);
@@ -127,6 +184,19 @@ const clock = (s) => {
 const ago = (ms) => `−${clock(Math.max(0, ms) / 1000)}`;
 const pad = (label) => `  ${label.padEnd(13)}`;
 const two = (n) => String(n).padStart(2, '0');
+
+// Whether this copy is behind, in a few words. u is updateState() from update.js.
+export function updatesLine(u, now) {
+  if (u.web) {
+    const kept = { kept: 'kept for offline use', other: 'the offline copy is from another version: reload', none: 'not kept for offline use yet', unsupported: 'this browser can’t keep it offline' }[u.offline] || '';
+    return [u.ready && 'a newer version is ready, not used yet', kept].filter(Boolean).join('; ');
+  }
+  if (u.check === 'off') return 'update check off';
+  if (u.check === 'unasked') return 'update check not set up';
+  if (!u.latest) return 'no check yet';
+  const days = Math.floor((now - u.at) / 864e5);
+  return `newest release ${u.latest}${u.newer ? ', newer than this copy' : ''}, checked ${days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+}
 
 // The report, as plain text. info is gathered by the page (see diagnosticsInfo in app.js);
 // any part can be missing. names: whether file names stay in.
@@ -141,6 +211,7 @@ export function report(info, { names = false } = {}) {
   L.push('', 'App');
   row('Version', [a.version, a.branch && `${a.branch} branch`, a.web ? 'web version' : 'run with Docker', a.installed && 'installed app'].filter(Boolean).join(', '));
   row('Mode', a.mode);
+  if (info.updates) row('Updates', updatesLine(info.updates, info.now));
   if (a.open != null) row('Open for', clock(a.open / 1000));
 
   const b = info.browser || {};
@@ -194,9 +265,12 @@ export function report(info, { names = false } = {}) {
   if (lt) row('Long tasks', lt.count ? `${lt.count} in the last ${lt.minutes} min, longest ${Math.round(lt.longest)} ms` : `none in the last ${lt.minutes} min`);
 
   const log = info.log || [];
-  L.push('', `Recent messages${log.length ? ', newest last' : ''}`);
+  L.push('', `Recent activity${log.length ? ', newest last' : ''}`);
   if (!log.length) L.push(pad('') + 'none');
-  for (const e of log.slice(-50)) L.push(`  ${ago(info.now - e.at).padStart(8)}  ${e.kind.padEnd(8)} ${e.text}`);
+  for (const e of log) {
+    const again = e.count > 1 ? ` (×${e.count}, first ${ago(info.now - e.first)})` : '';
+    L.push(`  ${ago(info.now - e.at).padStart(8)}  ${e.kind.padEnd(8)} ${e.text}${again}`);
+  }
 
   const text = L.join('\n') + '\n';
   return names ? text : hideNames(text, info.names || []);
