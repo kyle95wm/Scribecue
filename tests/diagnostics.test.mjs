@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
-import { createLog, describe, frames, track, updatesLine, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
+import { createLog, describe, frames, track, updatesLine, voiceKind, watchErrors, spread, hideNames, report, pictureWatch, exposeReport, FREEZE_AFTER, MAX_LOG } from '../app/js/diagnostics.js';
 
 test('the log keeps the most recent entries, on one line each', () => {
   let t = 0;
@@ -241,6 +241,33 @@ test('the report says when this copy is behind', () => {
   assert.doesNotMatch(state, /fetch\(/, 'it asks nothing new of GitHub');
 });
 
+test('the project shows as counts and kinds, never names or text', () => {
+  assert.equal(voiceKind('piper:en_GB-alba-medium'), 'Piper');
+  assert.equal(voiceKind('polly:neural:en-GB:Amy'), 'Amazon Polly');
+  assert.equal(voiceKind('google:en-GB-Standard-A'), 'Google Cloud');
+  assert.equal(voiceKind('kokoro:bf_emma'), 'Kokoro');
+  assert.equal(voiceKind('Samantha'), 'the browser');
+  assert.equal(voiceKind(undefined), 'the browser');
+  const project = { blocks: 1500, withText: 1480, lastAt: 6662, comments: 3, bookmarks: 0, voices: { 'the browser': 80, Piper: 1400 },
+    stt: 'Whisper in Docker, base.en', drive: 'connected, this project is in Drive', sharing: 'live link, reviewer' };
+  const text = report({ now: 0, app: { mode: 'Write', open: 3723e3 }, project, memory: { used: 412e6, limit: 4.29e9 }, job: 'Fit speeds: 40%' });
+  assert.match(text, /Open for {5}1:02:03/);
+  assert.match(text, /\nProject\n/);
+  assert.match(text, /Blocks {7}1,500, 1,480 with text, the last at 1:51:02/);
+  assert.match(text, /Notes {8}3 comments, 0 bookmarks/);
+  assert.match(text, /Voices {7}Piper \(1,400\), the browser \(80\)/, 'the most used first');
+  assert.match(text, /Transcribing {1}Whisper in Docker, base\.en/);
+  assert.match(text, /Google Drive {1}connected, this project is in Drive/);
+  assert.match(text, /Sharing {6}live link, reviewer/);
+  assert.match(text, /Page memory {2}412 MB of 4\.3 GB/);
+  assert.match(text, /Job now {6}Fit speeds: 40%/);
+  const off = report({ now: 0, project: { ...project, blocks: 0, withText: 0, lastAt: 0, comments: 0, voices: null } });
+  assert.match(off, /Blocks {7}none/);
+  assert.match(off, /Voices {7}text to speech off/);
+  assert.doesNotMatch(off, /Notes|Page memory|Job now|Open for/, 'rows with nothing to say are left out');
+  assert.doesNotMatch(report({ now: 0 }), /\nProject\n/, 'older pages send no project');
+});
+
 test('the diagnostics skill explains every row of the report, for Claude and Codex', () => {
   const skill = '.claude/skills/scribecue-diagnostics/SKILL.md';
   const text = readFileSync(skill, 'utf8');
@@ -250,7 +277,7 @@ test('the diagnostics skill explains every row of the report, for Claude and Cod
   const rows = [...code.matchAll(/row\('([^']+)'/g)].map((m) => m[1]);
   assert.ok(rows.length >= 15);
   for (const label of new Set(rows)) assert.ok(text.includes(`| **${label}** |`), `${label} is missing from the skill`);
-  for (const section of ['App', 'Computer', 'Video', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
+  for (const section of ['App', 'Computer', 'Project', 'Video', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
   const form = readFileSync('.github/ISSUE_TEMPLATE/bug_report.yml', 'utf8');
   assert.match(form, /id: diagnostics\n\s+attributes:\n\s+label: Diagnostics\n[\s\S]*?render: text/);
   for (const heading of ['Diagnostics', 'What happened', 'What you expected', 'Steps to make it happen', 'Analysis']) {

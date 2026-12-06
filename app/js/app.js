@@ -72,7 +72,7 @@ import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
 import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
-import { createLog, watchErrors, pictureWatch, track, report as diagReport, exposeReport } from './diagnostics.js';
+import { createLog, watchErrors, pictureWatch, track, voiceKind, report as diagReport, exposeReport } from './diagnostics.js';
 import { waveKey, loadWave, saveWave, loadSound, saveSound } from './wavestore.js';
 import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn, MIN_CLASH, bestTrack, drawDialogue, dialogueKey, loadDialogue, saveDialogue, cleanLaneEdits, editLines, retimeLine, lineAt, MIN_LINE, MAX_TEXT } from './dialogue.js';
 import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
@@ -10133,7 +10133,11 @@ video.addEventListener('emptied', () => picture.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden) picture.away(); });
 try {
   new PerformanceObserver((l) => {
-    for (const e of l.getEntries()) longTasks.push([e.startTime, e.duration]);
+    for (const e of l.getEntries()) {
+      longTasks.push([e.startTime, e.duration]);
+      // Long enough to feel stuck: in the log too, to set beside what was being done.
+      if (e.duration >= 500) diagLog.add('warning', `The page was busy for ${(e.duration / 1000).toFixed(1)} s`);
+    }
     if (longTasks.length > 500) longTasks.splice(0, longTasks.length - 500);
   }).observe({ type: 'longtask' });
 } catch { /* only Chromium reports long tasks */ }
@@ -10149,6 +10153,25 @@ function browserVersion() {
   const s = navigator.userAgent, m = /(Edg|Firefox|Chrome)\/(\d+)/.exec(s) || /Version\/(\d+).*(Safari)/.exec(s);
   if (!m) return s;
   return m[2] === 'Safari' ? `Safari ${m[1]}` : `${m[1] === 'Edg' ? 'Edge' : m[1]} ${m[2]}`;
+}
+// The project's outline for Diagnostics: counts and kinds, never names or text.
+function projectOutline() {
+  const withText = S.cues.filter((c) => spoken(c.text));
+  let voices = null;
+  if (ttsHere()) {
+    voices = {};
+    for (const c of withText) { const k = voiceKind(c.voice || reviewSettings().ttsVoice); voices[k] = (voices[k] || 0) + 1; }
+  }
+  const role = myShare?.role;
+  return {
+    blocks: S.cues.length, withText: withText.length, lastAt: S.cues.length ? Math.max(...S.cues.map((c) => c.end)) : 0,
+    comments: S.comments.length + S.cues.reduce((n, c) => n + (c.comments?.length || 0), 0), bookmarks: S.bookmarks.length,
+    voices,
+    stt: stt.engine === 'web' ? `Whisper in the browser${stt.ready ? '' : ', not ready'}`
+      : stt.engine === 'server' ? `Whisper in Docker${stt.model ? `, ${stt.model}` : ''}${stt.ready ? '' : ', not ready'}` : 'not set up',
+    drive: !canDrive() ? 'not available here' : !driveOn() ? 'not connected' : inDrive() ? 'connected, this project is in Drive' : 'connected',
+    sharing: !shared ? 'off' : `live link, ${{ owner: 'owner', edit: 'editor', review: 'reviewer', comment: 'comments only' }[role] || 'starting'}`,
+  };
 }
 async function diagnosticsInfo() {
   const f = S.videoFile, now = performance.now(), minutes = 5;
@@ -10170,11 +10193,14 @@ async function diagnosticsInfo() {
   return {
     now: Date.now(),
     names: [f?.name, S.projectMedia?.name, S.handle?.name, S.subName, baseName()],
-    app: { version: VERSION, branch: BRANCH || undefined, web: HOSTED, installed: matchMedia('(display-mode: standalone)').matches, mode: MODE_NAMES[S.mode] || S.mode },
+    app: { version: VERSION, branch: BRANCH || undefined, web: HOSTED, installed: matchMedia('(display-mode: standalone)').matches, mode: MODE_NAMES[S.mode] || S.mode, open: now },
     browser: { name: browserVersion(), platform: navigator.userAgentData?.platform || navigator.platform, cores: navigator.hardwareConcurrency,
       memory: navigator.deviceMemory, screen: `${screen.width}×${screen.height}`, dpr: devicePixelRatio || 1 },
     storage,
     updates,
+    project: projectOutline(),
+    memory: performance.memory?.jsHeapSizeLimit ? { used: performance.memory.usedJSHeapSize, limit: performance.memory.jsHeapSizeLimit } : null,
+    job: jobBox.hidden ? null : jobText.textContent,
     video: f && S.hasVideo ? {
       name: f.name, bytes: f.size, duration: length, width: video.videoWidth, height: video.videoHeight,
       codec: S.videoCodec, fps: S.fps, decode, audio: S.tracks.map((t) => t.codec).filter(Boolean), separate: !!alt,
