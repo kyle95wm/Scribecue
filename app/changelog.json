@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.143.3",
+    "date": "2026-12-06",
+    "notes": "## Diagnostics\n\n- After you close the video, the report no longer describes its waveform."
+  },
+  {
     "version": "0.143.2",
     "date": "2026-12-06",
     "notes": "## Phones and tablets\n\n- The page shown on a phone or tablet now says why Scribecue needs a computer: a keyboard, a bigger screen, and a mouse or trackpad, with what each is for."
