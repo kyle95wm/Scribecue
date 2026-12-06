@@ -1392,6 +1392,7 @@ function refreshLive() {
 // whoever suggested them; every suggestion chosen leaves the list, for everyone.
 function acceptLive(decisions) {
   const props = new Map(shared.readProposals().map((p) => [p.uid, p])), done = [];
+  statsCheck(); // accepted suggestions are the reviewers' writing, not this person's
   pushUndo();
   const kept = readLost();
   for (const d of decisions) {
@@ -1425,6 +1426,7 @@ function acceptLive(decisions) {
   }
   keepLost(kept);
   changed();
+  statsRebase();
   shared.clearProposals(done);
   liveCount = 0;
   refreshLive();
@@ -6734,9 +6736,11 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   projectSound(p.settings);
   S.extendedAll = p.settings.extendedAll === true;
   setTtsOff(p.settings.ttsOff === true);
+  statsCheck(); // a project opened isn't writing, even one with the same id, such as a QC package back from review
   S.projectId = p.projectId || newIdentity();
   S.reviewHistory = p.reviewHistory || null;
   S.cues = p.blocks.map(revive);
+  statsRebase();
   S.handle = handle;
   handleStore.set(handle);
   AUTO.error = '';

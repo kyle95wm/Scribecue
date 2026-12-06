@@ -113,3 +113,40 @@ test('Stats is a section of Settings, kept out of settings backups', () => {
   const backup = readFileSync(new URL('../app/js/settingsfile.js', import.meta.url), 'utf8');
   assert.doesNotMatch(backup, /'stats'/);
 });
+
+test('the tracker counts this person’s writing, and not others’ changes or opened scripts', async () => {
+  // A stand-in page: no timers or events, and storage in memory.
+  const store = new Map();
+  Object.assign(globalThis, {
+    addEventListener() {}, setInterval() {},
+    document: { addEventListener() {} },
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+  });
+  const stats = await import('../app/js/stats.js?tracker');
+  const S = { id: 'p1', gen: 0, cues: [] };
+  const set = (texts) => { S.cues = texts.map((text) => ({ text })); S.gen++; };
+  stats.initStats({
+    project: () => ({ id: S.id, name: 'Lights', empty: !S.cues.length }),
+    mode: () => 'write', busy: () => false,
+    script: () => ({ gen: S.gen, cues: S.cues }),
+  });
+  const written = () => { const e = stats.readStats().days[dayKey(Date.now())]?.[S.id]; return e ? [e.b, e.w] : [0, 0]; };
+
+  stats.check();                        // seen while empty: everything written counts
+  set(['She opens the door.']);         // pasted, with no key pressed
+  assert.deepEqual(written(), [1, 4]);
+
+  set(['She opens the door.', 'He waits']);  // typing, then someone else's block arrives
+  stats.check();
+  set(['She opens the door.', 'He waits', 'Rain falls on the roof.']);
+  stats.rebase();
+  assert.deepEqual(written(), [2, 6]);
+
+  stats.check();                        // a QC package back from review, with the same id
+  set(['She opens the old door.', 'He waits', 'Rain falls on the roof.', 'A dog barks.']);
+  stats.rebase();
+  assert.deepEqual(written(), [2, 6]);
+
+  set(['She opens the old door.', 'He waits by the window.', 'Rain falls on the roof.', 'A dog barks.']);
+  assert.deepEqual(written(), [2, 9]);  // and writing after it counts again
+});

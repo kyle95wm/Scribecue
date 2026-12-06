@@ -78,7 +78,8 @@ words written, and recording time and takes. Pick **Last 7 days**, **Last 30 day
 **All time**.
 
 - Time counts while you type, click, play or record. It stops after 5 minutes without any.
-- Blocks and words count what you add, not scripts you open or add.
+- Blocks and words count what you write. Scripts you open or add don't count, and neither
+  do others' changes or suggestions you accept.
 - Stats stay in this browser. They aren't in projects or settings backups.
 - **Reset stats…** starts counting again from now.
 

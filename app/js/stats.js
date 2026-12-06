@@ -195,9 +195,9 @@ export function check() {
 }
 
 // The script changed for some other reason than writing, such as someone else's edits or
-// an added script: count what was written before it, and start a new mark.
+// an added script: a new mark from here. Call check() before the change, so what was
+// written up to it counts, and this straight after, with nothing in between.
 export function rebase() {
-  check();
   const p = hooks?.project();
   if (p) { lastPid = p.id; high = counts(); }
 }
