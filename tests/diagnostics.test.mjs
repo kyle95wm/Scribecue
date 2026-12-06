@@ -263,6 +263,7 @@ test('the project shows as counts and kinds, never names or text', () => {
   assert.match(text, /Job now {6}Fit speeds: 40%/);
   const off = report({ now: 0, project: { ...project, blocks: 0, withText: 0, lastAt: 0, comments: 0, voices: null } });
   assert.match(off, /Blocks {7}none/);
+  assert.match(report({ now: 0, project: { ...project, comments: 1, bookmarks: 1 } }), /Notes {8}1 comment, 1 bookmark\n/);
   assert.match(off, /Voices {7}text to speech off/);
   assert.doesNotMatch(off, /Notes|Page memory|Job now|Open for/, 'rows with nothing to say are left out');
   assert.doesNotMatch(report({ now: 0 }), /\nProject\n/, 'older pages send no project');
@@ -305,6 +306,31 @@ test('each Docker service is asked, and says what it is or why not', async () =>
   assert.doesNotMatch(report({ now: 0 }), /Services/, 'older pages don’t ask');
 });
 
+test('the audio shows the output, and the microphone as the last take used it', () => {
+  const now = 600e3;
+  const mic = { at: now - 65e3, rate: 44100, to: 48000, inLatency: 0.005, outLatency: 0.025, bluetooth: false,
+    frames: { total: 2646000, delivered: 2645000, totalMs: 60000, deliveredMs: 59979 } };
+  const text = report({ now, audio: { out: { rate: 48000, base: 0.0107 }, mic, sync: -40 } });
+  assert.match(text, /\nAudio\n/);
+  assert.match(text, /Sound out {4}48 kHz, base latency 11 ms/);
+  assert.match(text, /Microphone {3}44\.1 kHz, converted to 48 kHz; delay in 5 ms, out 25 ms; last used −1:05/);
+  assert.match(text, /Lost sound {3}21 ms of 60 s \(0\.04%\)/);
+  assert.match(text, /Sync {9}−40 ms, set by hand/, 'with a real minus sign');
+  const clean = report({ now, audio: { out: { rate: 44100, base: 0 }, mic: { ...mic, rate: 48000, bluetooth: true, frames: { ...mic.frames, deliveredMs: 60000 } }, sync: null } });
+  assert.match(clean, /Sound out {4}44\.1 kHz\n/);
+  assert.match(clean, /Microphone {3}48 kHz; delay in 5 ms, out 25 ms; output looks like Bluetooth; last used/);
+  assert.match(clean, /Lost sound {3}none, in 60 s/);
+  assert.match(clean, /Sync {9}the browser’s own figure/);
+  assert.match(report({ now, audio: { out: null, mic: { ...mic, frames: null } } }), /Lost sound {3}this browser can’t say/);
+  const none = report({ now, audio: { out: { rate: 48000 }, mic: null, sync: null } });
+  assert.match(none, /Microphone {3}not used since the page opened/);
+  assert.doesNotMatch(none, /Lost sound|Sync/, 'only once there’s something to say');
+  assert.doesNotMatch(report({ now }), /\nAudio\n/, 'older pages don’t say');
+  const rec = readFileSync(new URL('../app/js/record.js', import.meta.url), 'utf8');
+  const kept = rec.slice(rec.indexOf('lastMic = {'), rec.indexOf('};', rec.indexOf('lastMic = {')));
+  assert.doesNotMatch(kept, /label/, 'never the device’s name');
+});
+
 test('the diagnostics skill explains every row of the report, for Claude and Codex', () => {
   const skill = '.claude/skills/scribecue-diagnostics/SKILL.md';
   const text = readFileSync(skill, 'utf8');
@@ -314,7 +340,7 @@ test('the diagnostics skill explains every row of the report, for Claude and Cod
   const rows = [...code.matchAll(/row\('([^']+)'/g)].map((m) => m[1]);
   assert.ok(rows.length >= 15);
   for (const label of new Set(rows)) assert.ok(text.includes(`| **${label}** |`), `${label} is missing from the skill`);
-  for (const section of ['App', 'Computer', 'Project', 'Video', 'Services', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
+  for (const section of ['App', 'Computer', 'Project', 'Video', 'Services', 'Audio', 'Performance']) assert.ok(text.includes(`### ${section}\n`), section);
   const form = readFileSync('.github/ISSUE_TEMPLATE/bug_report.yml', 'utf8');
   assert.match(form, /id: diagnostics\n\s+attributes:\n\s+label: Diagnostics\n[\s\S]*?render: text/);
   for (const heading of ['Diagnostics', 'What happened', 'What you expected', 'Steps to make it happen', 'Analysis']) {

@@ -10173,6 +10173,13 @@ function projectOutline() {
     sharing: !shared ? 'off' : `live link, ${{ owner: 'owner', edit: 'editor', review: 'reviewer', comment: 'comments only' }[role] || 'starting'}`,
   };
 }
+// The sound output's rate, from a context that's never started, so nothing plays.
+function soundOut() {
+  let ctx = null;
+  try { ctx = new AudioContext(); return { rate: ctx.sampleRate, base: ctx.baseLatency || 0 }; }
+  catch { return null; }
+  finally { ctx?.close().catch(() => {}); }
+}
 async function diagnosticsInfo() {
   const f = S.videoFile, now = performance.now(), minutes = 5;
   // The video's own length: duration() also covers blocks that run past its end.
@@ -10204,6 +10211,7 @@ async function diagnosticsInfo() {
     memory: performance.memory?.jsHeapSizeLimit ? { used: performance.memory.usedJSHeapSize, limit: performance.memory.jsHeapSizeLimit } : null,
     job: jobBox.hidden ? null : jobText.textContent,
     services: await services,
+    audio: { out: soundOut(), ...(recorder?.audio || {}) },
     video: f && S.hasVideo ? {
       name: f.name, bytes: f.size, duration: length, width: video.videoWidth, height: video.videoHeight,
       codec: S.videoCodec, fps: S.fps, decode, audio: S.tracks.map((t) => t.codec).filter(Boolean), separate: !!alt,

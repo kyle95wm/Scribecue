@@ -265,9 +265,9 @@ export function report(info, { names = false } = {}) {
   const pr = info.project;
   if (pr) {
     L.push('', 'Project');
-    const many = (n) => n.toLocaleString('en');
+    const many = (n) => n.toLocaleString('en'), some = (n, one) => `${many(n)} ${one}${n === 1 ? '' : 's'}`;
     row('Blocks', pr.blocks ? `${many(pr.blocks)}, ${many(pr.withText)} with text${pr.lastAt ? `, the last at ${clock(pr.lastAt)}` : ''}` : 'none');
-    if (pr.comments || pr.bookmarks) row('Notes', `${many(pr.comments || 0)} comments, ${many(pr.bookmarks || 0)} bookmarks`);
+    if (pr.comments || pr.bookmarks) row('Notes', `${some(pr.comments || 0, 'comment')}, ${some(pr.bookmarks || 0, 'bookmark')}`);
     row('Voices', pr.voices == null ? 'text to speech off' : Object.entries(pr.voices).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} (${many(n)})`).join(', ') || 'no blocks to read');
     row('Transcribing', pr.stt);
     row('Google Drive', pr.drive);
@@ -283,6 +283,26 @@ export function report(info, { names = false } = {}) {
           : v.state === 'error' ? `answered with error ${v.status} in ${secs(v.ms)}`
             : v.state === 'slow' ? `no answer after ${secs(v.ms)}` : 'couldn’t be reached');
     }
+  }
+
+  const au = info.audio;
+  if (au) {
+    L.push('', 'Audio');
+    const khz = (hz) => `${+(hz / 1000).toFixed(1)} kHz`, ms = (s) => `${Math.round(s * 1000)} ms`;
+    if (au.out) row('Sound out', `${khz(au.out.rate)}${au.out.base ? `, base latency ${ms(au.out.base)}` : ''}`);
+    const m = au.mic;
+    if (!m) row('Microphone', 'not used since the page opened');
+    else {
+      row('Microphone', [m.rate ? `${khz(m.rate)}${m.to && m.rate !== m.to ? `, converted to ${khz(m.to)}` : ''}` : 'rate not given',
+        `delay in ${ms(m.inLatency)}, out ${ms(m.outLatency)}`, m.bluetooth && 'output looks like Bluetooth', `last used ${ago(info.now - m.at)}`].filter(Boolean).join('; '));
+      const f = m.frames;
+      if (!f) row('Lost sound', 'this browser can’t say');
+      else {
+        const lost = Math.max(0, f.totalMs - f.deliveredMs), heard = secs(f.totalMs);
+        row('Lost sound', lost >= 1 ? `${secs(lost)} of ${heard} (${(100 * lost / f.totalMs).toFixed(2)}%)` : `none, in ${heard}`);
+      }
+    }
+    if (m || au.sync != null) row('Sync', au.sync == null ? 'the browser’s own figure' : `${String(au.sync).replace('-', '−')} ms, set by hand`);
   }
 
   L.push('', 'Performance');
