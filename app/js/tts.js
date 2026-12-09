@@ -882,7 +882,7 @@ function sendNext(p) {
   p.w.postMessage(msg);
 }
 
-// Loads the chosen Piper voice in the first worker while nothing is waiting on it, so the
+// Loads the chosen Piper or Kokoro voice in its worker while nothing is waiting on it, so the
 // first block read aloud doesn't wait for the engine and voice to load.
 let warmVoice = '';
 function warmUp() {
@@ -1481,8 +1481,22 @@ export function prefetch(text, speed = 1, uri) {
   if (usingAudioVoice(uri) && spoken(text) && !duration(text, speed, uri).exact) readAudio(text, speed, voiceOf(uri)).then(() => hooks.changed(), () => {});
 }
 
+// Which blocks to have read ahead at time t: the one the playhead is in, which plays from
+// there when play is pressed, then the next few starting within secs. wanted(c): whether
+// this computer reads the block.
+export function blocksToReadAhead(blocks, t, { secs = 15, count = 2, wanted = () => true } = {}) {
+  const here = blocks.filter((c) => c.start <= t && t < c.end && wanted(c));
+  const next = blocks.filter((c) => c.start > t && c.start - t <= secs && wanted(c))
+    .sort((a, b) => a.start - b.start).slice(0, count);
+  return [...here, ...next];
+}
+
+// Loads the chosen voice ahead of its first reading, if it isn't loaded: Kokoro in the web
+// version unloads after a rest, and takes a few seconds to load again.
+export function wakeVoice() { warmUp(); }
+
 // Has a reading in memory, ready to play straight away: made, or loaded from the browser's
-// store. For the blocks just ahead of the playhead, so their readings don't start late.
+// store. For the blocks at and just ahead of the playhead, so their readings don't start late.
 export function readAhead(text, speed = 1, uri) {
   if (!usingAudioVoice(uri) || !spoken(text)) return;
   const exact = duration(text, speed, uri).exact;

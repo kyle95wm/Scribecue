@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SPEEDS, toBase, atBase, baseFromSpeed, DEFAULT_CPS, pickVoices, groupVoices, estimate, spoken, spokenLines, runsPast, tts, isSpeed, speedLabel,
   splitReadingKey, piperVoiceList, kokoroVoiceList, readWav, voiceEnd, voiceStart, withoutLeadIn, joinLines, LINE_GAP, writeWav, mixTrack, onlyNotes, TRACK_PEAK_DB, TRACK_MAX_DB, mixLevels,
   googleVoiceList, googleRequest, googleWords, googleFailure, makesAudio, overCap, nextFitSpeed, bestFit, resample,
-  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang, freshReading, isFreshReading } from '../app/js/tts.js';
+  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang, freshReading, isFreshReading, blocksToReadAhead } from '../app/js/tts.js';
 import { awsSignature, pollyRequest, pollyVoicesRequest, pollyVoiceList, pollyRate, ssmlText, pollyFailure, pollyThrottled, pollyHost, POLLY_REGIONS, pollyRegionLabel } from '../app/js/polly.js';
 
 const v = (name, lang, localService, extra = {}) => ({ name, lang, localService, voiceURI: name, ...extra });
@@ -688,4 +688,22 @@ test('new projects start with the voice and base speed kept for them', () => {
   assert.equal(isFreshReading(f, 'Alex', 1), false);
   assert.equal(isFreshReading(f, 'Anna', 1.1), false);
   assert.equal(isFreshReading(null, 'Alex', 1.1), false);
+});
+
+test('the block at the playhead is read ahead too, then the next few soon after it', () => {
+  const b = (id, start, end, extra = {}) => ({ id, start, end, ...extra });
+  const blocks = [b(4, 40, 44), b(1, 1, 3), b(2, 5, 9), b(3, 12, 14), b(5, 6, 7, { skip: true })];
+  const ids = (t, o) => blocksToReadAhead(blocks, t, o).map((c) => c.id);
+  // Paused or played from inside a block, its own reading is wanted first.
+  assert.deepEqual(ids(6, { wanted: (c) => !c.skip }), [2, 3]);
+  assert.deepEqual(ids(6), [2, 5, 3]);
+  // At a block's start, it's the one at the playhead.
+  assert.deepEqual(ids(5), [2, 5, 3]);
+  // Between blocks, only those ahead: the nearest first, within the time and count.
+  assert.deepEqual(ids(0), [1, 2]);
+  assert.deepEqual(ids(10), [3]);
+  assert.deepEqual(ids(10, { secs: 40 }), [3, 4]);
+  assert.deepEqual(ids(10, { secs: 40, count: 1 }), [3]);
+  // Past a block's end, it isn't read again.
+  assert.deepEqual(ids(14, { secs: 40 }), [4]);
 });
