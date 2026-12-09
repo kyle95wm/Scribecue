@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.146.0",
+    "date": "2026-12-09",
+    "notes": "## Kokoro voices in the web version\n\n- Kokoro’s more lifelike voices now work in the web version, where the browser can use a fast enough graphics chip, such as Chrome or Edge.\n- Download them in Settings, under Text to speech. It’s about 370 MB, once, and they work offline.\n- Scribecue checks how fast Kokoro reads on your computer. If it’s too slow, the voices aren’t offered, and Piper is suggested.\n- There are 28 voices in US and UK English. Docker has more languages.\n\n## Readings start on time\n\n- Kokoro readings start on the block’s start. Before, each began with about a third of a second of silence. Readings already made are fixed when Scribecue opens.\n- Pressing play at a block, or inside one, starts its reading straight away, from the right place."
+  },
+  {
     "version": "0.145.0",
     "date": "2026-12-08",
     "notes": "## Text to speech\n\n- **Use for new projects,** under Base speed in the text to speech settings, keeps the voice and base speed you have now. New projects start with them.\n- Before, a new project started with whatever the last project you opened used.\n- Next episode keeps the voice and base speed of the episode before."
