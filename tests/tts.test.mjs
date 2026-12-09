@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SPEEDS, toBase, atBase, baseFromSpeed, DEFAULT_CPS, pickVoices, groupVoices, estimate, spoken, spokenLines, runsPast, tts, isSpeed, speedLabel,
   splitReadingKey, piperVoiceList, kokoroVoiceList, readWav, voiceEnd, voiceStart, withoutLeadIn, joinLines, LINE_GAP, writeWav, mixTrack, onlyNotes, TRACK_PEAK_DB, TRACK_MAX_DB, mixLevels,
   googleVoiceList, googleRequest, googleWords, googleFailure, makesAudio, overCap, nextFitSpeed, bestFit, resample,
-  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang, freshReading, isFreshReading, blocksToReadAhead } from '../app/js/tts.js';
+  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang, freshReading, isFreshReading, blocksToReadAhead, cutsLeadIn, leadInCut } from '../app/js/tts.js';
 import { awsSignature, pollyRequest, pollyVoicesRequest, pollyVoiceList, pollyRate, ssmlText, pollyFailure, pollyThrottled, pollyHost, POLLY_REGIONS, pollyRegionLabel } from '../app/js/polly.js';
 
 const v = (name, lang, localService, extra = {}) => ({ name, lang, localService, voiceURI: name, ...extra });
@@ -503,6 +503,23 @@ test('Google’s silence before the voice is cut, so the voice starts on the blo
   assert.equal(await withoutLeadIn(prompt), prompt);
   const junk = new ArrayBuffer(8);
   assert.equal(await withoutLeadIn(junk), junk);
+});
+
+test('Kokoro’s silence before the voice is cut too, and saved readings that still have it are cut once', async () => {
+  assert.ok(cutsLeadIn('google:en-GB-Standard-A|1|Hello'));
+  assert.ok(cutsLeadIn('kokoro:af_heart|1|Hello'));
+  assert.ok(!cutsLeadIn('piper:en_GB-alba-medium|1|Hello'), 'Piper starts on its voice');
+  // About a third of a second of silence, as Kokoro starts its readings.
+  const rate = 24000, lead = rate * 0.32;
+  const samples = Int16Array.from({ length: lead + rate }, (_, i) => (i < lead ? 0 : Math.round(8000 * Math.sin(i / 10))));
+  const cut = readWav(await withoutLeadIn(await writeWav(samples, rate).arrayBuffer()));
+  assert.equal(cut.secs, 1);
+  // Saved before: Kokoro's without kokoroStart, Google's without voiceStart. Others never had one.
+  assert.equal(leadInCut({ key: 'kokoro:af_heart|1|Hi', voiceStart: true }), false);
+  assert.equal(leadInCut({ key: 'kokoro:af_heart|1|Hi', voiceStart: true, kokoroStart: true }), true);
+  assert.equal(leadInCut({ key: 'google:en-GB-Standard-A|1|Hi' }), false);
+  assert.equal(leadInCut({ key: 'google:en-GB-Standard-A|1|Hi', voiceStart: true }), true);
+  assert.equal(leadInCut({ key: 'piper:en_GB-alba-medium|1|Hi' }), true);
 });
 
 test('a reading’s key splits into its voice, speed and words, even with bars in them', () => {

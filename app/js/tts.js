@@ -390,9 +390,10 @@ export function voiceStart(samples, channels, rate) {
   }
   return 0;
 }
-// Google's readings start with a little silence. Without it, as in Frazier, the voice starts
-// on the block's start and the block is only as long as the voice. Mono WAV files only, as
-// Google sends; anything else comes back as it was.
+// Google's and Kokoro's readings start with silence, Kokoro's about a third of a second.
+// Without it, as in Frazier, the voice starts on the block's start and the block is only as
+// long as the voice. Mono WAV files only, as they send; anything else comes back as it was.
+export const cutsLeadIn = (key) => /^(google|kokoro):/.test(String(key));
 export async function withoutLeadIn(buf) {
   let wav;
   try { wav = readWav(buf); } catch { return buf; }
@@ -1296,6 +1297,9 @@ async function saved(mode, fn) {
 }
 const all = (store) => new Promise((ok) => { const r = store.getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ok([]); });
 
+// Whether a saved reading's lead-in is cut, or it never had one to cut: Google's since
+// voiceStart was kept, Kokoro's since kokoroStart.
+export const leadInCut = (e) => (/^google:/.test(e.key) ? !!e.voiceStart : /^kokoro:/.test(e.key) ? !!e.kokoroStart : true);
 // Google readings of several lines saved before lines were read apart: read again.
 const readWhole = (e) => /^google:/.test(e.key) && String(e.key).includes('\n') && !e.lines;
 async function savedReading(key) {
@@ -1312,7 +1316,7 @@ async function savedReading(key) {
 async function saveReading(key, buf, secs) {
   await saved('readwrite', ({ audio, meta }) => {
     audio.put(buf, key);
-    meta.put({ key, secs, bytes: buf.byteLength, at: Date.now(), voiceEnd: true, voiceStart: true, lines: true }, key);
+    meta.put({ key, secs, bytes: buf.byteLength, at: Date.now(), voiceEnd: true, voiceStart: true, kokoroStart: true, lines: true }, key);
   });
   const entries = await saved('readonly', ({ meta }, done) => all(meta).then(done));
   const drop = overCap(entries || [], SAVED_MAX);
@@ -1323,20 +1327,20 @@ async function loadSavedLengths() {
   const entries = await saved('readonly', ({ meta }, done) => all(meta).then(done));
   for (const e of entries || []) if (!measured.has(e.key) && !readWhole(e)) setMeasured(e.key, e.secs);
   if (entries?.length) hooks.changed();
-  // Readings saved before lengths stopped at the voice, or Google's before their lead-ins
-  // were cut: measured again, once, one at a time.
+  // Readings saved before lengths stopped at the voice, or Google's and Kokoro's before their
+  // lead-ins were cut: measured again, once, one at a time.
   for (const e of entries || []) {
-    const google = /^google:/.test(e.key);
-    if (readWhole(e) || (e.voiceEnd && (e.voiceStart || !google))) continue;
+    if (readWhole(e) || (e.voiceEnd && leadInCut(e))) continue;
     let buf = await saved('readonly', ({ audio }, done) => { const a = audio.get(e.key); a.onsuccess = () => done(a.result); });
     if (!buf) continue;
-    if (google) buf = await withoutLeadIn(buf);
+    const cut = cutsLeadIn(e.key);
+    if (cut) buf = await withoutLeadIn(buf);
     let secs;
     try { secs = readWav(buf).secs; } catch { continue; }
     setMeasured(e.key, secs);
     await saved('readwrite', ({ audio, meta }) => {
-      if (google) audio.put(buf, e.key);
-      meta.put({ ...e, secs, bytes: buf.byteLength, voiceEnd: true, voiceStart: true }, e.key);
+      if (cut) audio.put(buf, e.key);
+      meta.put({ ...e, secs, bytes: buf.byteLength, voiceEnd: true, voiceStart: true, kokoroStart: true }, e.key);
     });
     hooks.changed();
   }
@@ -1452,8 +1456,10 @@ function readAudio(text, blockSpeed, voice = currentVoice(), how = 'background')
       if (!r.ok) throw new Error(`Piper answered ${r.status}`);
       return r.arrayBuffer();
     });
-    // Google readings saved before lead-ins were cut still have theirs.
-    p = keptOr(key, make).then((buf) => (voice.google ? withoutLeadIn(buf) : buf)).then((buf) => {
+    // Kokoro's lead-in is cut before the reading is kept. Google's is cut as it arrives, and
+    // readings of either saved before then still have theirs.
+    if (voice.kokoro) { const whole = make; make = () => whole().then(withoutLeadIn); }
+    p = keptOr(key, make).then((buf) => (voice.google || voice.kokoro ? withoutLeadIn(buf) : buf)).then((buf) => {
       const wav = readWav(buf);
       setMeasured(key, wav.secs);
       learnShare(voice.voiceURI, readingsOf(text, true, voice.voiceURI));
