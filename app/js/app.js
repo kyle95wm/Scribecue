@@ -80,7 +80,7 @@ import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { startTips } from './tooltip.js';
 import { tts, webKokoro, kokoroReport, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
-  reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
+  reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, blocksToReadAhead, wakeVoice, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -385,6 +385,7 @@ function seekBy(d) {
 function play() {
   if (extHold) return; // it carries on when the reading ends
   stopPreviousReading();
+  wakeVoice();
   if (qc()) qcPlayer.unlock();
   if (S.hasVideo) {
     // Pausing before the video has started cancels the play: that's no failure.
@@ -2644,6 +2645,7 @@ function renderList() {
 function openEditor() {
   if (edOpen) return;
   edOpen = true;
+  wakeVoice(); // a block opened is often heard next
   showList();
   placeEditor();
   editor.scrollIntoView({ block: 'nearest' });
@@ -5370,8 +5372,7 @@ selSay.addEventListener('click', () => { selSay.hidden = true; openSay(); });
 // While playing, read each block as the playhead reaches its start. Played from partway
 // through a block, or jumped into one, its reading picks up from there.
 function liveSpeech(prevT, t, started) {
-  if (!qc()) readAheadOf(t);
-  else if (S.qcSource === 'package' && S.review?.live) readAheadOf(t, liveRead);
+  readAheadAt(t);
   if (extHold) return;
   if (heard && !stillHeard(heard.start, t)) heard = null;
   const jumped = jumpedHere || started || t < prevT || t - prevT >= 2;
@@ -5389,16 +5390,31 @@ function liveSpeech(prevT, t, started) {
   }
 }
 
-// Making a reading takes a moment, a second or more with Kokoro, so while playing, the
-// next blocks are read ahead. Otherwise a reading would start late and run past its block.
+// Making a reading takes a moment, a second or more with Kokoro, so the block at the
+// playhead and the next ones are read ahead: while playing, and once the playhead rests
+// while paused. Otherwise a reading would start late and run past its block.
 const AHEAD_SECS = 15, AHEAD_BLOCKS = 2;
 let aheadOf = '';
+function readAheadAt(t) {
+  if (!qc()) readAheadOf(t);
+  else if (S.qcSource === 'package' && S.review?.live) readAheadOf(t, liveRead);
+}
+// Paused, only once the playhead has stayed put for a moment, so dragging it doesn't
+// queue readings for every place it passes.
+const AHEAD_REST_MS = 300;
+let restAt = -1, restTimer = 0;
+function readAheadPaused(t) {
+  if (t === restAt) return;
+  restAt = t;
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => { if (!isPlaying() && now() === t) readAheadAt(t); }, AHEAD_REST_MS);
+}
 // only: in QC, just the blocks this computer reads, with each one's voice from the project.
 function readAheadOf(t, only = null) {
   if (!only && (!ttsOn() || !tts.live)) return;
   const voiceOf = (c) => (only ? liveVoiceOf(c) : c.voice);
-  const next = S.cues.filter((c) => c.start > t && c.start - t <= AHEAD_SECS && spoken(c.text) && usingAudioVoice(voiceOf(c)) && (!only || only(c)))
-    .sort((a, b) => a.start - b.start).slice(0, AHEAD_BLOCKS);
+  const next = blocksToReadAhead(S.cues, t, { secs: AHEAD_SECS, count: AHEAD_BLOCKS,
+    wanted: (c) => spoken(c.text) && usingAudioVoice(voiceOf(c)) && (!only || only(c)) });
   // Only when the blocks ahead, or what they say, change: this runs on every frame.
   const key = `${chosenVoice()}|${tts.base}|` + next.map((c) => `${c.id}|${c.speed}|${c.voice}|${said(c)}`).join('\n');
   if (key === aheadOf) return;
@@ -9733,6 +9749,7 @@ function tick(ts) {
   }
   if (playing !== lastPlaying) { lastPlaying = playing; updateInd(); }
   const t = now();
+  if (!playing) readAheadPaused(t);
   if (t !== lastT || S.activeId === undefined) {
     lastT = t;
     updateActive(t);
