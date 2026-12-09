@@ -69,6 +69,15 @@ export const atBase = (speed, base) => (base === 1 ? speed : Math.round(speed * 
 // it becomes the base speed, as near as it can be.
 export const baseFromSpeed = (speed, base = 1) => toBase(Math.min(MAX_BASE, Math.max(MIN_BASE, base * speed)));
 
+// The voice and base speed new projects start with, from Use for new projects, or null if
+// none is kept: a new project then reads as the last one did.
+export function freshReading(f) {
+  if (!f || typeof f.voice !== 'string' || !f.voice) return null;
+  return { voice: f.voice, base: toBase(f.base) };
+}
+// Whether the voice and base speed now are the ones new projects start with.
+export const isFreshReading = (f, voice, base) => !!f && f.voice === voice && f.base === toBase(base);
+
 // The speed at which a reading fills secs exactly. Given how long the reading takes at
 // speed `at`, which is the closest it can be measured; reading time scales with 1 / speed.
 export function speedToFit(readSecs, at, secs) {
@@ -512,7 +521,7 @@ export const LOUDNESS = {
   online: { lufs: -16, ceiling: -1 }, // podcasts and the web
   streaming: { lufs: -14, ceiling: -1 }, // streaming services
 };
-const DEFAULTS = { on: false, voice: '', base: 1, live: true, duck: true, skipNotes: false, onImport: 'ask', onChange: 'ask', online: false, cps: {}, mix: 0, favourites: [], language: 'en', sample: null, trackAs: 'wav', mixAs: 'wav', dipDb: 10, dipFade: 0.25, loudness: '', stems: false, mixInto: '' };
+const DEFAULTS = { on: false, voice: '', base: 1, live: true, duck: true, skipNotes: false, onImport: 'ask', onChange: 'ask', online: false, cps: {}, mix: 0, favourites: [], language: 'en', sample: null, trackAs: 'wav', mixAs: 'wav', dipDb: 10, dipFade: 0.25, loudness: '', stems: false, mixInto: '', fresh: null };
 const $ = (id) => document.getElementById(id);
 
 export const tts = {
@@ -588,12 +597,13 @@ if (!isDip(tts.dipDb) || tts.dipDb < 1) tts.dipDb = DEFAULTS.dipDb;
 if (!FADES.includes(tts.dipFade)) tts.dipFade = DEFAULTS.dipFade;
 if (!(tts.loudness in LOUDNESS)) tts.loudness = '';
 if (!['', 'add', 'replace'].includes(tts.mixInto)) tts.mixInto = '';
+tts.fresh = freshReading(tts.fresh);
 for (const k of ['keepPauses', 'extNarration']) if (typeof tts[k] !== 'boolean') tts[k] = true;
 const rate = (speed) => atBase(speed, tts.base);
 
 const save = () => {
-  const { on, voice, base, live, duck, skipNotes, onImport, onChange, online, cps, mix, favourites, sample, trackAs, mixAs, dipDb, dipFade, loudness, stems, mixInto, keepPauses, extNarration } = tts;
-  try { localStorage.setItem(KEY, JSON.stringify({ on, voice, base, live, duck, skipNotes, onImport, onChange, online, cps, mix, favourites, sample, trackAs, mixAs, dipDb, dipFade, loudness, stems, mixInto, keepPauses, extNarration })); } catch { /* ignore */ }
+  const { on, voice, base, live, duck, skipNotes, onImport, onChange, online, cps, mix, favourites, sample, trackAs, mixAs, dipDb, dipFade, loudness, stems, mixInto, keepPauses, extNarration, fresh } = tts;
+  try { localStorage.setItem(KEY, JSON.stringify({ on, voice, base, live, duck, skipNotes, onImport, onChange, online, cps, mix, favourites, sample, trackAs, mixAs, dipDb, dipFade, loudness, stems, mixInto, keepPauses, extNarration, fresh })); } catch { /* ignore */ }
 };
 
 // The mix between the video's sound and the readings, from −1 (only the video) to 1
@@ -1666,6 +1676,7 @@ function render(googleError = '') {
   $('ttsBody').classList.toggle('off', !tts.on);
   $('ttsBase').value = String(Math.round(tts.base * 100));
   $('ttsBaseOut').textContent = `${Math.round(tts.base * 100)}%`;
+  renderFresh();
   $('ttsLive').checked = tts.live;
   $('ttsDuck').checked = tts.duck;
   $('ttsNotes').checked = tts.skipNotes;
@@ -1692,6 +1703,41 @@ function render(googleError = '') {
   $('ttsTest').disabled = !testLine().trim();
   fillVoices();
   renderWeb();
+}
+
+// Use for new projects: keep the voice and base speed now, for new projects to start with.
+function keepFresh() {
+  const voice = tts.voice || chosenVoice();
+  if (!voice) return;
+  tts.fresh = { voice, base: tts.base };
+  save();
+  render();
+  hooks.toast(`New projects start with ${freshLabel()}`);
+}
+// "Lessac (en-US) at 110%", the voice and base speed new projects start with.
+function freshLabel() {
+  const f = tts.fresh;
+  return f ? `${voiceTitle(voices.find((v) => v.voiceURI === f.voice)) || voiceLabel(f.voice)} at ${Math.round(f.base * 100)}%` : '';
+}
+// A new project: it reads with the voice and base speed kept for new projects, if any.
+// It has no blocks yet, so nothing needs reading again.
+export function startFresh() {
+  const f = tts.fresh;
+  if (!f || (f.voice === tts.voice && f.base === tts.base)) return;
+  picked = null;
+  tts.voice = f.voice;
+  tts.base = f.base;
+  save();
+  warmUp();
+  if ($('ttsDlg').open) render();
+  hooks.changed();
+  checkVoice();
+}
+function renderFresh() {
+  const voice = tts.voice || chosenVoice();
+  const same = isFreshReading(tts.fresh, voice, tts.base);
+  $('ttsFresh').disabled = !voice || same || voiceLocked();
+  $('ttsFreshNote').textContent = tts.fresh ? `New projects start with ${freshLabel()}.` : 'New projects start with the voice and base speed of the last project.';
 }
 
 // Change a setting from outside the panel, such as the welcome wizard.
@@ -1770,6 +1816,7 @@ export function initTts(h) {
   base.addEventListener('input', () => { $('ttsBaseOut').textContent = `${base.value}%`; });
   base.addEventListener('change', () => changeReading('base', toBase(+base.value / 100)));
   base.addEventListener('dblclick', () => changeReading('base', 1));
+  $('ttsFresh').addEventListener('click', keepFresh);
   $('ttsLive').addEventListener('change', (e) => set('live', e.target.checked));
   $('ttsDuck').addEventListener('change', (e) => set('duck', e.target.checked));
   $('ttsNotes').addEventListener('change', (e) => set('skipNotes', e.target.checked));
