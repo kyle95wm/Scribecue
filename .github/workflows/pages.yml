@@ -47,6 +47,11 @@ jobs:
         run: scripts/web-piper.sh _site
       - name: Whisper speech to text for the browser
         run: scripts/web-whisper.sh _site
+      # The onnx package that moves Kokoro's weights has no ready-made install for every
+      # Python, and building it fails, so the version is pinned.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - name: Kokoro voices for the browser
         run: scripts/web-kokoro.sh _site
       - uses: actions/configure-pages@v6

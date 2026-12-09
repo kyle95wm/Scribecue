@@ -13,7 +13,8 @@
 # beside it, which transformers.js loads as "external data" (model.onnx_data,
 # model.onnx_data_1, ...). That also takes less of the browser's memory than one file.
 # Half precision (fp16) is smaller but reads some blocks as silence, so it isn't used.
-# Needs python3, for the onnx package that moves the weights.
+# Needs python3, for the onnx package that moves the weights: 3.12 or another version onnx
+# has a ready-made install for. The Pages workflow sets up 3.12.
 set -euo pipefail
 
 out="${1:?usage: scripts/web-kokoro.sh DIR}/kokoro"
