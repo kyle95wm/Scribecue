@@ -115,7 +115,8 @@ Counts and kinds only: no names, voices or text. Missing in older reports.
 | --- | --- | --- |
 | **Blocks** | How many, how many have text, and where the last one ends. | Over 1,000 blocks is a big project: compare with the 1,500-block tour. |
 | **Notes** | Comments and bookmarks, when there are any. | Missing when there are none. |
-| **Voices** | Which kinds of voice read the blocks with text, and how many each: Piper, Kokoro, Google Cloud, Amazon Polly or the browser. "text to speech off" means it's off for this project or in Settings. | Piper and Kokoro run in Docker. Cloud voices need a key and a connection. Browser voices differ between browsers and systems. |
+| **Voices** | Which kinds of voice read the blocks with text, and how many each: Piper, Kokoro, Google Cloud, Amazon Polly or the browser. "text to speech off" means it's off for this project or in Settings. | Piper and Kokoro run in the browser or in Docker. Cloud voices need a key and a connection. Browser voices differ between browsers and systems. |
+| **Kokoro** | Web version only: "not downloaded", "not available" when the browser can't use the graphics chip, or "in the browser" with how fast it read in the speed check, as times real time. | Below 2× it's "too slow to offer", and its voices are hidden. Docker's Kokoro works on any computer. |
 | **Transcribing** | Speech to text: Whisper in the browser, Whisper in Docker with its model, or "not set up". "not ready" means it can't transcribe yet. | Whisper in the browser downloads its model first. |
 | **Google Drive** | "not available here", "not connected", "connected", or whether this project is in Drive. | Only some copies of Scribecue can connect Drive. |
 | **Sharing** | "off", or the live link and this person's part in it: owner, editor, reviewer or comments only. | Reviewers and comments-only links can't edit in Write. |

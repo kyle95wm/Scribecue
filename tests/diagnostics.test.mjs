@@ -259,6 +259,9 @@ test('the project shows as counts and kinds, never names or text', () => {
   assert.match(text, /Notes {8}3 comments, 0 bookmarks/);
   assert.match(text, /Voices {7}Piper \(1,400\), the browser \(80\)/, 'the most used first');
   assert.match(text, /Transcribing {1}Whisper in Docker, base\.en/);
+  assert.doesNotMatch(text, /Kokoro {2}/, 'only in the web version');
+  const web = report({ now: 0, app: { mode: 'Write', open: 0 }, project: { ...project, kokoro: 'in the browser, 5.6× real time' } });
+  assert.match(web, /Kokoro {7}in the browser, 5\.6× real time\n {2}Transcribing/);
   assert.match(text, /Google Drive {1}connected, this project is in Drive/);
   assert.match(text, /Sharing {6}live link, reviewer/);
   assert.match(text, /Page memory {2}412 MB of 4\.3 GB/);

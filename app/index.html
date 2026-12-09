@@ -465,7 +465,7 @@ docker compose up -d --build</code></pre>
     <p>You're using the web version, which has almost everything. Run Scribecue yourself with Docker and
       you also get:</p>
     <ul>
-      <li><strong>Kokoro voices</strong>, which sound closer to a person reading. They're only available with Docker.</li>
+      <li><strong>Kokoro voices</strong> on any computer, which sound closer to a person reading. The web version only has them where the browser can use a fast enough graphics chip.</li>
       <li><strong>Faster</strong> Piper voices and speech to text, running next to Scribecue instead of in your browser.</li>
       <li><strong>Everything on your own computer</strong>, the app included. Nothing comes from the web.</li>
     </ul>
@@ -1357,9 +1357,18 @@ docker compose up -d --build</code></pre>
           <progress id="ttsWebBar" class="jobbar" max="1" value="0" hidden aria-label="Downloading the voice"></progress>
           <span id="ttsWebStatus" class="dim"></span></p>
         <p id="ttsWebNote" class="dim small"></p>
-        <p class="small">Want voices that sound even more like a person reading? <strong>Kokoro</strong> voices
-          are free too, but need Scribecue running on your computer with Docker: they're too big and slow to
-          run well in a browser.
+        <div id="ttsKokoro" hidden>
+          <p class="small">Want voices that sound even more like a person reading? <strong>Kokoro</strong> voices
+            are free too, in US and UK English. They're one download of <span id="ttsKokoroSize">370 MB</span>, and
+            use your computer's graphics chip. Scribecue then checks they read fast enough on this computer.</p>
+          <p class="updstatus"><button id="ttsKokoroGet">Download Kokoro</button>
+            <button id="ttsKokoroRemove" hidden>Remove</button>
+            <progress id="ttsKokoroBar" class="jobbar" max="1" value="0" hidden aria-label="Downloading Kokoro"></progress>
+            <span id="ttsKokoroStatus" class="dim"></span></p>
+        </div>
+        <p id="ttsKokoroDocker" class="small">Want voices that sound even more like a person reading? <strong>Kokoro</strong>
+          voices are free too. In the web version they need a browser that can use your computer's graphics chip,
+          such as Chrome or Edge. Or run Scribecue on your computer with Docker.
           <a href="https://github.com/kyle95wm/Scribecue/blob/main/Guides/INSTALL.md#more-lifelike-voices-kokoro" target="_blank" rel="noopener noreferrer">How to add Kokoro</a></p>
       </section>
       <label class="updopt"><input type="checkbox" id="ttsLive"> Read blocks aloud while playing</label>
@@ -1762,7 +1771,7 @@ docker compose up -d --build</code></pre>
       <p class="updstatus"><button id="setSetup">Run setup again</button> <button id="setTour">Take the tour</button>
         <button id="setDocker" class="hosted-only">Run it on your computer</button></p>
       <p class="dim small">Setup asks what you're working on and sets up its tools. The tour shows you round the screen.
-        <span class="hosted-only">Running Scribecue on your computer with Docker adds Kokoro voices, and keeps everything there.</span></p>
+        <span class="hosted-only">Running Scribecue on your computer with Docker adds Kokoro voices on any computer, and keeps everything there.</span></p>
       <h3 class="docker-only">Updates</h3>
     </div>
     <div id="setDrive" hidden>

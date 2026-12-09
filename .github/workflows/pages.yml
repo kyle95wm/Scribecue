@@ -47,6 +47,8 @@ jobs:
         run: scripts/web-piper.sh _site
       - name: Whisper speech to text for the browser
         run: scripts/web-whisper.sh _site
+      - name: Kokoro voices for the browser
+        run: scripts/web-kokoro.sh _site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

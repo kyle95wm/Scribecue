@@ -1,7 +1,7 @@
 // Working offline: what this copy of Scribecue has for it, whether the browser will keep
 // it, and a marker while there's no connection. And removing everything it keeps.
 //
-// The web version keeps itself offline (sw.js), and Piper voices and Whisper once they're
+// The web version keeps itself offline (sw.js), and Piper and Kokoro voices and Whisper once they're
 // downloaded. The Docker version runs from this computer anyway. Either way, a few things
 // need the internet, and the checklist says which.
 import { HOSTED } from './config.js';
@@ -27,9 +27,9 @@ export function offlineLabel({ hosted, offline, ready }) {
 // safe anyway.
 // readings: Piper, Kokoro, Google and Polly readings kept in this browser, { count, bytes }.
 // takes: a narrator's recorded takes, likewise.
-export function checklist({ hosted, appKept, guides, voices, whisper, persisted, usage, refused = false, readings = null, takes = null }) {
+export function checklist({ hosted, appKept, guides, voices, kokoro = false, whisper, persisted, usage, refused = false, readings = null, takes = null }) {
   const rows = [];
-  if (hosted) rows.push(...offlineRows({ appKept, guides, voices, whisper }));
+  if (hosted) rows.push(...offlineRows({ appKept, guides, voices, kokoro, whisper }));
   if (persisted !== null) {
     rows.push(persisted
       ? [true, 'Kept safe', 'The browser won’t clear Scribecue’s storage to free up space.']
@@ -51,12 +51,14 @@ export function checklist({ hosted, appKept, guides, voices, whisper, persisted,
 
 // The web version's rows: what it has for working without a connection. The Docker
 // version runs from this computer, so it has nothing to get ready.
-function offlineRows({ appKept, guides, voices, whisper }) {
+// Kokoro is listed only once it's downloaded: many computers can't run it in a browser.
+function offlineRows({ appKept, guides, voices, kokoro, whisper }) {
   return [
     [appKept, 'Scribecue itself', appKept ? 'Kept in this browser, so it opens without a connection.' : 'Not kept yet. It’s kept the first time Scribecue opens with a connection: reload once while online.'],
     [guides, 'The guides', guides ? 'They open inside Scribecue.' : 'Not kept yet: they open on GitHub, which needs a connection.'],
     voices.length ? [true, 'Piper voices', `${voices.join(', ')}.`]
       : [false, 'Piper voices', 'None downloaded. Offline, text to speech uses your computer’s own voices.', 'voices'],
+    ...(kokoro ? [[true, 'Kokoro voices', 'Downloaded.']] : []),
     whisper ? [true, 'Whisper, for speech to text', 'Downloaded.'] : [false, 'Whisper, for speech to text', 'Not downloaded.', 'whisper'],
   ];
 }
@@ -71,7 +73,7 @@ export async function keepStorage({ ask = false } = {}) {
   return ask || chromium(navigator.userAgent, navigator.userAgentData?.brands || []) ? s.persist() : false;
 }
 
-let hooks = { toast: () => {}, voices: () => [], whisper: () => false, readings: async () => null, takes: async () => null, clearReadings: async () => {}, takeGroups: async () => [], deleteTakes: async () => {}, openTts: () => {}, openStt: () => {}, guides: async () => false,
+let hooks = { toast: () => {}, voices: () => [], kokoro: () => false, whisper: () => false, readings: async () => null, takes: async () => null, clearReadings: async () => {}, takeGroups: async () => [], deleteTakes: async () => {}, openTts: () => {}, openStt: () => {}, guides: async () => false,
   unsaved: () => 0, save: async () => {}, shares: () => ({ owned: 0, unrecovered: 0, joined: 0 }) };
 
 // The warning before removing everything, from what would be lost.
@@ -112,7 +114,7 @@ async function survey() {
   const appKept = HOSTED && !!navigator.serviceWorker?.controller && (await caches.has(`scribecue-${VERSION}`).catch(() => false));
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
   const usage = (await navigator.storage?.estimate?.().catch(() => null))?.usage || 0;
-  return { hosted: HOSTED, appKept, guides: await hooks.guides(), voices: hooks.voices(), whisper: hooks.whisper(), persisted, usage, refused,
+  return { hosted: HOSTED, appKept, guides: await hooks.guides(), voices: hooks.voices(), kokoro: hooks.kokoro(), whisper: hooks.whisper(), persisted, usage, refused,
     readings: await hooks.readings(), takes: await hooks.takes() };
 }
 

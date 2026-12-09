@@ -27,6 +27,13 @@ test('the checklist says what’s ready and offers what isn’t', () => {
   assert.match(checklist({ hosted: false, persisted: true, usage: 300e3 }).at(-1)[2], /Less than 1 MB/);
 });
 
+test('Kokoro is listed once it’s downloaded, and not offered before', () => {
+  const base = { hosted: true, appKept: true, guides: true, voices: [], whisper: false, persisted: true, usage: 0 };
+  assert.ok(!checklist(base).some((r) => r[1] === 'Kokoro voices'), 'many computers can’t run it in a browser');
+  const row = checklist({ ...base, kokoro: true }).find((r) => r[1] === 'Kokoro voices');
+  assert.deepEqual(row, [true, 'Kokoro voices', 'Downloaded.']);
+});
+
 test('the warning before removing everything says what would be lost', () => {
   assert.equal(wipeWarning({ unsaved: 0, offline: false, hosted: true }), 'This can’t be undone. Afterwards Scribecue opens as if for the first time.');
   assert.match(wipeWarning({ unsaved: 12, offline: false, hosted: true }), /12 blocks aren’t saved in a project file and will be lost/);
