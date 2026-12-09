@@ -1064,6 +1064,7 @@ body.mode-record { grid-template-rows: var(--headh) minmax(0, 1fr) var(--tlh, cl
 .basespeed input { flex: 1; min-width: 160px; accent-color: var(--accent); }
 .basespeed output { font: 13px var(--mono); min-width: 4.5ch; text-align: right; }
 .basespeed .small { flex-basis: 100%; }
+.freshread { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .mixbox input { width: 90px; accent-color: var(--accent); }
 #recVolDb { min-width: 6ch; }
 .mixbox.record-only { display: none; }

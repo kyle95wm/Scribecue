@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SPEEDS, toBase, atBase, baseFromSpeed, DEFAULT_CPS, pickVoices, groupVoices, estimate, spoken, spokenLines, runsPast, tts, isSpeed, speedLabel,
   splitReadingKey, piperVoiceList, kokoroVoiceList, readWav, voiceEnd, voiceStart, withoutLeadIn, joinLines, LINE_GAP, writeWav, mixTrack, onlyNotes, TRACK_PEAK_DB, TRACK_MAX_DB, mixLevels,
   googleVoiceList, googleRequest, googleWords, googleFailure, makesAudio, overCap, nextFitSpeed, bestFit, resample,
-  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang } from '../app/js/tts.js';
+  toggleFavourite, favouriteVoices, voiceLabel, missingVoiceAdvice, voiceTitle, voiceLanguages, inLanguage, baseLang, freshReading, isFreshReading } from '../app/js/tts.js';
 import { awsSignature, pollyRequest, pollyVoicesRequest, pollyVoiceList, pollyRate, ssmlText, pollyFailure, pollyThrottled, pollyHost, POLLY_REGIONS, pollyRegionLabel } from '../app/js/polly.js';
 
 const v = (name, lang, localService, extra = {}) => ({ name, lang, localService, voiceURI: name, ...extra });
@@ -672,4 +672,20 @@ test('Kokoro reads no slower than half its normal speed, base speed included', a
   // Piper and others keep getting slower.
   assert.equal(lowSpeedAt('piper', 0.5), MIN_SPEED);
   assert.equal(lowSpeedAt(null, 0.5), MIN_SPEED);
+});
+
+test('new projects start with the voice and base speed kept for them', () => {
+  assert.equal(tts.fresh, null, 'none kept until Use for new projects is clicked');
+  assert.equal(freshReading(null), null);
+  assert.equal(freshReading({ voice: '', base: 1.1 }), null);
+  assert.equal(freshReading({ voice: 7 }), null);
+  assert.deepEqual(freshReading({ voice: 'piper:en_US-lessac-medium', base: 1.1 }), { voice: 'piper:en_US-lessac-medium', base: 1.1 });
+  // A base speed out of range, or missing, is normal speed.
+  assert.deepEqual(freshReading({ voice: 'Alex', base: 9 }), { voice: 'Alex', base: 1 });
+  assert.deepEqual(freshReading({ voice: 'Alex' }), { voice: 'Alex', base: 1 });
+  const f = { voice: 'Alex', base: 1.1 };
+  assert.equal(isFreshReading(f, 'Alex', 1.1), true);
+  assert.equal(isFreshReading(f, 'Alex', 1), false);
+  assert.equal(isFreshReading(f, 'Anna', 1.1), false);
+  assert.equal(isFreshReading(null, 'Alex', 1.1), false);
 });

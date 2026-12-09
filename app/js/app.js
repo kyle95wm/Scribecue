@@ -80,7 +80,7 @@ import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { startTips } from './tooltip.js';
 import { tts, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
-  reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
+  reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7378,7 +7378,7 @@ async function nextEpisode() {
     recap = out.text || plainRecap(previous, scenes);
     if (aiConnected() && !out.text) said = ` AI help couldn’t write the story so far${out.error ? ` (${out.error})` : ''}, so it’s the scene summaries, shortened.`;
   }
-  newProject(false);
+  newProject(false, true); // the next episode reads as this one
   S.notes = withRecap(notes, recap, episode);
   S.words = words;
   aiNotesChanged();
@@ -7395,7 +7395,9 @@ function freshProject() {
 }
 
 // ask: false when the choice was already made in the New dialog.
-function newProject(ask = true) {
+// keepReading: keep this project's voice and base speed, as for its next episode. Otherwise
+// the new project starts with the ones kept by Use for new projects, if any.
+function newProject(ask = true, keepReading = false) {
   const leavingQc = qc(), leavingPackage = !!S.reviewId;
   const blocks = S.cues.length, media = S.videoFile?.name;
   if (ask && (blocks || media)) {
@@ -7430,6 +7432,7 @@ function newProject(ask = true) {
   setTtsOff(false);
   if (leavingPackage) { undoStack.length = 0; redoStack.length = 0; }
   if (leavingQc) setMode('write', true);
+  if (!keepReading) startFresh();
   aiNotesChanged();
   changed();
   select(null);

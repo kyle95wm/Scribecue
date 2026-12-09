@@ -67,6 +67,9 @@ Blocks opened from a file, or marked with `H`, keep their timing until you edit 
 - **Base speed:** a slider in the text to speech settings, from 50% to 150%, for the whole
   project. It's added on top of each block's own speed. Double-click it to go back to
   100%.
+- **For new projects:** each project keeps its own voice and base speed. To start every
+  new project with the ones you have now, click **Use for new projects** in the text to
+  speech settings. Until you do, a new project starts with the last project's.
 
 ## Voice per block
 
