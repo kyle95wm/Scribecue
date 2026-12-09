@@ -116,7 +116,11 @@ its container:
   licence, on its [voice page](https://huggingface.co/rhasspy/piper-voices).
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), run with
   [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) by thewh1teagle (MIT) and
-  espeak-ng (GPL).
+  espeak-ng (GPL). In the web version it runs with
+  [kokoro-js](https://github.com/hexgrad/kokoro/tree/main/kokoro.js) by hexgrad (Apache 2.0),
+  [Transformers.js](https://github.com/huggingface/transformers.js) by Hugging Face
+  (Apache 2.0), ONNX Runtime Web, and [phonemizer](https://github.com/xenova/phonemizer) by
+  Xenova (Apache 2.0), which is espeak-ng.
 
 The spelling check uses [nspell](https://github.com/wooorm/nspell) by Titus Wormer (MIT) and
 dictionaries from [SCOWL](http://wordlist.aspell.net/) (MIT and BSD), in `app/vendor`.

@@ -158,6 +158,9 @@ model whose voices sound closer to a person reading than Piper's. Like Piper, it
 its own container, so your script stays on your computer and it works offline. It has 41
 voices in US and UK English, Spanish, French, Hindi, Italian and Brazilian Portuguese.
 
+The web version has Kokoro too, but only on computers with a fast enough graphics chip.
+See [Kokoro voices](VOICES.md#kokoro-in-the-web-version).
+
 Add `kokoro` to the profiles in `.env`, for example:
 
 ```
@@ -401,7 +404,7 @@ files.
 
 | Moving to | Do this |
 |---|---|
-| The web version | Download the Piper voices you use again. Kokoro isn't there: see [Voices on another computer](VOICES.md#voices-on-another-computer). |
+| The web version | Download the Piper or Kokoro voices you use again. Kokoro needs a fast enough graphics chip: see [Kokoro voices](VOICES.md#kokoro-in-the-web-version). |
 | Docker | Turn on Piper or Kokoro if you used them. |
 
 Another voice can take a different time to read, so timings may change. Waveforms are

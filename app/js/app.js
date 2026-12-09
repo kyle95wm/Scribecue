@@ -78,7 +78,7 @@ import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn
 import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
 import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { startTips } from './tooltip.js';
-import { tts, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
+import { tts, webKokoro, kokoroReport, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
   reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
@@ -5067,7 +5067,7 @@ function fillEdVoice(c, force = false) {
   // Short enough for the editor's row: the voice's name, without its language.
   const main = qc() ? voiceLabel(mainVoice) : chosenVoiceName();
   edVoice.prepend(new Option(`Default (${main.replace(/\s*\(.*\)\s*$/, '') || main})`, ''));
-  // A voice that isn't here, such as Kokoro's in the web version, stays chosen and says so.
+  // A voice that isn't here, such as a Kokoro voice in the web version before it's downloaded, stays chosen and says so.
   if (c.voice && ![...edVoice.options].some((o) => o.value === c.voice)) edVoice.add(new Option(`${voiceLabel(c.voice)}: not available here`, c.voice), 1);
   edVoice.value = c.voice || '';
   edVoice.disabled = false;
@@ -9851,6 +9851,7 @@ guidesHere().then((ok) => { $('helpGuides').hidden = !ok; });
 initOffline({
   toast: (m) => toast(m),
   voices: () => tts.piper.map((v) => v.name),
+  kokoro: () => webKokoro.ready,
   whisper: () => stt.ready,
   readings: () => savedReadings(),
   takes: () => takesInfo(),
@@ -10188,6 +10189,7 @@ function projectOutline() {
     blocks: S.cues.length, withText: withText.length, lastAt: S.cues.length ? Math.max(...S.cues.map((c) => c.end)) : 0,
     comments: S.comments.length + S.cues.reduce((n, c) => n + (c.comments?.length || 0), 0), bookmarks: S.bookmarks.length,
     voices,
+    kokoro: HOSTED ? kokoroReport() : null,
     stt: stt.engine === 'web' ? `Whisper in the browser${stt.ready ? '' : ', not ready'}`
       : stt.engine === 'server' ? `Whisper in Docker${stt.model ? `, ${stt.model}` : ''}${stt.ready ? '' : ', not ready'}` : 'not set up',
     drive: !canDrive() ? 'not available here' : !driveOn() ? 'not connected' : inDrive() ? 'connected, this project is in Drive' : 'connected',

@@ -6,7 +6,7 @@ The voices Scribecue can read with, and how to add more natural ones.
 | --- | --- | --- | --- | --- |
 | [Your computer's voices](#voices-on-your-computer) | Basic | ✓ | | Everywhere |
 | [Piper](#piper-voices) (recommended) | Natural | ✓ | ✓ | Web version and Docker |
-| [Kokoro](#kokoro-voices) | Most lifelike | ✓ | ✓ | Docker only |
+| [Kokoro](#kokoro-voices) | Most lifelike | ✓ | ✓ | Docker, and the web version on computers fast enough |
 | [Google Cloud](#google-cloud-voices) | Natural | Sent to Google | ✓ | Web version and Docker, with your own key |
 | [Amazon Polly](#amazon-polly-voices) | Natural | Sent to Amazon | ✓ | Web version and Docker, with your own key |
 | [Online voices](#online-voices) | Natural | Sent to the voice's company | | Mainly Edge and Chrome |
@@ -69,15 +69,32 @@ Piper can run in a container next to Scribecue, which reads a little faster. See
 ## Kokoro voices
 
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices sound closer to a person
-reading than Piper's. There are 41 voices in US and UK English, Spanish, French, Hindi,
-Italian and Brazilian Portuguese. They stay on your computer, work offline, and do
-everything Piper's do.
+reading than Piper's. They stay on your computer, work offline, and do everything Piper's
+do.
 
 Hear a few: [Heart](../docs/voices/kokoro-heart.mp3) and
 [Liam](../docs/voices/kokoro-liam.mp3) (US), and [Alice](../docs/voices/kokoro-alice.mp3)
 and [Lewis](../docs/voices/kokoro-lewis.mp3) (UK).
 
-Kokoro needs Docker, because its voices are too big to run well in a browser. See
+### Kokoro in the web version
+
+Kokoro runs on your computer's graphics chip, so it needs a browser that can use it, such
+as Chrome or Edge. Without one, Settings says so.
+
+1. In **Settings → Text to speech**, under **Natural voices**, click **Download Kokoro**.
+   It's about 370 MB, once.
+2. Scribecue checks how fast Kokoro reads on this computer. If it's fast enough, Heart is
+   chosen.
+
+- **Too slow?** Settings says so, and the voices aren't offered. Use Piper instead.
+- **Voices:** 28, in US and UK English.
+- **Memory:** about 1 GB while reading. It's freed after five minutes without a reading.
+- **To free the space,** click **Remove**.
+
+### Kokoro with Docker
+
+Kokoro in Docker works on any computer, and has 41 voices: US and UK English, Spanish,
+French, Hindi, Italian and Brazilian Portuguese. See
 [More lifelike voices](INSTALL.md#more-lifelike-voices-kokoro).
 
 ## Google Cloud voices

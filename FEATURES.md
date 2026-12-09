@@ -32,7 +32,7 @@ What Scribecue does, and where each part works: the web version at
 | Your computer's voices | ✓ | ✓ |
 | Online voices from the browser | ✓ | ✓ |
 | **Piper** | ✓ Downloaded into the browser, about 100 MB for the first voice | `piper` container, a little faster |
-| **Kokoro** | No, but a [QC package](Guides/QC.md) plays the writer's Kokoro readings | `kokoro` container |
+| **Kokoro** | ✓ Downloaded into the browser, about 370 MB, where the graphics chip is fast enough. US and UK English | `kokoro` container, on any computer, in more languages |
 | Google Cloud | ✓ With your own key | ✓ With your own key |
 | Amazon Polly | ✓ With your own key | ✓ With your own key |
 

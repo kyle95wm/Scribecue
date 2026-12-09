@@ -19,7 +19,8 @@ export function hasReviewText(block, settings = {}) {
   return !!text.trim();
 }
 // Anyone can download a Piper voice, so a package leaves its audio out and the reviewer's
-// computer reads those blocks. Google needs a key and Kokoro needs Docker, so theirs stays in.
+// computer reads those blocks. Google needs a key, and Kokoro Docker or a fast enough
+// graphics chip, so theirs stays in.
 export const readsLive = (block, settings = {}) => String(block.voice || settings.ttsVoice || '').startsWith('piper:');
 export const liveBlock = (review, block, settings = {}) => !!review?.live && readsLive(block, settings) && hasReviewText(block, settings);
 export const liveVoices = (review, blocks, settings = {}) => [...new Set(blocks.filter((b) => liveBlock(review, b, settings)).map((b) => b.voice || settings.ttsVoice))];

@@ -699,7 +699,7 @@ export function missingVoiceAdvice(uri, { googleKey = false, pollyKey = false, h
     return hosted ? 'Download it in Settings, under Text to speech.' : 'Piper isn’t running, or doesn’t have this voice. See INSTALL.md.';
   }
   if (String(uri).startsWith('kokoro:')) {
-    return hosted ? 'Kokoro voices need Scribecue’s Docker version.' : 'Kokoro isn’t running, or doesn’t have this voice. See INSTALL.md.';
+    return hosted ? 'Download Kokoro in Settings, under Text to speech, or use Scribecue’s Docker version.' : 'Kokoro isn’t running, or doesn’t have this voice. See INSTALL.md.';
   }
   return 'It isn’t on this computer, or in this browser.';
 }
@@ -887,9 +887,10 @@ function sendNext(p) {
 let warmVoice = '';
 function warmUp() {
   const v = currentVoice();
-  if (!HOSTED || !tts.on || !v?.piper || warmVoice === v.piper) return;
-  warmVoice = v.piper;
-  ask('warm', { voice: v.piper }).catch(() => { warmVoice = ''; });
+  if (!HOSTED || !tts.on || !(v?.piper || v?.kokoro) || warmVoice === v.voiceURI) return;
+  warmVoice = v.voiceURI;
+  // Kokoro loads its model once for every voice.
+  (v.kokoro ? kokoroAsk('warm') : ask('warm', { voice: v.piper })).catch(() => { warmVoice = ''; });
 }
 
 // The Piper voices the web version offers, the user's language first:
@@ -964,12 +965,15 @@ function renderWeb() {
     : `The first voice also downloads the speech engine, ${mb(webPiper.engine)}, which all the voices share.`;
 }
 
-export async function loadPiper() {
+// all: also ask about Kokoro when it isn't downloaded, to offer it (see loadKokoro).
+export async function loadPiper(all = false) {
   if (HOSTED) {
+    const kokoro = loadKokoro(all);
     try {
       Object.assign(webPiper, await ask('status'));
       tts.piper = pickVoices(piperVoiceList(Object.fromEntries(webPiper.downloaded.map((v) => [v, 1]))), { lang: navigator.language || 'en' });
     } catch { tts.piper = []; }
+    await kokoro;
     voices = allowed();
     piperKnown = true;
     hooks.changed();
@@ -990,6 +994,182 @@ export async function loadPiper() {
   if ($('ttsDlg').open) render();
   checkVoice();
   return tts.piper.length;
+}
+
+// ---- Kokoro in the browser (web version)
+
+// Kokoro runs on the graphics chip, and only where it keeps up: the check after the
+// download finds how many seconds of reading it makes in a second, and it needs this many.
+export const KOKORO_MIN_SPEED = 2;
+export const kokoroFastEnough = (speed) => typeof speed === 'number' && speed >= KOKORO_MIN_SPEED;
+// How long a 10-second reading takes to make, at that speed, for people to read.
+export const kokoroTenSeconds = (speed) => String(Math.round((10 / speed) * 10) / 10);
+const KOKORO_STORE = 'kokoro-model'; // as in kokoro-worker.js
+// What the site offers, what's downloaded and how fast it read, once the worker has said.
+export const webKokoro = { offered: null, ready: false, voices: [], speed: null, gpu: false, downloading: null, checking: false };
+let kokoroWorker = null, kokoroSent = 0, kokoroIdle = null;
+const kokoroAsks = new Map(), kokoroQueue = [];
+// Kokoro’s model takes about a gigabyte of memory while it’s loaded, so the worker closes
+// after this long with nothing to read. The next reading loads it again, in a second or two.
+export const KOKORO_REST = 5 * 60 * 1000;
+function kokoroRest() {
+  clearTimeout(kokoroIdle);
+  if (kokoroAsks.size || webKokoro.downloading || webKokoro.checking) return;
+  kokoroIdle = setTimeout(() => {
+    if (kokoroAsks.size || !kokoroWorker) return;
+    kokoroWorker.terminate();
+    kokoroWorker = null;
+    if (/^kokoro:/.test(warmVoice)) warmVoice = '';
+  }, KOKORO_REST);
+}
+function kokoroStart() {
+  if (kokoroWorker) return kokoroWorker;
+  const w = new Worker(new URL('./kokoro-worker.js', import.meta.url), { type: 'module' });
+  w.addEventListener('message', ({ data: m }) => {
+    if (m.op === 'progress') { webKokoro.downloading = m; if ($('ttsDlg').open) renderKokoro(); return; }
+    const a = kokoroAsks.get(m.id);
+    if (!a) return;
+    kokoroAsks.delete(m.id);
+    if (m.id === kokoroSent) { kokoroSent = 0; kokoroNext(); }
+    if (m.ok) a.resolve(m.result); else a.reject(new Error(m.error));
+    kokoroRest();
+  });
+  // The worker itself failed to start, so nothing it was asked will be answered.
+  w.addEventListener('error', () => {
+    for (const a of kokoroAsks.values()) a.reject(new Error('Kokoro didn’t start'));
+    kokoroAsks.clear();
+    kokoroQueue.length = 0;
+    kokoroSent = 0;
+    kokoroWorker = null;
+  });
+  return (kokoroWorker = w);
+}
+// As ask, for Piper: one job at a time, the most urgent next, and .hurry() to move one up.
+function kokoroAsk(op, extra = {}) {
+  clearTimeout(kokoroIdle);
+  const w = kokoroStart();
+  const id = ++askId;
+  const { urgent, ...rest } = extra;
+  const msg = { id, op, ...rest };
+  const promise = new Promise((resolve, reject) => {
+    kokoroAsks.set(id, { resolve, reject });
+    if (op === 'status') w.postMessage(msg);
+    else { if (urgent) kokoroQueue.unshift(msg); else kokoroQueue.push(msg); kokoroNext(); }
+  });
+  promise.hurry = () => {
+    const k = kokoroQueue.indexOf(msg);
+    if (k > 0) kokoroQueue.unshift(...kokoroQueue.splice(k, 1));
+  };
+  return promise;
+}
+function kokoroNext() {
+  if (kokoroSent || !kokoroQueue.length || !kokoroWorker) return;
+  const msg = kokoroQueue.shift();
+  kokoroSent = msg.id;
+  kokoroWorker.postMessage(msg);
+}
+
+// Asks what's downloaded and offers the voices if they read fast enough here. As the page
+// opens, only when something is downloaded, so the worker isn't started for nothing;
+// always (all) when the settings open, to show what can be downloaded.
+async function loadKokoro(all = false) {
+  if (!HOSTED) return;
+  if (!all && !kokoroWorker && !(await globalThis.caches?.has(KOKORO_STORE).catch(() => false))) return;
+  try {
+    Object.assign(webKokoro, await kokoroAsk('status'));
+  } catch {
+    Object.assign(webKokoro, { offered: null, ready: false, voices: [], speed: null });
+  }
+  tts.kokoro = webKokoro.ready && kokoroFastEnough(webKokoro.speed)
+    ? pickVoices(kokoroVoiceList({ voices: webKokoro.voices }), { lang: navigator.language || 'en' }) : [];
+}
+function kokoroChanged() {
+  voices = allowed();
+  hooks.changed();
+  if ($('ttsDlg').open) render();
+  warmUp();
+  checkVoice();
+  kokoroRest();
+}
+
+// For Diagnostics, in the web version: whether Kokoro is downloaded, and how fast it read.
+export function kokoroReport() {
+  const k = webKokoro;
+  if (!k.ready) return k.offered && !k.gpu ? 'not available: this browser can’t use the graphics chip' : 'not downloaded';
+  if (k.speed == null) return 'in the browser, speed not checked';
+  return `in the browser, ${k.speed}× real time${kokoroFastEnough(k.speed) ? '' : ', too slow to offer'}`;
+}
+
+async function downloadKokoro() {
+  webKokoro.downloading = { loaded: 0, total: webKokoro.offered?.bytes || 0 };
+  renderKokoro();
+  // Ask the browser to keep it when space runs low, rather than clearing it.
+  navigator.storage?.persist?.().catch(() => {});
+  try {
+    await kokoroAsk('download');
+  } catch (e) {
+    hooks.toast(`Kokoro didn’t download: ${e.message}`);
+    webKokoro.downloading = null;
+    await loadKokoro(true);
+    return kokoroChanged();
+  }
+  webKokoro.downloading = null;
+  await checkKokoro(true);
+}
+
+// Times a reading, and offers the voices only if this computer keeps up. choose: pick a
+// Kokoro voice if it does, as straight after the download.
+async function checkKokoro(choose = false) {
+  webKokoro.checking = true;
+  renderKokoro();
+  let failed = '';
+  try { await kokoroAsk('check'); } catch (e) { failed = e.message; }
+  webKokoro.checking = false;
+  await loadKokoro(true);
+  if (failed) hooks.toast(`Kokoro couldn’t read here: ${failed}`);
+  else if (!tts.kokoro.length) hooks.toast('Kokoro is too slow on this computer. Piper voices suit it better');
+  else {
+    const v = tts.kokoro.find((x) => x.kokoro === 'af_heart') || tts.kokoro[0];
+    if (choose && !voiceLocked()) { picked = null; tts.voice = v.voiceURI; save(); }
+    hooks.toast(!choose ? 'Kokoro reads fast enough here. Its voices are in the voice list'
+      : voiceLocked() ? 'Kokoro downloaded. It works offline' : `Kokoro downloaded. ${voiceTitle(v)} is now chosen, and works offline`);
+  }
+  kokoroChanged();
+}
+
+async function removeKokoro() {
+  if (!confirm('Remove Kokoro from your browser? You can download it again later.')) return;
+  stop();
+  await kokoroAsk('remove').catch(() => {});
+  warmVoice = '';
+  if (/^kokoro:/.test(tts.voice) && !voiceLocked()) { tts.voice = ''; save(); }
+  await loadKokoro(true);
+  kokoroChanged();
+}
+
+function renderKokoro() {
+  const k = webKokoro;
+  const offered = HOSTED && !!k.offered;
+  $('ttsKokoro').hidden = !offered || !k.gpu;
+  $('ttsKokoroDocker').hidden = offered && k.gpu;
+  if ($('ttsKokoro').hidden) return;
+  const busy = !!k.downloading || k.checking;
+  const slow = k.ready && k.speed != null && !kokoroFastEnough(k.speed);
+  $('ttsKokoroSize').textContent = mb(k.offered.bytes);
+  $('ttsKokoroGet').textContent = k.ready ? 'Check speed' : 'Download Kokoro';
+  $('ttsKokoroGet').hidden = busy || (k.ready && k.speed != null);
+  $('ttsKokoroRemove').hidden = busy || !k.ready;
+  $('ttsKokoroBar').hidden = !k.downloading;
+  const d = k.downloading;
+  if (d) { $('ttsKokoroBar').max = d.total || 1; $('ttsKokoroBar').value = d.loaded; }
+  const ten = k.speed ? `A 10-second reading takes about ${kokoroTenSeconds(k.speed)} seconds to make here` : '';
+  $('ttsKokoroStatus').textContent = d ? (d.total ? `${mb(d.loaded)} of ${mb(d.total)}` : 'Starting…')
+    : k.checking ? 'Checking how fast Kokoro reads on this computer…'
+    : !k.ready ? ''
+    : k.speed == null ? 'Downloaded, but not checked yet.'
+    : slow ? `Too slow on this computer. ${ten}, and Kokoro needs ${10 / KOKORO_MIN_SPEED} or less.`
+    : `${tts.kokoro.length} voices, in the voice list above. ${ten}.`;
+  $('ttsKokoroStatus').classList.toggle('err', slow);
 }
 
 // ---- Google Cloud
@@ -1242,6 +1422,12 @@ function readAudio(text, blockSpeed, voice = currentVoice(), how = 'background')
     let make;
     if (voice.google) make = () => googleRead(words, voice, speed, how === 'now');
     else if (voice.polly) make = () => pollyRead(words, voice, speed, how === 'now');
+    else if (voice.kokoro && HOSTED) make = () => {
+      const job = kokoroAsk('synthesize', { voice: voice.kokoro, text: words, speed, urgent: how === 'now' });
+      pending.set(key, job);
+      job.finally(() => pending.delete(key)).catch(() => {});
+      return job;
+    };
     else if (voice.kokoro) make = () => fetch('tts/kokoro/synthesize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1703,6 +1889,7 @@ function render(googleError = '') {
   $('ttsTest').disabled = !testLine().trim();
   fillVoices();
   renderWeb();
+  renderKokoro();
 }
 
 // Use for new projects: keep the voice and base speed now, for new projects to start with.
@@ -1785,7 +1972,7 @@ export async function checkFfmpeg() {
 export function openTts() {
   render();
   hooks.panelOpened?.();
-  loadPiper(); // in case Piper was started since
+  loadPiper(true); // in case Piper was started since
   checkFfmpeg();
   if (readKey()) loadGoogle(); // in case the key's voices have changed
   if (pollyCreds()) loadPolly();
@@ -1859,6 +2046,8 @@ export function initTts(h) {
     const v = $('ttsWebVoice').value;
     if (v) (webPiper.downloaded.includes(v) ? removeVoice : downloadVoice)(v);
   });
+  $('ttsKokoroGet').addEventListener('click', () => (webKokoro.ready ? checkKokoro() : downloadKokoro()));
+  $('ttsKokoroRemove').addEventListener('click', removeKokoro);
   $('ttsGoogleGet').href = GOOGLE_KEY_PAGE;
   $('ttsGoogleKey').addEventListener('change', async (e) => {
     $('ttsGoogleStatus').textContent = e.target.value.trim() ? 'Asking Google for its voices…' : '';
