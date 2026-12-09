@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.145.0",
+    "date": "2026-12-08",
+    "notes": "## Text to speech\n\n- **Use for new projects,** under Base speed in the text to speech settings, keeps the voice and base speed you have now. New projects start with them.\n- Before, a new project started with whatever the last project you opened used.\n- Next episode keeps the voice and base speed of the episode before."
+  },
+  {
     "version": "0.144.0",
     "date": "2026-12-06",
     "notes": "## Script as Excel\n\n- New column names: Block, Start, End, Description and Notes. In Transcribe mode, the text column is Transcript.\n- The sheet is named for the voice’s language, such as Script – English.\n- Columns are sized to what they hold, and text wraps to fit.\n- The header row stays in view while you scroll, and prints at the top of every page.\n- It prints one page wide."
