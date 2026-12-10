@@ -29,6 +29,33 @@ test('a new version’s offline copy is fetched fresh, not from the browser’s 
   for (const r of added) assert.equal(typeof r === 'object' && r.cache, 'reload', `${r.url || r} may come from the browser’s cache`);
 });
 
+// The fetch handler, with a cache holding only index.html. net: what the network answers.
+async function served(path, { mode = 'navigate', net = (u) => `network ${u}` } = {}) {
+  const { runInNewContext } = await import('node:vm');
+  const on = {};
+  runInNewContext(read('sw.js'), {
+    self: { addEventListener: (type, f) => { on[type] = f; } }, URL, location: { origin: 'https://example.com' },
+    caches: { match: async (r) => ((r.url || r) === 'index.html' || String(r.url || r).endsWith('/index.html') ? 'the app' : undefined) },
+    fetch: async (r) => net(r.url),
+  });
+  let answer;
+  on.fetch({ request: { method: 'GET', mode, url: `https://example.com/${path}` }, respondWith: (p) => { answer = p; } });
+  return answer;
+}
+
+test('a link to another page opens that page, not the app (#welcome Privacy link)', async () => {
+  assert.equal(await served('privacy.html'), 'network https://example.com/privacy.html');
+  // Offline, a page that isn't kept falls back to the app.
+  assert.equal(await served('privacy.html', { net: () => { throw new TypeError('offline'); } }), 'the app');
+});
+
+test('every page the app links to is kept offline', () => {
+  const files = read('sw.js').match(/const FILES = (\[[\s\S]*?\]);/)[1];
+  for (const [, page] of read('index.html').matchAll(/href="([\w-]+\.html)"/g)) {
+    assert.ok(files.includes(`'${page}'`), `${page} isn't kept offline (add it to FILES in app/sw.js)`);
+  }
+});
+
 test('every file the offline copy keeps exists', () => {
   const list = read('sw.js').match(/const FILES = (\[[\s\S]*?\]);/)[1];
   const files = JSON.parse(list.replace(/'/g, '"').replace(/,\s*\]/, ']'));
