@@ -668,26 +668,27 @@ To remake the voice samples in the voices guide, such as after changing the voic
 
 ### Claude Code and Codex skills
 
-Two skills come with this folder. Claude Code and Codex use them on their own when you
+Three skills come with this folder. Claude Code and Codex use them on their own when you
 ask in this folder.
 
 | Skill | What to ask |
 | --- | --- |
 | `scribecue-help` | Questions about Scribecue, such as how to do something or what a setting does. It answers from the guides and the code. |
 | `scribecue-diagnostics` | Paste a report from **Settings → Diagnostics**, or ask it to check the Scribecue on this computer. It explains each row, lists likely causes and can draft an issue. |
+| `scribecue-notes` | Ask for notes for AI help, for every project or for one. It asks a few questions and gives you text to paste in. |
 
 To use them in any folder, copy them to your own skills folder.
 
 For Claude Code:
 
 ```bash
-for s in scribecue-help scribecue-diagnostics; do mkdir -p ~/.claude/skills/$s && curl -fsSL -o ~/.claude/skills/$s/SKILL.md https://raw.githubusercontent.com/kyle95wm/Scribecue/main/.claude/skills/$s/SKILL.md; done
+for s in scribecue-help scribecue-diagnostics scribecue-notes; do mkdir -p ~/.claude/skills/$s && curl -fsSL -o ~/.claude/skills/$s/SKILL.md https://raw.githubusercontent.com/kyle95wm/Scribecue/main/.claude/skills/$s/SKILL.md; done
 ```
 
 For Codex:
 
 ```bash
-for s in scribecue-help scribecue-diagnostics; do mkdir -p ~/.agents/skills/$s && curl -fsSL -o ~/.agents/skills/$s/SKILL.md https://raw.githubusercontent.com/kyle95wm/Scribecue/main/.claude/skills/$s/SKILL.md; done
+for s in scribecue-help scribecue-diagnostics scribecue-notes; do mkdir -p ~/.agents/skills/$s && curl -fsSL -o ~/.agents/skills/$s/SKILL.md https://raw.githubusercontent.com/kyle95wm/Scribecue/main/.claude/skills/$s/SKILL.md; done
 ```
 
 Start a new session afterwards. Run the command again to update them.
