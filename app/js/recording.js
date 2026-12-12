@@ -224,6 +224,19 @@ export function moveSide(takes, t, wording = null) {
   return { change, choose: [...(t.chosen && left.length ? [left.at(-1).id] : []), t.id] };
 }
 
+// Every alt take moved to its block's own takes, for a narrator who recorded the script as
+// alts by mistake. Each block's alt take in the export goes into the export for the block.
+// Returns { changes, choose, blocks, clash }: the changes, as relink's; the ids to choose
+// after them; the blocks with alt takes; and those of them with takes of their own already.
+export function allToOriginal(takes) {
+  const alts = takes.filter((t) => isAlt(t) && t.block >= 0).sort((a, z) => a.made - z.made);
+  const blocks = [...new Set(alts.map((t) => t.block))].sort((a, z) => a - z);
+  const changes = alts.map((t) => ({ id: t.id, block: t.block, start: t.start, line: t.line, chosen: false, alt: null }));
+  const choose = blocks.map((b) => (alts.find((t) => t.block === b && t.chosen) || alts.filter((t) => t.block === b).at(-1)).id);
+  const clash = blocks.filter((b) => takes.some((t) => t.block === b && !isAlt(t)));
+  return { changes, choose, blocks, clash };
+}
+
 // Whether a block's pickup is done: its chosen take was read for this version or later.
 export const pickedUp = (take, version) => !!take && (take.ver || 0) >= version;
 

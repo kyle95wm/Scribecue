@@ -106,6 +106,20 @@ try {
  assert.equal((await js(`__asked`)).length,1);
  assert.deepEqual(await takes(),[{block:0,chosen:true,alt:null},{block:0,chosen:true,alt:'He walks toward the door.'}]);
  await key('a','KeyA');
+ // Every alt at once: block 1 has a take of its own, so it says that's kept.
+ await js(`document.querySelector('details.recopts')?.setAttribute('open','');true`);
+ assert.equal(await js(`document.getElementById('recAllOrig').hidden`),false);
+ await shoot('allorig');
+ await js(`document.getElementById('recAllOrig').click();true`);
+ await wait(`/Moved 1 alt take to the block’s own takes/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.match((await js(`__asked`))[1],/Move 1 alt take, in 1 block, to the block’s own takes\? .*Block 1 already has takes of its own\. They’re kept, but not in the export/);
+ assert.equal((await takes()).filter(t=>t.alt!=null).length,0);
+ assert.equal((await takes()).filter(t=>t.chosen).length,1);
+ assert.equal(await js(`document.getElementById('recAllOrig').hidden`),true);
+ // Back as it was: the alt's take to the alt again, with its wording kept.
+ await js(`[...document.querySelectorAll('#recTakes li.take')].at(-1).querySelector('button:nth-last-child(2)').click();true`);
+ await wait(`/Moved to block 1’s alt, as alt take 1/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.deepEqual(await takes(),[{block:0,chosen:true,alt:null},{block:0,chosen:true,alt:'He walks toward the door.'}]);
  await js(`window.confirm=()=>true;true`);
 
  // Chrome's fake microphone beeps above −6, which stops an export, alts included. The takes

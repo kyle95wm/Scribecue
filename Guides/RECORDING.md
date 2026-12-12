@@ -330,6 +330,8 @@ beside one of the block's. The take goes into the export there.
 
 - If that side has takes already, Scribecue asks first. They're kept, but not in the export.
 - **Make alt** needs the alt's wording. Write it first, as in step 2.
+- Recorded the whole script as alts? Click **Make every alt original…** under
+  **Microphone, lead-in and sync**. It moves every alt take at once, after asking.
 
 With an alt recorded, **Export → Narration zip** saves:
 
