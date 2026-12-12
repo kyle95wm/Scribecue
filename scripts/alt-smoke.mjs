@@ -89,6 +89,39 @@ try {
  // The wording survives a reload of the panel.
  assert.deepEqual(await js(`(async()=>Object.values(JSON.parse(localStorage.getItem('scribecue.rec.alts.'+(await import('./js/recording.js')).takesKey(window.__rec)))))()`),['He walks toward the door.']);
 
+ // A take on the wrong side moves across. The alt has a take, so it asks first, and the moved
+ // take goes into the export there.
+ await js(`window.__asked=[];window.confirm=m=>(__asked.push(m),true);true`);
+ const moveBtn=(label)=>js(`[...document.querySelectorAll('#recTakes button')].find(b=>b.textContent===${JSON.stringify(label)})?.click()??false`);
+ await moveBtn('Make alt');
+ await wait(`/Moved to block 1’s alt, as alt take 1/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.match((await js(`__asked`))[0],/Block 1 already has an alt, with 1 take\. Move take 1 there\? It replaces alt take 1 in the export/);
+ // Both are the alt's now, with the moved one in the export. Takes list by when they were made.
+ assert.deepEqual((await takes()).map(t=>[t.alt,t.chosen]).sort(),[['He walks toward the door.',false],['He walks toward the door.',true]]);
+ assert.match(await text('recTakes'),/no takes yet/);
+ // And back: the block has no takes of its own now, so it doesn't ask.
+ await key('a','KeyA');
+ await js(`[...document.querySelector('#recTakes li.take').querySelectorAll('button')].find(b=>b.textContent==='Make original').click();true`);
+ await wait(`/Moved to block 1’s own takes, as take 1/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.equal((await js(`__asked`)).length,1);
+ assert.deepEqual(await takes(),[{block:0,chosen:true,alt:null},{block:0,chosen:true,alt:'He walks toward the door.'}]);
+ await key('a','KeyA');
+ // Every alt at once: block 1 has a take of its own, so it says that's kept.
+ await js(`document.querySelector('details.recopts')?.setAttribute('open','');true`);
+ assert.equal(await js(`document.getElementById('recAllOrig').hidden`),false);
+ await shoot('allorig');
+ await js(`document.getElementById('recAllOrig').click();true`);
+ await wait(`/Moved 1 alt take to the block’s own takes/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.match((await js(`__asked`))[1],/Move 1 alt take, in 1 block, to the block’s own takes\? .*Block 1 already has takes of its own\. They’re kept, but not in the export/);
+ assert.equal((await takes()).filter(t=>t.alt!=null).length,0);
+ assert.equal((await takes()).filter(t=>t.chosen).length,1);
+ assert.equal(await js(`document.getElementById('recAllOrig').hidden`),true);
+ // Back as it was: the alt's take to the alt again, with its wording kept.
+ await js(`[...document.querySelectorAll('#recTakes li.take')].at(-1).querySelector('button:nth-last-child(2)').click();true`);
+ await wait(`/Moved to block 1’s alt, as alt take 1/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.deepEqual(await takes(),[{block:0,chosen:true,alt:null},{block:0,chosen:true,alt:'He walks toward the door.'}]);
+ await js(`window.confirm=()=>true;true`);
+
  // Chrome's fake microphone beeps above −6, which stops an export, alts included. The takes
  // are given a level in the pocket, as a narrator's would have.
  await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportNarration]').click();document.getElementById('exportGo').click();true`);
