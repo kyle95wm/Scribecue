@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.147.0",
+    "date": "2026-12-12",
+    "notes": "## Recording: takes on the wrong side\n\n- **Make original** beside an alt take moves it to the block’s own takes. **Make alt** beside one of the block’s takes moves it to the alt.\n- **Make every alt original…**, under Microphone, lead-in and sync, moves every alt take at once. It’s for a script recorded as alts by mistake.\n- The moved take goes into the export. If the other side has takes already, Scribecue asks first. They’re kept, but not in the export.\n- **Make alt** needs the alt’s own wording first, as recording an alt does."
+  },
+  {
     "version": "0.146.1",
     "date": "2026-12-09",
     "notes": "## Web version\n\n- The Privacy link in the welcome screen opens the privacy page. Before, it opened Scribecue again in a new tab."
