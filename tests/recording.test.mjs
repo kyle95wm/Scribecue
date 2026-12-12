@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT } from '../app/js/recording.js';
+import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT } from '../app/js/recording.js';
 import { buildBwf, wav24, to24, from24, readNote, fadeEnds24 } from '../app/js/bwf.js';
 
 const blocks = [
@@ -810,4 +810,24 @@ test('sound cues play once, a moment ahead, and are dropped when the video is al
   assert.deepEqual(dueCues(cues, 9.5), []);
   assert.deepEqual(dueCues(cues, 12.8).map((c) => c.kind), ['warn']);
   assert.deepEqual(dueCues(cues, 13.8).map((c) => c.kind), ['end']);
+});
+
+test('a take moves between a block and its alt, and goes into the export there', () => {
+  const line = { start: 2, end: 4, text: 'She walks towards the door.' };
+  const t = (id, made, chosen, alt) => ({ id, block: 0, start: 2.1, line, chosen, made, ...(alt != null ? { alt } : {}) });
+  const takes = [t('o1', 1, false), t('o2', 2, true), t('a1', 3, false, 'She walks toward the door.'), t('a2', 4, true, 'She walks toward the door.'),
+    { ...t('b', 5, true), block: 1 }];
+  // An alt take to the originals: no longer an alt, the latest alt take left takes its place.
+  const back = moveSide(takes, takes[3]);
+  assert.deepEqual(back.change, { id: 'a2', block: 0, start: 2.1, line, chosen: false, alt: null });
+  assert.deepEqual(back.choose, ['a1', 'a2']);
+  // One not in the export leaves the export as it is on its old side.
+  assert.deepEqual(moveSide(takes, takes[2]).choose, ['a1']);
+  // An original to the alt, with the alt's wording.
+  const to = moveSide(takes, takes[1], 'She walks toward the door.');
+  assert.equal(to.change.alt, 'She walks toward the door.');
+  assert.deepEqual(to.choose, ['o1', 'o2']);
+  // The only take of its side: nothing takes its place.
+  assert.deepEqual(moveSide([takes[1]], takes[1], 'x').choose, ['o2']);
+  assert.throws(() => moveSide(takes, takes[0]), /wording/);
 });

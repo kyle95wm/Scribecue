@@ -186,6 +186,8 @@ lines, including your loudest, and set your gain so the peaks land in it.
 - **Play** plays one take against the video.
 - **Use** picks the take for the export. A new take is picked automatically.
 - **Fine-tune** moves, trims or splits the take in the export by the millisecond.
+- **Make alt** and **Make original** move a take between the block and its
+  [alt](#alts).
 - **Delete** removes a take. Press Ctrl/Cmd+Z, or click the message, to bring it back.
   Once you close the recording, it's gone.
 - **Clean up takes…**, under **Microphone, lead-in and sync**, deletes the takes you
@@ -322,6 +324,12 @@ for "towards". The block and its takes stay as they are.
 - With Alt on, the video shows the alt's wording. Its takes are dashed on the timeline.
 - The alt keeps the block's slot. The block doesn't get longer.
 - A block has one alt, with takes of its own. **In export** picks one, as for the block.
+
+Recorded a take on the wrong side? Click **Make original** beside an alt take, or **Make alt**
+beside one of the block's. The take goes into the export there.
+
+- If that side has takes already, Scribecue asks first. They're kept, but not in the export.
+- **Make alt** needs the alt's wording. Write it first, as in step 2.
 
 With an alt recorded, **Export → Narration zip** saves:
 

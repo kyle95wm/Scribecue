@@ -3,7 +3,7 @@
 // that); this file does the recording. The guide is Guides/RECORDING.md.
 
 import { drawLevel, sizeMeter, showLoudest } from './levelmeter.js';
-import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, runsOver, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, unusedTakes, recLead, REC_LEAD, markerLabel, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
+import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, runsOver, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, unusedTakes, recLead, REC_LEAD, markerLabel, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
 import { storeZip } from './zip.js';
 import { blockToHold, stillHeard, pauseList } from './extended.js';
 import { fmtTime } from './formats.js';
@@ -221,7 +221,14 @@ export function initRecord(h) {
         const left = blockTakes(i, isAlt(t)).filter((x) => x.id !== t.id);
         return t.chosen && left.length ? chooseTake(rec.id, left[left.length - 1].id) : null;
       }));
-      li.append(play, ed, del);
+      // Recorded on the wrong side by mistake: to the block's own takes, or to its alt.
+      const mv = document.createElement('button');
+      mv.textContent = side ? 'Make original' : 'Make alt';
+      mv.dataset.tip = side ? 'Move this take to the block’s own takes, as a reading of the script'
+        : 'Move this take to the block’s alt, as a reading of the alt’s wording';
+      mv.setAttribute('aria-label', `Move ${what} ${k + 1} to the ${side ? 'block’s own takes' : 'alt'}`);
+      mv.addEventListener('click', () => moveTake(t, i, k));
+      li.append(play, ed, mv, del);
       el.takes.append(li);
       if (editing?.id === t.id) el.takes.append(editor(t, i));
     });
@@ -245,6 +252,36 @@ export function initRecord(h) {
       li.append(play, del);
       el.takes.append(li);
     });
+  }
+  // Moves take k of block i between the block's own takes and its alt. An alt needs its
+  // wording first. Asks first when the other side has takes already, since this one
+  // replaces theirs in the export.
+  async function moveTake(t, i, k) {
+    if (!rec || state !== 'idle') return;
+    const b = h.blocks()[i], toAlt = !isAlt(t), what = toAlt ? 'take' : 'alt take';
+    const same = (x) => x.replace(/\s+/g, ' ').trim();
+    const wording = toAlt ? altText(i).trim() : null;
+    if (toAlt && (!wording || same(wording) === same(b.text))) {
+      setSide(true);
+      h.altChanged(true);
+      return h.toast('Write the alt’s wording first: it needs to differ from the block. Then press A and click Make alt again');
+    }
+    const there = blockTakes(i, toAlt), inExport = there.findIndex((x) => x.chosen);
+    if (there.length) {
+      const have = toAlt ? `an alt, with ${there.length} take${there.length === 1 ? '' : 's'}` : `${there.length} take${there.length === 1 ? '' : 's'} of its own`;
+      const now = inExport >= 0 ? ` It replaces ${toAlt ? 'alt take' : 'take'} ${inExport + 1} in the export. The other takes are kept.` : '';
+      if (!confirm(`Block ${i + 1} already has ${have}. Move ${what} ${k + 1} there?${now}`)) return;
+    }
+    stopPlay();
+    const { change, choose } = moveSide(takes, t, wording);
+    if (!change.line) change.line = { start: b.start, end: b.end, text: b.text };
+    try {
+      await relinkTakes(rec.id, [change]);
+      for (const id of choose) await chooseTake(rec.id, id);
+    } catch (e) { h.toast(`Couldn’t move ${what} ${k + 1} of block ${i + 1}: ${e.message}`); }
+    await reload();
+    const n = blockTakes(i, toAlt).findIndex((x) => x.id === t.id) + 1;
+    h.toast(toAlt ? `Moved to block ${i + 1}’s alt, as alt take ${n}. Press A to see it` : `Moved to block ${i + 1}’s own takes, as take ${n}. Press A to see it`);
   }
   // Deletes a take. In a session it can be brought back until the recording closes, so it
   // doesn't ask first; elsewhere it's gone for good. what: how to name it, such as "take 2

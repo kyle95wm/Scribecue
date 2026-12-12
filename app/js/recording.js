@@ -212,6 +212,18 @@ export function relink(takes, blocks, old = null) {
   return [...out.values()];
 }
 
+// Moves take t to the other side of its block: an alt take to the block's own takes, or one
+// of those to its alt, read as `wording`. It goes into the export on its new side. If it was
+// in the export on its old side, the latest take left there takes its place. Returns
+// { change, choose }: t's change, as relink's, and the ids to choose after it, in order.
+export function moveSide(takes, t, wording = null) {
+  const toAlt = !isAlt(t);
+  if (toAlt && typeof wording !== 'string') throw new Error('an alt needs its wording');
+  const change = { id: t.id, block: t.block, start: t.start, line: t.line, chosen: false, alt: toAlt ? wording : null };
+  const left = takes.filter((x) => x.id !== t.id && x.block === t.block && isAlt(x) !== toAlt).sort((a, z) => a.made - z.made);
+  return { change, choose: [...(t.chosen && left.length ? [left.at(-1).id] : []), t.id] };
+}
+
 // Whether a block's pickup is done: its chosen take was read for this version or later.
 export const pickedUp = (take, version) => !!take && (take.ver || 0) >= version;
 
