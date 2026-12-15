@@ -159,3 +159,11 @@ test('A and S move a zone’s edge to the playhead, but not past its other edge 
   assert.match(zoneEdgeTo(zones, a, 'start', 25).error, /after this zone’s end/);
   assert.match(zoneEdgeTo(zones, a, 'end', 10).error, /before this zone’s start/);
 });
+
+test('a zone marked with Alt+Enter runs from where it started to the playhead, up to the zones beside it', async () => {
+  const { markedZone } = await import('../app/js/nogo.js');
+  assert.deepEqual(markedZone(10, 14, 0, 30), { start: 10, end: 14 });
+  assert.deepEqual(markedZone(10, 6, 0, 30), { start: 6, end: 10 });
+  assert.deepEqual(markedZone(10, 40, 0, 30), { start: 10, end: 30 });
+  assert.deepEqual(markedZone(10, 2, 5, 30), { start: 5, end: 10 });
+});

@@ -58,7 +58,7 @@ import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
 import { matcher, count as countMatches, replaceIn, nextMatch } from './findreplace.js';
 import { rangeIds, moveLimit, moveTicked, dragTicked, crossLimit, jumpZone, parseAmount, blockList } from './bulk.js';
-import { zonesAllowed, zonesShown, cleanZones, zoneAt, inZone, zoneLimits, parseSegments, zonesFromSegments, blocksInZones, newZoneId, zoneEdgeTo, MIN_ZONE, LABEL_MAX } from './nogo.js';
+import { zonesAllowed, zonesShown, cleanZones, zoneAt, inZone, zoneLimits, parseSegments, zonesFromSegments, blocksInZones, newZoneId, zoneEdgeTo, markedZone, MIN_ZONE, LABEL_MAX } from './nogo.js';
 import { joinSentences } from './mergetext.js';
 import { ADDABLE, readScript, pickBlocks, asProjectName, span as scriptSpan, endsAt, shiftScript, mergeScenes, mergeWords, countOverlaps, leftOutNote } from './addscript.js';
 import { autosaveState, AUTOSAVE_LABEL, AUTOSAVE_TIP, nextSave, canAutosave } from './autosave.js';
@@ -3431,6 +3431,52 @@ function zoneEdge(which) {
   zonesChanged(snap, `${zoneName(z)} now runs from ${tc(z.start)} to ${tc(z.end)}`);
 }
 
+// Alt+Enter starts a zone at the playhead. It follows the playhead as you play or step, and
+// the next Alt+Enter ends it there. Esc drops it.
+let zoneMark = null; // { zone, t0, lo, hi, snap } while one is being marked
+function markZone() {
+  if (!zonesAllowed(S.mode)) return;
+  if (zoneMark) return endZoneMark();
+  const t = now();
+  if (zoneAt(S.zones, t)) return toast('The playhead is in a no-go zone');
+  const { lo, hi } = zoneLimits(S.zones, t, t), zone = { id: newZoneId(), start: t, end: t, label: '' };
+  zoneMark = { zone, t0: t, lo: Math.max(0, lo), hi: Math.min(duration(), hi), snap: snapshot() };
+  S.zones.push(zone);
+  S.zones.sort((a, b) => a.start - b.start);
+  if (S.sel != null) { if (edOpen) closeEditor(true); select(null, { seek: false, reveal: false }); }
+  S.laneSel = null; S.zoneSel = zone.id;
+  tlDirty = true;
+  updateInd();
+  toast(`No-go zone from ${tc(t)}. Play or move to where it ends, then press ${keyText('zoneMark')} again. Esc drops it`);
+}
+// Each frame while marking: the zone runs from where it started to the playhead.
+function growZoneMark(t) {
+  const m = zoneMark;
+  if (!S.zones.includes(m.zone) || !zonesAllowed(S.mode)) return dropZoneMark(); // undone, or another project
+  const { start, end } = markedZone(m.t0, t, m.lo, m.hi);
+  if (start === m.zone.start && end === m.zone.end) return;
+  m.zone.start = start; m.zone.end = end;
+  tlDirty = true;
+}
+function endZoneMark() {
+  const m = zoneMark;
+  growZoneMark(now());
+  if (!zoneMark) return;
+  if (m.zone.end - m.zone.start < MIN_ZONE) return toast('Move the playhead to where the no-go zone ends, then press again. Esc drops it');
+  zoneMark = null;
+  S.zones.sort((a, b) => a.start - b.start);
+  updateInd();
+  zonesChanged(m.snap, `No-go zone from ${tc(m.zone.start)} to ${tc(m.zone.end)}`);
+}
+function dropZoneMark() {
+  const m = zoneMark;
+  zoneMark = null;
+  S.zones = S.zones.filter((z) => z !== m.zone);
+  if (S.zoneSel === m.zone.id) S.zoneSel = null;
+  tlDirty = true;
+  updateInd();
+}
+
 // Right-click a zone: rename or delete it, or every zone.
 const zoneMenu = $('zoneMenu');
 let zoneMenuId = null;
@@ -3880,6 +3926,7 @@ const IND_TIPS = {
   takes: 'Takes: hear the take chosen for each block as the video plays. Click to turn it off or on',
   cues: 'Sound cues: pips count you in to each take, then a tone a second before the block’s time is up, and a low one when it is. Only you hear them, in your headphones (B)',
   qc: 'QC review: choose original readings, programme sound or an approximate TTS preview, or compare a returned review',
+  zoneMark: 'Making a no-go zone: it ends at the playhead. Click or press ⌥↵ to end it there; Esc drops it',
   stt: 'Speech to text is on: Whisper types what the narrator says in each block you mark. Click for its settings, or to transcribe empty blocks (⌥⇧H)',
 };
 function updateInd() {
@@ -3892,6 +3939,7 @@ function updateInd() {
     // Settings show only while they're on, and open their section of Settings.
     ...(extHold ? [['extended', 'EXTENDED · READING', true]] : S.extendedAll && writing() ? [['extended', 'EXTENDED', true]] : []),
     ...(S.replay ? [['replay', 'REPLAY', true]] : []),
+    ...(zoneMark ? [['zoneMark', `NO-GO FROM ${tc(zoneMark.t0)}`, true]] : []),
     ...(S.lead && S.mode !== 'record' ? [['lead', `LEAD ${S.lead} s`, true]] : []),
     ...(returning() ? [['returnToStart', 'RETURN', true]] : []),
     ...(S.mode === 'transcribe' && stt.on && stt.ready ? [['stt', 'STT', true]] : []),
@@ -4154,6 +4202,7 @@ ind.addEventListener('click', (e) => {
   const k = e.target.dataset.key;
   if (k === 'speed') setRate(1);
   // The settings' labels open their section of Settings.
+  else if (k === 'zoneMark') { if (zoneMark) endZoneMark(); }
   else if (k === 'offset' || k === 'stt') showMarking();
   else if (k === 'tts') toggleProjectTts();
   else if (k === 'qc') openQcPlayback();
@@ -9594,6 +9643,7 @@ document.addEventListener('keydown', (e) => {
     closeMenus();
     // An open block closes, even when its text box isn't focused.
     if (edOpen) { closeEditor(true); return; }
+    if (zoneMark) { dropZoneMark(); toast('No-go zone dropped'); return; }
     if (S.laneSel) { S.laneSel = null; tlDirty = true; return; }
     if (S.zoneSel) { S.zoneSel = null; tlDirty = true; return; }
     if (ticking) { stopTicking(); return; }
@@ -9737,6 +9787,7 @@ const RUN = {
   exportDialog: () => openExport(),
   recents: () => openRecents(),
   addScript: () => addScript(),
+  zoneMark: () => markZone(),
   importZones: () => openZones(),
   openDrive: () => openFromDrive(),
   saveDrive: () => saveToDrive(),
@@ -9781,6 +9832,7 @@ function tick(ts) {
     updateActive(t);
     clockEl.textContent = tc(t);
     if (S.remaining) showDur(t);
+    if (zoneMark) growZoneMark(t);
   }
   if (tlDirty) drawTimeline();
   drawScrub();

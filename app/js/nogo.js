@@ -60,6 +60,13 @@ export function zoneEdgeTo(zones, z, which, t) {
   return which === 'start' ? { start: Math.max(0, t), end: z.end } : { start: z.start, end: t };
 }
 
+// A zone being marked with Alt+Enter: from where it was started, t0, to the playhead t, which
+// can be before or after it. It stops at lo and hi, the zones beside it.
+export function markedZone(t0, t, lo, hi) {
+  const b = Math.min(Math.max(t, lo), hi);
+  return { start: Math.min(t0, b), end: Math.max(t0, b) };
+}
+
 // ---------------------------------------------------------------- importing a segment list
 
 // A broadcaster's segment list, such as

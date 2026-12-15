@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIONS, RESERVED, RECORD, clash, owners, comboOf, bindings, lookup, assign, unassign, resetAction, ownerOf, exportKeys, importKeys, keyLabels, comboText } from '../app/js/keymap.js';
+import { ACTIONS, RESERVED, RECORD, REC_LOCKED, clash, owners, comboOf, bindings, lookup, assign, unassign, resetAction, ownerOf, exportKeys, importKeys, keyLabels, comboText } from '../app/js/keymap.js';
 
 test('the defaults are the Frazier layout, with no key doing two things in one mode', () => {
   const seen = new Map();
@@ -128,4 +128,11 @@ test('every action with a key has something to run', async () => {
   const run = table('RUN') + table('REC_RUN');
   const missing = ACTIONS.filter(({ id }) => !new RegExp(`\\n\\s*${id}:`).test(run)).map((a) => a.id);
   assert.deepEqual(missing, []);
+});
+
+test('Alt+Enter marks a no-go zone, apart from Enter, and is locked in Record mode', () => {
+  const keys = lookup();
+  assert.equal(keys.get('Alt+Enter'), 'zoneMark');
+  assert.equal(keys.get('Enter'), 'createEdit');
+  assert.ok(REC_LOCKED.has('zoneMark'));
 });
