@@ -579,8 +579,11 @@ delete it. To move them, go back to 0.100.1 for a moment:
 The app is plain HTML, CSS and JavaScript with no build step. To run it without Docker:
 
 ```bash
-python3 -m http.server -d app 8484
+scripts/serve.py
 ```
+
+It serves the app at <http://localhost:8484/>, or on another port such as `scripts/serve.py 8492`.
+It tells the browser not to keep files, so a reload always runs your latest changes.
 
 Served like this, the guides don't open inside Scribecue (links to them go to GitHub), since
 they're copied next to the app only when the web version and the Docker image are built.
