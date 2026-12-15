@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.148.0",
+    "date": "2026-12-15",
+    "notes": "## No-go zones\n\n- **Alt+Enter** starts a no-go zone at the playhead. Play or step to where it ends, then press **Alt+Enter** again. Esc drops it.\n- Click a zone to select it. **A** and **S** then set its start and end to the playhead, to the frame.\n\n## AI help\n\n- You can select and copy the text of AI help’s replies.\n- With AI help, Comments or Bookmarks open, clicking the timeline or the video gives the keys back. Before, Enter and typing did nothing until you closed the drawer."
+  },
+  {
     "version": "0.147.0",
     "date": "2026-12-12",
     "notes": "## Recording: takes on the wrong side\n\n- **Make original** beside an alt take moves it to the block’s own takes. **Make alt** beside one of the block’s takes moves it to the alt.\n- **Make every alt original…**, under Microphone, lead-in and sync, moves every alt take at once. It’s for a script recorded as alts by mistake.\n- The moved take goes into the export. If the other side has takes already, Scribecue asks first. They’re kept, but not in the export.\n- **Make alt** needs the alt’s own wording first, as recording an alt does."
