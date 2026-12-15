@@ -58,6 +58,7 @@ export const GROUPS = [
   ['Timing', [
     ['setStart', 'Set the start to the playhead', ['KeyA']],
     ['setEnd', 'Set the end to the playhead', ['KeyS']],
+    ['zoneMark', 'Start a no-go zone at the playhead, or end it there', ['Alt+Enter', 'Alt+NumpadEnter']],
     ['startBack', 'Start −100 ms', ['KeyQ']],
     ['startFwd', 'Start +100 ms', ['KeyW']],
     ['endBack', 'End −100 ms', ['KeyE']],
@@ -132,7 +133,7 @@ const DEFAULTS = Object.fromEntries(ACTIONS.map((a) => [a.id, a.keys]));
 // Actions that only work in Record mode.
 export const RECORD = new Set(GROUPS.find(([g]) => g === 'Record mode')[1].map(([id]) => id));
 // Actions that change the script, or help with writing it: off in Record mode.
-export const REC_LOCKED = new Set(['createEdit', 'newBlock', 'gapBlock', 'split', 'merge', 'deleteNow', 'deleteAsk', 'tickMode', 'tickBlock', 'addScript', 'importZones', 'findReplace', 'setStart', 'setEnd',
+export const REC_LOCKED = new Set(['createEdit', 'newBlock', 'gapBlock', 'split', 'merge', 'deleteNow', 'deleteAsk', 'tickMode', 'tickBlock', 'addScript', 'importZones', 'zoneMark', 'findReplace', 'setStart', 'setEnd',
   'startBack', 'startFwd', 'endBack', 'endFwd', 'moveBack', 'moveFwd', 'startBack10', 'startFwd10', 'endBack10', 'endFwd10',
   'moveBack10', 'moveFwd10', 'hold', 'transcribeBlock', 'sttPanel', 'fitToReading', 'ttsPanel', 'soundsLike', 'findDialogue', 'openSubtitles', 'aiHelp', 'aiScript', 'aiReview', 'aiNext', 'aiBack', 'aiAccept', 'comments', 'bookmarkAdd', 'bookmarks', 'offset']);
 // In Record mode, X and Delete still split a take and delete part of one, so their actions
