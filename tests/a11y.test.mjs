@@ -149,3 +149,17 @@ test('the File menu fits a short window: one line an item, and it scrolls inside
   assert.match(css, /\.navwrap > \.navmenu \{ overflow-y: auto;/);
   assert.match(app, /function fitMenu\(menu\)/);
 });
+
+test('a click outside a drawer takes the keys out of it', async () => {
+  const { leavesDrawer } = await import('../app/js/a11y.js');
+  const el = (parents) => ({ closest: (sel) => parents[sel] ?? null });
+  const drawer = { contains: (t) => t === inDrawer };
+  const inDrawer = el({ '.aidrawer': drawer });
+  const timeline = el({});
+  const dialog = el({ dialog: {} });
+  assert.equal(leavesDrawer(inDrawer, timeline), true);
+  assert.equal(leavesDrawer(inDrawer, inDrawer), false);
+  assert.equal(leavesDrawer(inDrawer, dialog), false);
+  assert.equal(leavesDrawer(timeline, inDrawer), false);
+  assert.equal(leavesDrawer(null, timeline), false);
+});

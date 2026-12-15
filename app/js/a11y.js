@@ -55,6 +55,14 @@ export function keepsFocusAfterDialog(active, otherDialogOpen) {
   return otherDialogOpen || !!active?.closest?.('#editor, .aidrawer');
 }
 
+// Whether a click on target should take the keys away from a drawer. Clicking the timeline or
+// the video doesn't move the focus by itself, and a drawer keeps the editor's keys to itself,
+// so without this Enter and typing went nowhere until the drawer was closed.
+export function leavesDrawer(active, target) {
+  const drawer = active?.closest?.('.aidrawer');
+  return !!drawer && !drawer.contains(target) && !target?.closest?.('dialog');
+}
+
 let region = null, timer = 0;
 // Reads a message out politely, after whatever the screen reader is saying. The same
 // message twice in a row is read twice.

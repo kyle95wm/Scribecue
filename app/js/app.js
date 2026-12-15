@@ -48,7 +48,7 @@ import { initWhatsNew, openWhatsNew } from './whatsnew.js';
 import { initSettings, addSection, adopt, share, place, openSettings, closeSettings } from './settings.js';
 import { initStats, initStatsView, showStats, check as statsCheck, rebase as statsRebase } from './stats.js';
 import { initReminder } from './reminder.js';
-import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, toastMs } from './a11y.js';
+import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, leavesDrawer, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
 import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace } from './googledrive.js';
@@ -9198,6 +9198,9 @@ initCheck({
   go: (id) => select(id),
   openAiSettings,
 });
+
+// A click outside an open drawer gives the keys back to the editor.
+document.addEventListener('pointerdown', (e) => { if (leavesDrawer(document.activeElement, e.target)) document.activeElement.blur(); }, true);
 
 initComments({
   blocks: () => S.cues, selected: selCue, comments: () => S.comments,
