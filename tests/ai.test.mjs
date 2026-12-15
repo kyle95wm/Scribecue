@@ -266,3 +266,9 @@ test('the fastest pace is one of the set choices, fast unless chosen', () => {
   assert.equal(toPace(undefined), 1.15);
   assert.equal(toPace(2), 1.15);
 });
+
+test('AI help messages can be selected and copied', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../app/css/style.css', import.meta.url), 'utf8');
+  assert.match(css, /#aiLog \.aimsg \{[^}]*user-select: text/);
+});
