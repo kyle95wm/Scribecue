@@ -50,6 +50,16 @@ export function zoneLimits(zones, start, end) {
   return { lo, hi };
 }
 
+// A zone's start or end moved to time t, as A and S do: { start, end }, or { error } to say
+// why not. It keeps at least MIN_ZONE long and can't reach into the zones beside it.
+export function zoneEdgeTo(zones, z, which, t) {
+  if (which === 'start' && t > z.end - MIN_ZONE) return { error: 'The playhead is after this zone’s end' };
+  if (which === 'end' && t < z.start + MIN_ZONE) return { error: 'The playhead is before this zone’s start' };
+  const { lo, hi } = zoneLimits(zones.filter((o) => o !== z), z.start, z.end);
+  if (t < lo || t > hi) return { error: 'The playhead is in another no-go zone' };
+  return which === 'start' ? { start: Math.max(0, t), end: z.end } : { start: z.start, end: t };
+}
+
 // ---------------------------------------------------------------- importing a segment list
 
 // A broadcaster's segment list, such as

@@ -58,7 +58,7 @@ import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
 import { matcher, count as countMatches, replaceIn, nextMatch } from './findreplace.js';
 import { rangeIds, moveLimit, moveTicked, dragTicked, crossLimit, jumpZone, parseAmount, blockList } from './bulk.js';
-import { zonesAllowed, zonesShown, cleanZones, zoneAt, inZone, zoneLimits, parseSegments, zonesFromSegments, blocksInZones, newZoneId, MIN_ZONE, LABEL_MAX } from './nogo.js';
+import { zonesAllowed, zonesShown, cleanZones, zoneAt, inZone, zoneLimits, parseSegments, zonesFromSegments, blocksInZones, newZoneId, zoneEdgeTo, MIN_ZONE, LABEL_MAX } from './nogo.js';
 import { joinSentences } from './mergetext.js';
 import { ADDABLE, readScript, pickBlocks, asProjectName, span as scriptSpan, endsAt, shiftScript, mergeScenes, mergeWords, countOverlaps, leftOutNote } from './addscript.js';
 import { autosaveState, AUTOSAVE_LABEL, AUTOSAVE_TIP, nextSave, canAutosave } from './autosave.js';
@@ -233,6 +233,7 @@ const S = {
   dialogue: null,   // the dialogue lane: { base, lines, spans, choice, label, source }
   laneEdits: {},    // the writer's edits to the lane, by source (see dialogue.js); saved in the project
   laneSel: null,    // the selected dialogue line's key, while one is selected instead of a block
+  zoneSel: null,    // the selected no-go zone's id, while one is selected instead of a block
   laneGen: 0,       // counts changes to the lane's lines, so it's drawn again
   dialStatus: '',   // and how reading it is going
   tracks: [], // audio tracks in the media file, as listed by the worker
@@ -1541,7 +1542,7 @@ function select(id, { seek: doSeek = true, reveal = true, toTop = true } = {}) {
   if (edit && edit.id !== id && document.activeElement === edText) edText.blur();
   // The same for the note boxes, which would keep the first block's notes.
   if (S.sel !== id && (document.activeElement === edNotes || document.activeElement === $('edPickupNote'))) document.activeElement.blur();
-  if (id != null) S.laneSel = null;
+  if (id != null) { S.laneSel = null; S.zoneSel = null; }
   if (S.sel !== id) {
     rowMap.get(S.sel)?.classList.remove('sel');
     rowMap.get(S.sel)?.setAttribute('aria-selected', 'false');
@@ -3368,11 +3369,12 @@ function drawZones(W) {
       zonesLayer.append(el);
     }
     seen.add(z.id);
+    el.classList.toggle('sel', edit && z.id === S.zoneSel);
     el.style.left = (z.start - t0) * S.pps + 'px';
     el.style.width = Math.max(2, (z.end - z.start) * S.pps) + 'px';
     const name = zoneName(z);
     if (el._name !== name) { el._name = name; el.children[1].textContent = name; }
-    el.dataset.tip = `${name}: no blocks from ${tc(z.start)} to ${tc(z.end)}${edit ? '. Drag its edges to change it; right-click to rename or delete it' : ''}`;
+    el.dataset.tip = `${name}: no blocks from ${tc(z.start)} to ${tc(z.end)}${edit ? '. Click it, then A and S set its start and end to the playhead. Drag its edges to change it; right-click to rename or delete it' : ''}`;
   }
   for (const [id, el] of zoneEls) if (!seen.has(id)) { el.remove(); zoneEls.delete(id); }
 }
@@ -3415,6 +3417,18 @@ function endZoneDrag(d) {
   if (d.zone.end - d.zone.start < MIN_ZONE) { S.zones = S.zones.filter((z) => z !== d.zone); tlDirty = true; return; }
   S.zones.sort((a, z) => a.start - z.start);
   zonesChanged(d.snap, d.mode === 'zoneNew' ? `No-go zone from ${tc(d.zone.start)} to ${tc(d.zone.end)}` : `${zoneName(d.zone)} now runs from ${tc(d.zone.start)} to ${tc(d.zone.end)}`);
+}
+
+// A and S with a zone selected: its start or end goes to the playhead, up to the zones beside it.
+const selZone = () => (zonesAllowed(S.mode) && S.zoneSel && zoneById(S.zoneSel)) || null;
+function zoneEdge(which) {
+  const z = selZone(), r = zoneEdgeTo(S.zones, z, which, now());
+  if (r.error) return toast(r.error);
+  const snap = snapshot();
+  z.start = r.start; z.end = r.end;
+  S.zones.sort((a, b) => a.start - b.start);
+  tlDirty = true;
+  zonesChanged(snap, `${zoneName(z)} now runs from ${tc(z.start)} to ${tc(z.end)}`);
 }
 
 // Right-click a zone: rename or delete it, or every zone.
@@ -3594,6 +3608,14 @@ lane.addEventListener('pointerdown', (e) => {
   if (!el && zonesAllowed(S.mode) && (e.altKey || (zEl && e.target.closest('.zl, .zr')))) {
     if (startZoneDrag(e, e.altKey ? null : zEl)) { lane.setPointerCapture(e.pointerId); e.preventDefault(); }
     return;
+  }
+  // A click on a zone selects it, so A and S can set its edges; anywhere else lets it go.
+  const zSel = !el && zEl && zonesAllowed(S.mode) ? zEl.dataset.id : null;
+  if (zSel !== S.zoneSel) {
+    S.zoneSel = zSel;
+    if (zSel && S.sel != null) { if (edOpen) closeEditor(true); select(null, { seek: false, reveal: false }); }
+    if (zSel) S.laneSel = null;
+    tlDirty = true;
   }
   if (el) {
     const id = +el.dataset.id, i = idx(id), c = S.cues[i];
@@ -8315,6 +8337,7 @@ function selectLine(l) {
     select(null, { seek: false, reveal: false });
   }
   S.laneSel = l?.k || null;
+  if (l) S.zoneSel = null;
   tlDirty = true;
 }
 
@@ -8364,6 +8387,8 @@ function putBackLines() {
 
 // With a dialogue line selected, the keys for a block's timing work on the line.
 const orLine = (block, line) => () => (laneEditable() && laneLine() ? line() : block());
+// With a no-go zone selected, A and S set its edges.
+const orZone = (fn, which) => () => (selZone() ? zoneEdge(which) : fn());
 
 // The end of a line within reach of the pointer, to drag: the selected line's at any zoom,
 // any line's once lines are drawn apart. { l, which } or null.
@@ -9570,6 +9595,7 @@ document.addEventListener('keydown', (e) => {
     // An open block closes, even when its text box isn't focused.
     if (edOpen) { closeEditor(true); return; }
     if (S.laneSel) { S.laneSel = null; tlDirty = true; return; }
+    if (S.zoneSel) { S.zoneSel = null; tlDirty = true; return; }
     if (ticking) { stopTicking(); return; }
     S.playUntil = null;
     leadRead = null;
@@ -9667,8 +9693,8 @@ const RUN = {
   deleteAsk: orLine(() => (ticked.size ? askBulkDelete() : confirmDelete()), cutLine),
   tickMode: () => (ticking ? stopTicking() : startTicking()),
   tickBlock: () => { const c = needSel(); if (c && canTick()) { startTicking(); tickOne(c.id); } },
-  setStart: orLine(() => setEdge('start'), () => lineEdge('start')),
-  setEnd: orLine(() => setEdge('end'), () => lineEdge('end')),
+  setStart: orZone(orLine(() => setEdge('start'), () => lineEdge('start')), 'start'),
+  setEnd: orZone(orLine(() => setEdge('end'), () => lineEdge('end')), 'end'),
   startBack: orLine(() => nudge('start', -0.1), () => nudgeLine('start', -0.1)),
   startFwd: orLine(() => nudge('start', 0.1), () => nudgeLine('start', 0.1)),
   endBack: orLine(() => nudge('end', -0.1), () => nudgeLine('end', -0.1)),

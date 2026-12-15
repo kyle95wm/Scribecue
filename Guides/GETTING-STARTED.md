@@ -338,6 +338,7 @@ shows the zones it found before you import them. Importing replaces any zones al
 | --- | --- |
 | Draw a zone | `Alt`+drag across the empty lane |
 | Change one | Drag its edge, along the strip below the blocks |
+| Set an edge exactly | Click the zone, put the playhead on the frame, then press `A` for the start or `S` for the end |
 | Rename or delete one | Right-click it |
 
 Blocks already in a zone keep their times. They're outlined in red, to move or shorten.

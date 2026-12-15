@@ -147,3 +147,15 @@ test('no-go zones changed in two copies merge one by one', async () => {
   assert.deepEqual(result.conflicts, []);
   assert.deepEqual(result.project.zones.map((z) => z.label), ['Opening', 'Break 1']);
 });
+
+test('A and S move a zone’s edge to the playhead, but not past its other edge or into another zone', async () => {
+  const { zoneEdgeTo } = await import('../app/js/nogo.js');
+  const a = { start: 10, end: 20 }, b = { start: 30, end: 40 }, zones = [a, b];
+  assert.deepEqual(zoneEdgeTo(zones, a, 'start', 12.04), { start: 12.04, end: 20 });
+  assert.deepEqual(zoneEdgeTo(zones, a, 'start', 5), { start: 5, end: 20 });
+  assert.deepEqual(zoneEdgeTo(zones, a, 'end', 30), { start: 10, end: 30 });
+  assert.match(zoneEdgeTo(zones, a, 'end', 35).error, /another no-go zone/);
+  assert.match(zoneEdgeTo(zones, b, 'start', 15).error, /another no-go zone/);
+  assert.match(zoneEdgeTo(zones, a, 'start', 25).error, /after this zone’s end/);
+  assert.match(zoneEdgeTo(zones, a, 'end', 10).error, /before this zone’s start/);
+});
