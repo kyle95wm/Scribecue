@@ -131,7 +131,26 @@ test('saved scenes are checked and put in order', () => {
   assert.deepEqual(out, [{ start: 0, end: 150, text: 'A', edited: true }, { start: 1, end: 2, text: '' }, { start: 150, end: 300, text: 'B' }]);
   assert.deepEqual(cleanScenes('no'), []);
   assert.equal(scenesFor([], 200, []).length, 2);
-  assert.equal(scenesFor([{ start: 0, end: 10, text: 'x' }], 200, []).length, 1, 'existing scenes are kept');
+  const kept = [{ start: 0, end: 150, text: 'A' }, { start: 150, end: 300, text: 'B', edited: true }];
+  assert.equal(scenesFor(kept, 300, []), kept, 'scenes covering the programme are kept as they are');
+  assert.equal(scenesFor(kept, 305, []), kept, 'a few seconds left over make no scene');
+});
+
+test('scenes fill the parts no scene covers, such as around an added script', () => {
+  // A 22:43 episode, with one scene that came with blocks added from another script.
+  const added = { start: 30, end: 169, text: 'From the other script.' };
+  const out = scenesFor([added], 1363, []);
+  assert.equal(out[0].start, 0);
+  assert.equal(out[0].end, 30);
+  assert.equal(out[1], added, 'the added scene and its summary stay');
+  assert.equal(out.at(-1).end, 1363, 'the scenes reach the end of the video');
+  for (let k = 1; k < out.length; k++) assert.equal(out[k].start, out[k - 1].end, 'no part is left out');
+  assert.ok(out.length >= 9, `${out.length} scenes`);
+  assert.ok(out.filter((s) => s !== added).every((s) => s.text === ''));
+  for (const s of out.slice(2, -1)) assert.ok(s.end - s.start >= SCENE_MIN && s.end - s.start <= SCENE_MAX);
+  // A short part between two scenes is skipped; a longer one becomes a scene of its own.
+  assert.equal(scenesFor([{ start: 0, end: 100, text: 'a' }, { start: 105, end: 200, text: 'b' }], 200, []).length, 2);
+  assert.deepEqual(scenesFor([{ start: 0, end: 100, text: 'a' }, { start: 160, end: 200, text: 'b' }], 200, [])[1], { start: 100, end: 160, text: '' });
 });
 
 const told = [
