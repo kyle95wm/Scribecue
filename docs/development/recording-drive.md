@@ -3,7 +3,7 @@
 The goal: the writer sends a narrator one small file, once. The video and every later
 version of the script reach the narrator through the writer's Google Drive.
 
-Not built. Decided with Kyle on 2026-12-16.
+Not built. Kyle agreed the design and the choices under Decided on 2026-12-16.
 
 ## The problem
 
@@ -316,9 +316,9 @@ As for the shared video:
 - `local-guides/Recording.md`, then rebuild its PDF.
 - The tour, if a Record mode step mentions opening the video or a new recording file.
 
-## Open questions
+## Decided
 
-| Question | Suggested |
+| Question | Decided |
 |---|---|
 | How often to check | Every 5 minutes, and on focus. |
 | Save the `.scribecuerec` file on every export, or only the first? | Every export. It's a spare for narrators on an older Scribecue. |
