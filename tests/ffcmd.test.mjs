@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ffmpegCommands, quote, CMD_VIDEOS, holdFilter, extendedCommand } from '../app/js/ffcmd.js';
+import { narratorCopyFrom } from '../app/js/ffcmd.js';
 
 const names = { mix: 'Film - full mix.wav', out: 'Film - with audio description.mp4' };
 
@@ -136,4 +137,11 @@ test('a narrator’s copy is only smaller, as ffmpeg in Docker makes it', () => 
   assert.match(cmd, / -b:a 192k /);
   assert.doesNotMatch(cmd, /subtitles|drawtext/);
   assert.match(burnCommand({ video: 'a.mp4', srt: 'a.srt', out: 'b.mp4', opts: { subs: true }, rate: '25/1' }), / -crf 20 /, 'a burnt-in copy is as before');
+});
+
+test('an ffmpeg built before the narrator’s copy is told apart from none', () => {
+  assert.equal(narratorCopyFrom({ ffmpeg: '6.1.1', burn: true, narrator: true }), true);
+  assert.equal(narratorCopyFrom({ ffmpeg: '6.1.1', burn: true }), 'old', 'an older ffmpeg in Docker');
+  assert.equal(narratorCopyFrom({ ffmpeg: '6.1.1', burn: false }), false, 'no font for burning');
+  assert.equal(narratorCopyFrom(null), false);
 });

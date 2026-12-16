@@ -2,7 +2,9 @@
 # full mix, from a mix (a WAV) and, to put the mix into the video, the video; or a copy
 # of a video that a browser without H.264 or AAC can play:
 #
-#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true}
+#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true}
+#                                narrator: it makes the narrator's smaller copy (the burn
+#                                job's "crf"). Older servers leave it out.
 #   POST   /jobs                {"codec": "aac" | "ac3" | "eac3", "video": "mp4" | null,
 #                                "replace": false, "name": "Film - full mix"} -> {"id": "..."}
 #                                or {"copy": "webm" | "mp4", "video": "mp4", "name": "Film"}
@@ -302,7 +304,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO)})
+            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True})
         job, part = self.job()
         if not job:
             return self.reply(404, {"error": "no such job"})

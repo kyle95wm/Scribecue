@@ -72,8 +72,8 @@ recording file, once. The video and every later version reach them through your 
 3. Click **Save the file**. Send the narrator the file it saves.
 
 - **Smaller (720p)** is quicker to send and to download. Narrators don't need a sharp
-  picture. Without ffmpeg in Docker, run the command shown, then click **Choose the smaller
-  copy…**.
+  picture. Without ffmpeg in Docker, or with one too old to make it, run the command
+  shown, then click **Choose the smaller copy…**.
 - **It's encrypted** before it goes to your Drive. Anyone with the recording file can watch
   the video and get later versions.
 - **Later versions:** export again as usual. Narrators get them within a few minutes, or

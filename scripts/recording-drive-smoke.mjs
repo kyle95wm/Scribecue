@@ -11,7 +11,8 @@
 // the recording ended. A stops sending: both files go from Drive.
 //
 // Usage: node scripts/recording-drive-smoke.mjs [video] [slowdown]
-//   video: default a 640×360 test video, made with ffmpeg
+//   video: default a 1080p test video, made with ffmpeg, large enough to be offered a smaller
+//          copy. ffmpeg in Docker is stood in for by one too old to make it.
 //   CHROME=/path/to/chrome to choose the browser; SHOTS=folder to save screenshots
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -32,8 +33,8 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME to its pat
 let videoPath = videoArg;
 if (!videoPath) {
   videoPath = join(work, 'Film.mp4');
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=25:d=20', '-f', 'lavfi', '-i', 'sine=f=440:d=20',
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', videoPath]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=25:d=20', '-f', 'lavfi', '-i', 'sine=f=440:d=20',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-c:a', 'aac', '-shortest', videoPath]);
 }
 const size = statSync(videoPath).size;
 
@@ -54,6 +55,8 @@ const server = createServer(async (req, res) => {
   const p = url.pathname;
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   if (p === '/__video') { res.writeHead(200, { 'content-type': 'video/mp4', 'cache-control': 'no-store' }); return res.end(readFileSync(videoPath)); }
+  // ffmpeg in Docker, built before it could make a narrator's copy.
+  if (p === '/ffmpeg/status') return json({ ffmpeg: '6.1.1', burn: true });
   if (p.startsWith('/google/')) return json({ access: 'acc', expires: 3599 });
   if (p === '/drive/v3/about') return json({ storageQuota: { usage: '0' } });
   if (p === '/drive/v3/files' && req.method === 'GET') {
@@ -170,6 +173,7 @@ async function browser(name) {
 const recordings = () => [...files.values()].filter((f) => f.props?.scribecue === 'recording');
 const videos = () => [...files.values()].filter((f) => f.props?.scribecue === 'video');
 // The writer exports a recording file, through Drive or not, and gets what was saved.
+let oldFfmpegShown = false;
 async function exportRecording(a, { drive = true, fresh = false } = {}) {
   await a.js(`__saved.length=0;document.getElementById('toast').textContent='';true`);
   await a.click('[data-act="exportDialog"]');
@@ -181,6 +185,17 @@ async function exportRecording(a, { drive = true, fresh = false } = {}) {
   assert.equal(await a.js(`document.getElementById('recFileDriveRow').hidden`), false, 'Send through Google Drive is offered');
   if (await a.js(`document.getElementById('recFileDrive').getAttribute('aria-pressed')==='true'`) !== drive) await a.click('#recFileDrive');
   if (fresh) await a.click('#recFileFresh');
+  // The video is sent as it is: the stand-in ffmpeg is too old to make a smaller copy, so the
+  // window offers the command instead, and says why.
+  if (drive && !(await a.js(`document.getElementById('recFileSmallRow').hidden`))) {
+    await a.click('#recFileSmall');
+    await a.wait(`!document.getElementById('recFileSmallCmds').hidden`, 'the command for an old ffmpeg');
+    assert.match(await a.js(`document.getElementById('recFileNoFf').textContent`), /^The ffmpeg in Docker is too old to make it/);
+    assert.match(await a.js(`document.getElementById('recFileCmd').textContent`), /-crf 26/);
+    await a.shot('writer-old-ffmpeg');
+    await a.click('#recFileAsIs');
+    oldFfmpegShown = true;
+  }
   await a.click('#recFileGo');
   if (fresh) {
     await a.wait(`document.getElementById('recFreshDlg').open`, 'start over asked');
@@ -204,6 +219,7 @@ try {
   assert.equal(recordings().length, 1, 'the recording file went to Drive');
   assert.ok(videos()[0].anyone && recordings()[0].anyone, 'anyone with the link can read them');
   assert.equal(v1.json.version, 1);
+  if (!videoArg) assert.ok(oldFfmpegShown, 'the smaller copy was offered, with the command for an old ffmpeg');
   assert.equal(v1.json.drive.id, recordings()[0].id);
   assert.equal(v1.json.video.id, videos()[0].id);
   assert.equal(v1.json.video.size, size);
