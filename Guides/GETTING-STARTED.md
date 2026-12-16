@@ -165,8 +165,8 @@ After a one-frame move, the playhead goes to the block's new start.
 The × deletes it.
 
 **Notes** sit above the text. Use them to tell the narrator something, such as how to say
-a name. Text to speech doesn't read them, and they don't change the block's timing. Blocks
-with notes show `notes` in the list.
+a name. Text to speech doesn't read them, and they don't change the block's timing. The
+list shows them in small text above each block's text, cut to one line.
 
 | To | Press |
 | --- | --- |

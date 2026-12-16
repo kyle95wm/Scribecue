@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProject, fromProject, sameMedia, PROJECT_FORMAT } from '../app/js/project.js';
+import { toProject, fromProject, sameMedia, PROJECT_FORMAT, rowNotes } from '../app/js/project.js';
 
 const state = {
   app: '0.10.0',
@@ -202,4 +202,13 @@ test('a project never saved goes by its shared name, then its video', async () =
   assert.equal(shownName(UNTITLED, 'Episode 3'), 'Episode 3');
   assert.equal(shownName(UNTITLED), 'Untitled');
   assert.equal(shownName('Pilot.scribecue', 'Episode 3'), 'Pilot.scribecue');
+});
+
+test('a block’s notes fit on one line for its row in the list', () => {
+  assert.equal(rowNotes('Siobhan: shi-VAWN.\nWarm,   unhurried.'), 'Siobhan: shi-VAWN. / Warm, unhurried.');
+  assert.equal(rowNotes('\n\n  Hold for the door  \n\n'), 'Hold for the door');
+  assert.equal(rowNotes(''), '');
+  assert.equal(rowNotes('   \n '), '');
+  assert.equal(rowNotes(undefined), '');
+  assert.equal(rowNotes('x'.repeat(5000)).length, 300);
 });

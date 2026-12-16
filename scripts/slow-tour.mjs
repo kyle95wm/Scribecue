@@ -237,7 +237,9 @@ const WORDS = 'the camera drifts over a quiet harbour while gulls wheel above gr
 const script = Array.from({ length: BLOCKS }, (_, i) => {
   const start = 20 + i * (FILM_SECS - 60) / BLOCKS, words = 8 + (i * 7) % 11;
   const text = Array.from({ length: words }, (_, k) => WORDS[(i * 3 + k) % WORDS.length]).join(' ');
-  return { start: +start.toFixed(2), end: +(start + 3.2).toFixed(2), text: text[0].toUpperCase() + text.slice(1) + '.' };
+  // Every fourth block has notes for the narrator, which the list shows above its text.
+  const notes = i % 4 ? {} : { notes: `Hold for the gulls. Say “harbour” softly.${i % 8 ? '' : '\nThen a long pause while the camera pans across the wall.'}` };
+  return { start: +start.toFixed(2), end: +(start + 3.2).toFixed(2), text: text[0].toUpperCase() + text.slice(1) + '.', ...notes };
 });
 
 const SETTINGS = { proof: '{"warn":false}', welcome: '1', seenVersion: '999.0.0', updates: '0', mode: 'write', setupModes: '{"write":true,"transcribe":true,"qc":true,"record":true}', loops: '{"write":true,"transcribe":true}',
