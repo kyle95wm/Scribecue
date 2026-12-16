@@ -113,6 +113,15 @@ const AUDIT_MORE = `(async () => {
     check(d, 'the recording file window, sent through Google Drive');
     d.close();
   }
+  // Settings → Storage → Downloaded videos, with many long names.
+  {
+    const d = document.getElementById('videosDlg');
+    document.getElementById('videosList').innerHTML = Array.from({ length: 12 }, (_, i) => '<li><span class="what"><strong>A rather long film title, director’s cut, episode ' + (i + 1) + ' - narrator.mp4</strong><span class="dim small">1240 MB. For a recording file, last opened 3 Dec 2026. Open now, so it can’t be deleted.</span></span><button aria-pressed="false">Choose</button></li>').join('');
+    d.showModal();
+    await wait(50);
+    check(d, 'the window for deleting downloaded videos');
+    d.close();
+  }
 
   // Drawers, from the side bar.
   for (const b of document.querySelectorAll('#rail button[aria-controls]')) {

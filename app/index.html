@@ -1073,6 +1073,13 @@ docker compose up -d --build</code></pre>
     <p id="takesWarn" class="warnbox">This can’t be undone. Takes in folders on your computer stay. Export any narration you still need first.</p>
     <div class="updbtns"><button id="takesGo" class="danger" disabled>Delete</button><button id="takesCancel">Cancel</button></div>
   </dialog>
+  <dialog id="videosDlg" class="updbox" aria-labelledby="videosTitle">
+    <h2 id="videosTitle">Delete downloaded videos</h2>
+    <p>Choose the videos to delete from this browser. Takes aren’t touched. A video still being sent downloads again when you open its project or recording file.</p>
+    <p class="updstatus"><button id="videosAll" aria-pressed="false">All videos</button></p>
+    <ul id="videosList" class="offlinelist takeslist"></ul>
+    <div class="updbtns"><button id="videosGo" class="danger" disabled>Delete</button><button id="videosCancel">Cancel</button></div>
+  </dialog>
   <dialog id="cleanDlg" class="updbox" aria-labelledby="cleanTitle">
     <h2 id="cleanTitle">Clean up takes</h2>
     <p id="cleanIntro">These takes aren’t in the export. Choose the ones to delete.</p>
