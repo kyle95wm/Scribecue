@@ -4,8 +4,12 @@
 
 export const CMD_VIDEOS = ['mp4', 'm4v', 'mov', 'mkv', 'webm'];
 
-// A file name in double quotes, which every shell takes for ordinary names.
-export const quote = (name) => `"${name.replace(/(["\\$`])/g, '\\$1')}"`;
+// A file name quoted for the shell of the computer it's shown on. On a Mac or Linux, single
+// quotes, inside which nothing is special: in double quotes, zsh and bash take a ! as a
+// history command, such as in "Warped!.mp4". On Windows, double quotes, which the Command
+// Prompt needs; ! is ordinary there.
+const onWindows = () => /^win/i.test(globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || '');
+export const quote = (name, win = onWindows()) => (win ? `"${name}"` : `'${name.replace(/'/g, `'\\''`)}'`);
 
 // video, mix, out: file names; tracks: the video's audio tracks (0 when there are none).
 // Returns { add, replace }, or null for a file ffmpeg can't put the mix in this way.
