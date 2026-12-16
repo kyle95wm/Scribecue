@@ -46,10 +46,13 @@ export const isEnded = (json) => !!json && typeof json === 'object' && json.scri
 //  drops: a video sent before that this one replaces, to delete once the version is in;
 //  drive: { id, key } of the recording file to update, or { key } for a new one;
 //  ends: the recording file of the version started over from, to leave the "ended" note in.
+// A smaller copy sent before counts as the open video when last.source, the video it was made
+// from, is the one open.
 export function sendPlan({ last = null, fresh = false, open = null }) {
   if (!open) return { error: 'video' };
   const was = last?.video || null;
-  const same = !!was && isShared(was, open);
+  const from = last?.source;
+  const same = !!was && (isShared(was, open) || (!!from && from.name === open.name && from.size === open.size));
   const reuse = !fresh && last?.drive;
   return {
     video: same ? 'keep' : 'send',
@@ -61,3 +64,29 @@ export function sendPlan({ last = null, fresh = false, open = null }) {
 // The video's entry for the recording file, once it's in Drive.
 export const sentVideo = ({ id, key, file, duration = null }) =>
   ({ id, key, name: cleanName(file.name), size: file.size, duration: Number.isFinite(duration) && duration > 0 ? duration : null });
+
+// ---- a smaller copy for the narrator
+//
+// Narrators don't need a sharp picture: they aren't checking it. A smaller copy is quicker to
+// send and to download. Offered when the video is taller than SMALL_HEIGHT, or more than
+// SMALL_RATE bits a second (about 1.8 GB an hour).
+export const SMALL_HEIGHT = 720;
+export const SMALL_RATE = 4e6;
+// What a 720p copy at CRF 26 comes to, roughly: the picture, and the sound at 192 kbit/s.
+const COPY_RATE = 1.2e6 + 192e3;
+// video: { height, size, duration }, as far as known. Returns null when a copy wouldn't be
+// worth it, or { estimate }: its likely size in bytes, null if the length isn't known.
+export function smallerOffer({ height = 0, size = 0, duration = null } = {}) {
+  const long = Number.isFinite(duration) && duration > 0;
+  const rate = long && size > 0 ? (size * 8) / duration : 0;
+  if (!(height > SMALL_HEIGHT) && !(rate > SMALL_RATE)) return null;
+  const estimate = long ? Math.round((duration * COPY_RATE) / 8) : null;
+  if (estimate != null && size > 0 && estimate > size * 0.8) return null; // hardly smaller
+  return { estimate };
+}
+// Whether a copy is as long as the video it was made from. Takes are placed by time, so a copy
+// that isn't would put the narration out of sync. Within 0.1 s, as the narrator's own check
+// (recording.js, sameVideo): containers can end the sound a frame or two after the picture.
+export const sameLength = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 0.1;
+// The copy's name: the video's, marked as the narrator's, as an MP4.
+export const copyName = (name) => `${String(name).replace(/\.[^.]+$/, '')} - narrator.mp4`;

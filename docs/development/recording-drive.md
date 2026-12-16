@@ -103,16 +103,22 @@ Then the dialog offers a smaller copy, and it's on at first.
 - Nothing else: H.264, stereo AAC at 192 kbit/s, `+faststart`. The sound stays good:
   narrators need to hear the dialogue they're reading between.
 
-It runs in `#jobBox`, with progress and Stop, then uploads. The copy is deleted from Docker
-once it's sent.
+It runs in `#jobBox`, with progress and Stop. The finished copy is fetched from Docker into
+the browser's own storage (`narrator-copies` in OPFS), sent from there, then deleted. Nothing
+of it is held in memory.
 
 **Without ffmpeg in Docker:** as for other exports, the dialog gives the ffmpeg command to
 run (see Running ffmpeg yourself), and **Choose the smaller copy…** to pick the result.
+Saving waits until one is chosen, or **As it is** is.
 
 **Keeping sync:** takes are placed by time, so the copy must start and end where the video
 does. After making or choosing it, Scribecue compares its length with the video's. More
-than a frame apart, and it refuses: "The smaller copy is a different length from the video.
-Send the video as it is, or make the copy again."
+than 0.1 s apart, the same as the narrator's own video check, and it refuses, and nothing is
+sent. (A frame was too strict: containers can end the sound a frame or two after the
+picture.)
+
+**Not sending it twice:** the project keeps `source`, the video the copy was made from. While
+that video is open, the copy counts as sent.
 
 A video that's already small is sent as it is, with no choice shown.
 
