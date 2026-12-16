@@ -6194,9 +6194,11 @@ function watchRecording(r, name) {
   recWatch = r.drive && r.project ? { project: r.project, version: r.version || 1, drive: r.drive, name } : null;
   recNewer = null; recDamaged = false; recChecked = 0;
   updateInd();
-  if (recWatch) checkRecording();
+  if (recWatch) checkRecording(true);
 }
-async function checkRecording() {
+// opening: the recording has just opened, so a newer version is applied straight away rather
+// than offered. Once it's open, the narrator chooses when.
+async function checkRecording(opening = false) {
   const at = recWatch;
   if (!at || recChecking || S.mode !== 'record' || !navigator.onLine) return;
   if (recorder.active || recorder.checking) return; // never mid-take: the next check catches up
@@ -6222,6 +6224,8 @@ async function checkRecording() {
       try { r = fromRecordingFile(json); } catch { return; }
       if (recNewer?.r.version === r.version) return;
       recNewer = { r, raw: json };
+      // Applied at once on opening, unless something's in the way, such as a dialog.
+      if (opening && !recorder.active && !document.querySelector('dialog[open]')) { recChecking = false; updateRecording(true); return; }
       updateInd();
       const n = r.blocks.filter((b) => b.pickup).length;
       toast(`Version ${r.version} of the recording file is ready${n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : ''}. Click to update. Takes carry over`, updateRecording);
@@ -6229,7 +6233,7 @@ async function checkRecording() {
   } finally { recChecking = false; }
 }
 // Updates to the newer version waiting, as opening its recording file would.
-async function updateRecording() {
+async function updateRecording(opening = false) {
   const n = recNewer, at = recWatch;
   if (!n || !at || S.mode !== 'record') return;
   if (recorder.active) { toast('Finish the take first, then update'); return; }
@@ -6239,7 +6243,7 @@ async function updateRecording() {
   pushUndo();
   await enterRecording(n.r, at.name, n.raw);
   const k = n.r.blocks.filter((b) => b.pickup).length;
-  toast(`Updated to version ${n.r.version}${k ? `. ${k} pickup${k === 1 ? '' : 's'} to record: press P to go to the next` : ''}`);
+  toast(`${opening ? `Updated to version ${n.r.version}, the latest in the writer’s Google Drive` : `Updated to version ${n.r.version}`}${k ? `. ${k} pickup${k === 1 ? '' : 's'} to record: press P to go to the next` : ''}`);
   setTimeout(() => noteRecordingVideo(n.r), 2500);
 }
 setInterval(() => { if (recWatch && document.visibilityState === 'visible' && Date.now() - recChecked >= CHECK_EVERY) checkRecording(); }, 30e3);

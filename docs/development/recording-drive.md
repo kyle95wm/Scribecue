@@ -187,7 +187,13 @@ Scribecue fetches the latest recording file from Drive (`alt=media` with the API
 
 It's a few KB. **Never while a take is recording or armed.** A check that's due waits.
 
-When the version is newer than the session's:
+When the version is newer than the session's, and the recording has just opened, it's applied
+straight away. A toast says so: "Updated to version 3, the latest in the writer's Google
+Drive. 4 pickups to record." Nothing is mid-take then, and takes carry over. A narrator who
+opens an old copy of the file still records against the latest. If a dialog is open, it's
+offered instead, as below.
+
+Once the recording is open, it's offered:
 
 - A toast: "Version 3 of the recording file is ready, with 4 pickups." Clicking it updates.
 - An indicator under the video, `NEW VERSION`, until it's applied. It's an `#ind`
@@ -335,7 +341,7 @@ As for the shared video:
 |---|---|
 | How often to check | Every 5 minutes, and on focus. |
 | Save the `.scribecuerec` file on every export, or only the first? | Every export. It's a spare for narrators on an older Scribecue. |
-| Update by itself, or ask? | Ask, with the toast and indicator. The narrator may be mid-block. |
+| Update by itself, or ask? | By itself when the recording opens, including an old copy of the file or Scribecue reopening. Ask while it's open, with the toast and indicator: the narrator may be mid-block. Kyle changed this on 2026-12-16. |
 | Size of the smaller copy | 720p at CRF 26. 540p if Drive space turns out tight. |
 | When to offer it | Taller than 720 px, or above about 4 Mbit/s. |
 | Burn the timecode into the narrator's copy? | No. The burn job can, if narrators ask. |

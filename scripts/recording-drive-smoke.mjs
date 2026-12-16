@@ -4,9 +4,10 @@
 // helper and Drive) stood in for by this script, on the same address.
 //
 // A, the writer, opens a video and sends version 1 through Drive. B, the narrator, opens the
-// recording file, is offered the video, downloads it, and records against it. A marks a pickup
-// and sends version 2: B is told, updates, and the pickup is there, with the take kept. B
-// reloads: the video opens from the copy kept here, with no download. A starts over: B is told
+// recording file, is offered the video and downloads it. A sends version 2 while B has it
+// open: B is asked, and updates. A sends version 3 while B is away: reopening Scribecue, or an
+// old copy of the file, applies it without asking, and the video opens from the copy kept
+// here, with no download. A starts over: B is told
 // the recording ended. A stops sending: both files go from Drive.
 //
 // Usage: node scripts/recording-drive-smoke.mjs [video] [slowdown]
@@ -246,18 +247,29 @@ try {
   assert.equal(await b.js(`document.body.classList.contains('has-video')`), true, 'the video stays open');
   console.log(`Narrator updated to version 2: ${await b.report()}`);
 
-  // After a reload, the video opens from the copy kept here.
+  // The writer sends version 3 while the narrator is away. Reopening Scribecue applies it
+  // without asking, and the video opens from the copy kept here.
+  const v3 = await exportRecording(a);
+  assert.equal(v3.json.version, 3);
   const media = fetches;
   await b.send('Page.reload'); await sleep(2500);
   await b.watch();
   await b.wait(`document.body.classList.contains('mode-record') && document.body.classList.contains('has-video')`, 'back in Record mode with the video');
+  await b.wait(`JSON.parse(localStorage.getItem('scribecue.recOpen')).version===3`, 'updated to version 3 on opening');
   await sleep(1000);
-  assert.ok(fetches - media <= 1, 'no download: only the check for a new version');
+  assert.equal(await b.js(`!!document.querySelector('#ind [data-key="recNewer"]')`), false, 'not asked');
+  assert.ok(fetches - media <= 2, 'no download: only the checks for a new version');
+
+  // Opening an old copy of the file gets the latest version too.
+  await b.drop([{ text: v1.text, name: v1.name }]);
+  await b.wait(`/^Updated to version 3, the latest in the writer’s Google Drive/.test(document.getElementById('toast').textContent)`, 'an old file updated on opening');
+  assert.equal(await b.js(`JSON.parse(localStorage.getItem('scribecue.recOpen')).version`), 3);
+  console.log(`Narrator got version 3 on opening, without asking: ${await b.report()}`);
 
   // The writer starts over: the narrator is told this recording has ended.
-  const v3 = await exportRecording(a, { fresh: true });
-  assert.equal(v3.json.version, 1);
-  assert.notEqual(v3.json.drive.id, v1.json.drive.id, 'a new recording file');
+  const v4 = await exportRecording(a, { fresh: true });
+  assert.equal(v4.json.version, 1);
+  assert.notEqual(v4.json.drive.id, v1.json.drive.id, 'a new recording file');
   assert.equal(recordings().length, 2, 'the old one stays, with the ended note');
   assert.equal(videos().length, 1, 'the same video');
   await b.js(`(()=>{const now=Date.now;Date.now=()=>now()+1200e3;window.dispatchEvent(new Event('focus'));return 1})()`);
