@@ -3360,7 +3360,7 @@ function drawCues(W) {
 // Stretches where blocks can't go, such as a broadcaster's ad breaks, as hatched bands
 // under the blocks. Alt+drag across the empty lane draws one; drag its edges to change it;
 // right-click it to rename or delete it. File → Import no-go zones… makes them from a
-// segment list. Shown in QC too, without the edges or the menu. See nogo.js.
+// segment list. Shown in QC and Record too, without the edges or the menu. See nogo.js.
 const zonesLayer = $('zones'), zoneEls = new Map();
 function drawZones(W) {
   const t0 = S.view, t1 = t0 + W / S.pps, seen = new Set(), edit = zonesAllowed(S.mode);
@@ -7425,7 +7425,7 @@ async function saveRecordingFile(sure = false) {
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
   const fresh = pressed('recFileFresh'), last = S.recording, pid = S.projectId, blocks = narratorBlocks();
   const { id: rid, version, sent } = nextRecording(last, fresh);
-  const make = (fields = {}) => toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: rid, version, sent, ...fields });
+  const make = (fields = {}) => toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: rid, version, sent, zones: S.zones, ...fields });
   // Through Google Drive: nothing is saved, and the version isn't used, unless it's sent.
   let file, via = null;
   if (pressed('recFileDrive') && !$('recFileDriveRow').hidden) {
@@ -7730,7 +7730,7 @@ async function enterRecording(r, name, raw = null) {
   S.recVideo = r.video || null; // the copy sent through Drive, which matches too
   clearReview();
   S.comments = [];
-  S.bookmarks = []; S.zones = [];
+  S.bookmarks = []; S.zones = r.zones || []; // shown, where takes can't go
   S.laneEdits = {};
   applyLaneEdits();
   S.notes = '';

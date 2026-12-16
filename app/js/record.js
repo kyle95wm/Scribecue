@@ -3,7 +3,7 @@
 // that); this file does the recording. The guide is Guides/RECORDING.md.
 
 import { drawLevel, sizeMeter, showLoudest } from './levelmeter.js';
-import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, runsOver, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, allToOriginal, unusedTakes, recLead, REC_LEAD, markerLabel, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
+import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, overrun, OVERRUN, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, allToOriginal, unusedTakes, recLead, REC_LEAD, markerLabel, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
 import { storeZip } from './zip.js';
 import { blockToHold, stillHeard, pauseList } from './extended.js';
 import { fmtTime } from './formats.js';
@@ -50,7 +50,12 @@ export function initRecord(h) {
   let vidDb = videoDb(get('video')); // the video's sound while Record mode is open
   el.lead.value = leadSecs;
   el.sync.value = syncMs ?? '';
-  const sl = () => slots(h.blocks(), rec?.grace);
+  // The no-go zones the recording file has: takes can't go in them (see slots and overrun).
+  const zones = () => rec?.zones || [];
+  const sl = () => slots(h.blocks(), rec?.grace, zones());
+  // Where a take is, in words for the narrator, when it's somewhere it shouldn't be.
+  const overText = (w, slot) => (overrun(w, slot, zones()) === 'zone' ? 'Runs into a no-go zone: the export stops until it’s fixed'
+    : overrun(w, slot) ? `Ends ${(w.start + w.duration - slot.end).toFixed(2)} s past its slot` : '');
   // a: the block's alt rather than the original.
   const blockTakes = (i, a = false) => takes.filter((t) => t.block === i && isAlt(t) === a).sort((x, z) => x.made - z.made);
   const chosenFor = (i, a = false) => takes.find((t) => t.block === i && t.chosen && isAlt(t) === a) || null;
@@ -183,7 +188,7 @@ export function initRecord(h) {
     else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length ? ' Takes from an older recording file can be brought in, under Microphone, lead-in and sync.' : ''));
     list.forEach((t, k) => {
       const li = document.createElement('li');
-      const j = judgePeak(t.peak), pt = placed(t), over = runsOver(pt, slot);
+      const j = judgePeak(t.peak), pt = placed(t), over = overrun(pt, slot, zones());
       li.className = 'take' + (over ? ' over' : '');
       // The take that goes into the export: one per block, like a radio button.
       const use = document.createElement('button');
@@ -204,7 +209,7 @@ export function initRecord(h) {
       li.append(use, name, len, lvl);
       if (t === orig) li.append(origTag());
       if (t.punch != null) { const j2 = document.createElement('span'); j2.className = 'num dim'; j2.textContent = `joined at ${(t.punch - t.start).toFixed(2)} s`; li.append(j2); }
-      if (over) { const o = document.createElement('span'); o.className = 'lvl loud'; o.textContent = 'runs past its slot'; li.append(o); }
+      if (over) { const o = document.createElement('span'); o.className = 'lvl loud'; o.textContent = OVERRUN[over]; li.append(o); }
       const play = document.createElement('button');
       play.textContent = playing?.t.id === t.id ? 'Stop' : 'Play';
       play.addEventListener('click', () => (playing?.t.id === t.id ? stopPlay() : playTake(t)));
@@ -544,9 +549,9 @@ export function initRecord(h) {
       btn('Start at block', 'Move the take so its sound starts where the block does', () => doEdit(t, 'start')),
       btn('Fit in slot', 'Trim the end so the take stops where its slot does', () => doEdit(t, 'fit')),
       btn('Reset', 'Undo the splits, moves and trims: the take as recorded', () => doEdit(t, 'reset')));
-    const end = placed(t), over = runsOver(end, slot);
+    const over = overText(placed(t), slot);
     const say = document.createElement('span');
-    say.textContent = over ? `Ends ${(end.start + end.duration - slot.end).toFixed(2)} s past its slot` : 'Fits its slot';
+    say.textContent = over || 'Fits its slot';
     say.className = 'num ' + (over ? 'lvl loud' : 'dim');
     li.append(row, say);
     return li;
@@ -595,13 +600,30 @@ export function initRecord(h) {
     g.fillStyle = TK.line;
     g.fillRect(0, Math.round(mid), W, 1);
     g.font = `10px ${TK.mono}`;
+    // The no-go zones, hatched as they are over the blocks (#zones in style.css): takes can't go there.
+    for (const z of zones()) {
+      if (z.end < t0 || z.start > t1) continue;
+      const a = x(z.start), w = x(z.end) - a;
+      g.save();
+      g.beginPath(); g.rect(a, 0, w, H); g.clip();
+      g.fillStyle = `color-mix(in srgb, ${TK.bad} 6%, transparent)`;
+      g.fillRect(a, 0, w, H);
+      g.strokeStyle = `color-mix(in srgb, ${TK.bad} 20%, transparent)`;
+      g.lineWidth = 5;
+      g.beginPath();
+      for (let k = a - H; k < a + w; k += 10 * Math.SQRT2) { g.moveTo(k, H); g.lineTo(k + H, 0); }
+      g.stroke();
+      g.restore();
+      g.fillStyle = TK.bad;
+      g.fillRect(a, 0, 1, H); g.fillRect(a + w - 1, 0, 1, H);
+    }
     const live = state === 'rec' && cap?.trail;
     if (!takes.length && !live) { g.fillStyle = TK.dim; g.fillText('Takes show here as you record them', 8, 16); return; }
     sl().forEach((slot, i) => {
       const slotEnd = slot.hold ? slot.mark : slot.end;
       const raw = shownFor(i), slotIn = slotEnd > t0 && slot.start < t1;
       const t = raw && tdrag?.t.id === raw.id ? { ...raw, edit: tdrag.e } : raw;
-      const whole = t && placed(t), over = t && runsOver(whole, slot);
+      const whole = t && placed(t), over = t && overrun(whole, slot, zones());
       if (slotIn) {
         g.fillStyle = `color-mix(in srgb, ${TK.ok} 10%, transparent)`;
         g.fillRect(x(slot.start), 0, x(slotEnd) - x(slot.start), H);
@@ -707,7 +729,7 @@ export function initRecord(h) {
     // Edges snap to the block's start and the slot's end, the playhead, and the other parts.
     const all = pieces({ ...t, edit: e0 }), p0 = all.find((p) => p.part === k);
     const a0 = p0.start, z0 = p0.start + p0.duration, tol = 8 / view.pps;
-    const targets = [slot.start, slot.end, video.currentTime, ...all.filter((p) => p !== p0).flatMap((p) => [p.start, p.start + p.duration])];
+    const targets = [slot.start, slot.end, slot.from, slot.stop, video.currentTime, ...all.filter((p) => p !== p0).flatMap((p) => [p.start, p.start + p.duration])];
     let d = dx / view.pps;
     tdrag.snapped = null;
     const pull = (edge) => { const s = snap(edge + d, targets, tol); if (s !== edge + d) { d = s - edge; tdrag.snapped = s; } return tdrag.snapped != null; };
@@ -715,10 +737,20 @@ export function initRecord(h) {
     else if (mode === 'tail') pull(z0);
     else if (!pull(a0)) pull(z0);
     const o = e0.parts[k];
-    const patch = mode === 'head' ? { head: o.head + d } : mode === 'tail' ? { tail: o.tail - d } : { shift: o.shift + d };
-    tdrag.e = clampEdit(t, { splits: e0.splits, parts: e0.parts.map((p, j) => (j === k ? { ...p, ...patch } : p)) }, prevEndOf(t.block));
-    const w = placed({ ...t, edit: tdrag.e });
-    status(runsOver(w, slot) ? `Ends ${(w.start + w.duration - slot.end).toFixed(2)} s past its slot` : 'Fits its slot');
+    const moved = (dd) => {
+      const patch = mode === 'head' ? { head: o.head + dd } : mode === 'tail' ? { tail: o.tail - dd } : { shift: o.shift + dd };
+      return clampEdit(t, { splits: e0.splits, parts: e0.parts.map((p, j) => (j === k ? { ...p, ...patch } : p)) }, prevEndOf(t.block));
+    };
+    tdrag.e = moved(d);
+    // A take that didn't reach the no-go zone after its slot stops at the zone's edge. (One
+    // before its block stops it already: see prevEnd.)
+    const endOf = (e) => { const w = placed({ ...t, edit: e }); return w.start + w.duration; };
+    if (mode !== 'head' && slot.stop != null && endOf(e0) <= slot.stop + 1e-6 && endOf(tdrag.e) > slot.stop + 1e-6) {
+      d -= endOf(tdrag.e) - slot.stop;
+      tdrag.e = moved(d);
+      tdrag.snapped = slot.stop;
+    }
+    status(overText(placed({ ...t, edit: tdrag.e }), slot) || 'Fits its slot');
     h.redraw();
   });
   const drop = async () => {
@@ -1525,8 +1557,8 @@ export function initRecord(h) {
     const pack = altTakes.some(Boolean);
     // With extended blocks, the WAV follows the pauses, whichever takes it holds.
     const line = narrationTimeline(blocks, all.map((t) => t && placed(t)));
-    const check = only ? checkPickups(blocks, all, version(), rec.grace) : checkExport(blocks, all.map((t) => t && placed(t)), rec.grace);
-    if (pack) { const a = checkAlts(blocks, altTakes, rec.grace); check.stop.push(...a.stop); check.warn.push(...a.warn); }
+    const check = only ? checkPickups(blocks, all, version(), rec.grace, zones()) : checkExport(blocks, all.map((t) => t && placed(t)), rec.grace, zones());
+    if (pack) { const a = checkAlts(blocks, altTakes, rec.grace, zones()); check.stop.push(...a.stop); check.warn.push(...a.warn); }
     const chosen = only ? check.takes : all;
     if (only && !chosen.some(Boolean)) return h.toast('None of the pickups is recorded yet');
     const alts = altTakes.map((t) => t?.alt ?? null);
@@ -1594,8 +1626,8 @@ export function initRecord(h) {
     };
     if (!check.stop.length && !check.warn.length) return go();
     const stopped = check.stop.length > 0;
-    el.title.textContent = stopped ? 'Retake these blocks first' : 'Export with these notes?';
-    el.report.textContent = exportReport(check) + (stopped ? '\n\nThe export won’t go ahead until the blocks marked STOPPED are retaken.' : pack ? '\n\nThese notes go in the package.' : '\n\nSend this with the WAV.');
+    el.title.textContent = stopped ? 'Fix these blocks first' : 'Export with these notes?';
+    el.report.textContent = exportReport(check) + (stopped ? '\n\nThe export won’t go ahead until the blocks marked STOPPED are fixed.' : pack ? '\n\nThese notes go in the package.' : '\n\nSend this with the WAV.');
     el.go2.hidden = stopped;
     el.go2.onclick = () => { el.dlg.close(); go(); };
     el.dlg.showModal();

@@ -91,12 +91,9 @@ test('a project keeps its no-go zones', async () => {
   assert.equal('zones' in toProject({ blocks: [] }), false);
 });
 
-test('QC shows the zones but only Write and Transcribe change them', () => {
+test('QC and Record show the zones but only Write and Transcribe change them', () => {
   for (const m of ['write', 'transcribe']) { assert.ok(zonesAllowed(m)); assert.ok(zonesShown(m)); }
-  assert.ok(zonesShown('qc'));
-  assert.ok(!zonesAllowed('qc'));
-  assert.ok(!zonesShown('record'));
-  assert.ok(!zonesAllowed('record'));
+  for (const m of ['qc', 'record']) { assert.ok(zonesShown(m)); assert.ok(!zonesAllowed(m)); }
 });
 
 const zid = (n) => `0000000${n}-0000-4000-8000-000000000000`.slice(-36);

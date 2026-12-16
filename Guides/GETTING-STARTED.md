@@ -308,7 +308,8 @@ else is a **Note**.
 ## No-go zones
 
 No-go zones are stretches where description can't go, such as a broadcaster's ad breaks.
-Make and change them in Write and Transcribe. QC shows them, but can't change them.
+Make and change them in Write and Transcribe. QC and Record mode show them, but can't change
+them. Recording files take them along, so narrators' takes stay out of them too.
 
 Blocks stop at a zone's edge. To move one past it:
 

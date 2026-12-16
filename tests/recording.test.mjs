@@ -907,3 +907,81 @@ test('every alt take moves to its block, with the one in the export going into i
   assert.deepEqual(r.clash, [2]);
   assert.deepEqual(allToOriginal([takes[4]]).changes, []);
 });
+
+// ---- no-go zones, where takes can't go
+
+import { overrun, OVERRUN } from '../app/js/recording.js';
+
+const ZONE_A = '11111111-1111-4111-8111-111111111111', ZONE_B = '22222222-2222-4222-8222-222222222222';
+const zoned = [{ id: ZONE_A, start: 4, end: 6, label: 'Ad break' }, { id: ZONE_B, start: 11, end: 12, label: '' }];
+
+test('a recording file carries the no-go zones, and one without them opens as before', () => {
+  const blocks = [{ start: 1, end: 3, text: 'A door opens.' }, { start: 7, end: 10, text: 'Rain.' }];
+  const file = toRecordingFile({ blocks, zones: zoned });
+  assert.deepEqual(file.zones, [{ start: 4, end: 6, label: 'Ad break' }, { start: 11, end: 12 }]);
+  const r = fromRecordingFile(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(r.zones.map(({ start, end, label }) => [start, end, label]), [[4, 6, 'Ad break'], [11, 12, '']]);
+  assert.equal(r.edited, false, 'zones leave the script’s fingerprint alone');
+  assert.equal('zones' in toRecordingFile({ blocks }), false);
+  assert.equal('zones' in fromRecordingFile(toRecordingFile({ blocks })), false);
+  // Broken zones are dropped, and the file still opens.
+  assert.equal('zones' in fromRecordingFile({ ...file, zones: [{ start: 'x', end: 2 }, null] }), false);
+  // Made again from what was read, as a session keeps it.
+  assert.deepEqual(asRecordingFile(r).zones, file.zones);
+});
+
+test('a slot stops where a no-go zone starts, and a take can’t start before the zone before it ends', () => {
+  const blocks = [{ start: 1, end: 3.8, text: 'a' }, { start: 7, end: 10.9, text: 'b' }, { start: 13, end: 14, text: 'c' }];
+  const sl = slots(blocks, 0.5, zoned);
+  assert.equal(sl[0].end, 4, 'the grace stops at the zone');
+  assert.equal(sl[0].stop, 4);
+  assert.equal(sl[1].end, 11);
+  assert.equal(sl[1].from, 6);
+  assert.equal(prevEnd(sl, 1), 6, 'not 4, where the slot before ends');
+  assert.equal(prevEnd(sl, 2), 12);
+  assert.equal(placeTake({ t0: 7, delay: 1.5, prevEnd: prevEnd(sl, 1), rate: 1000 }).start, 6);
+  // Without zones, nothing changes.
+  assert.deepEqual(slots(blocks, 0.5), slots(blocks, 0.5, []));
+});
+
+test('a block that was there before its zone isn’t boxed in by it', () => {
+  const blocks = [{ start: 3, end: 5, text: 'a' }];
+  const [s] = slots(blocks, 0.5, zoned);
+  assert.equal(s.end, 5.5);
+  assert.equal(s.from, undefined);
+  // But its take is in the zone, so it's marked.
+  assert.equal(overrun({ start: 3, duration: 2 }, s, zoned), 'zone');
+});
+
+test('a take that runs into a no-go zone stops the export; one only past its slot warns', () => {
+  const blocks = [{ start: 1, end: 3.8, text: 'a' }, { start: 7, end: 9, text: 'b' }];
+  const sl = slots(blocks, 0.5, zoned);
+  assert.equal(overrun({ start: 1, duration: 2.5 }, sl[0], zoned), null);
+  assert.equal(overrun({ start: 1, duration: 3 }, sl[0], zoned), null, 'touching the zone is fine');
+  assert.equal(overrun({ start: 1, duration: 3.2 }, sl[0], zoned), 'zone');
+  assert.equal(overrun({ start: 7, duration: 2.8 }, sl[1], zoned), 'slot');
+  const take = (start, duration) => ({ start, duration, peak: -9 });
+  const check = checkExport(blocks, [take(1, 3.2), take(7, 2.8)], 0.5, zoned);
+  assert.deepEqual(check.stop, [{ block: 1, why: `${OVERRUN.zone}: use Fit in slot, or move it` }]);
+  assert.deepEqual(check.warn, [{ block: 2, why: OVERRUN.slot }]);
+  // Fit in slot fixes it.
+  const t = { start: 1, duration: 3.2 }, fitted = placed({ ...t, edit: fitSlot(t, sl[0], prevEnd(sl, 0)) });
+  assert.equal(overrun(fitted, sl[0], zoned), null);
+  // Without zones, the same take only warns, as before.
+  assert.deepEqual(checkExport(blocks, [take(1, 3.2), null], 0.5).stop, []);
+});
+
+test('an extended block’s take only counts where it starts, since the video stops for it', () => {
+  const blocks = [{ start: 1, end: 3, text: 'a', extended: true }];
+  const [s] = slots(blocks, 0.5, zoned);
+  assert.equal(s.hold, true);
+  assert.equal(overrun({ start: 1, duration: 9 }, s, zoned), null);
+  assert.equal(overrun({ start: 5, duration: 1 }, s, zoned), 'zone');
+});
+
+test('pickups and alts are checked against the zones too', () => {
+  const blocks = [{ start: 1, end: 3, text: 'a', pickup: { note: 'x' } }];
+  const t = { start: 1, duration: 3.2, peak: -9, ver: 2 };
+  assert.equal(checkPickups(blocks, [t], 2, 0.5, zoned).stop.length, 1);
+  assert.equal(checkAlts(blocks, [t], 0.5, zoned).stop.length, 1);
+});
