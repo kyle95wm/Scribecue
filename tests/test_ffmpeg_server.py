@@ -208,3 +208,17 @@ class Burning(unittest.TestCase):
                     {"subs": True, "font": "x"}, {"subs": True, "height": 600},
                     {"subs": True, "height": "720"}, {"subs": True, "small": True}, "subs", None):
             self.assertFalse(server.good_burn(bad), bad)
+
+    def test_a_narrators_copy_is_only_smaller(self):
+        burn = {"subs": False, "timecode": False, "height": 720, "crf": 26}
+        self.assertTrue(server.good_burn(burn))
+        args, _ = self.burn(burn)
+        vf = after(args, "-vf")[0]
+        self.assertIn("scale=-2:min(720", vf)
+        self.assertNotIn("subtitles", vf)
+        self.assertNotIn("drawtext", vf)
+        self.assertEqual(after(args, "-crf")[0], "26")
+        self.assertEqual(after(args, "-b:a")[0], "192k", "the sound stays good: narrators read between the dialogue")
+        self.assertEqual(after(self.burn({"subs": True})[0], "-crf")[0], "20", "a burnt-in copy is as before")
+        for bad in ({"height": 0}, {"height": 720, "crf": 30}, {"height": 720, "crf": "26"}, {"height": 720, "crf": 26.0}):
+            self.assertFalse(server.good_burn(bad), bad)

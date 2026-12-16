@@ -80,11 +80,15 @@ export function burnFilter(opts, rate, srt) {
   parts.push('format=yuv420p');
   return parts.join(',');
 }
-// The sound in stereo, as the server makes it (see ffmpeg/server.py).
+// The sound in stereo, as the server makes it (see ffmpeg/server.py). opts.crf: 26 for a
+// narrator's smaller copy, with nothing burnt in; 20 otherwise.
 export function burnCommand({ video, srt, out, opts, rate, track = 0 }) {
   return `ffmpeg -i ${quote(video)} -vf "${burnFilter(opts, rate, srt)}" -map 0:v:0 -map "0:a:${track}?" ` +
-    `-c:v libx264 -preset veryfast -crf 20 -ac 2 -c:a aac -b:a 192k -movflags +faststart ${quote(out)}`;
+    `-c:v libx264 -preset veryfast -crf ${opts.crf === NARRATOR_CRF ? NARRATOR_CRF : 20} -ac 2 -c:a aac -b:a 192k -movflags +faststart ${quote(out)}`;
 }
+// A narrator's copy of the video: smaller, with nothing burnt in. See recdrive.js.
+export const NARRATOR_CRF = 26;
+export const narratorJob = (height) => ({ subs: false, timecode: false, height, crf: NARRATOR_CRF });
 // A frame rate as ffmpeg writes it: 29.97 as 30000/1001.
 export function ffRate(fps) {
   for (const n of [24, 30, 48, 60]) if (Math.abs(fps - n * 1000 / 1001) < 0.005) return `${n * 1000}/1001`;

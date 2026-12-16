@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sealRecording, openRecording, endedNote, isEnded, sendPlan, sentVideo, NONCE } from '../app/js/recdrive.js';
+import { sealRecording, openRecording, endedNote, isEnded, sendPlan, sentVideo, NONCE, smallerOffer, sameLength, copyName } from '../app/js/recdrive.js';
 import { newKey } from '../app/js/sharedvideo.js';
 
 const P = 'abcdefgh12345678', Q = 'zzzzzzzz12345678';
@@ -76,4 +76,45 @@ test('the video’s entry has a safe name and its length', () => {
   const v = sentVideo({ id: VIDEO.id, key: VIDEO.key, file: { name: 'a/b.mp4', size: 5 }, duration: 12.5 });
   assert.deepEqual(v, { id: VIDEO.id, key: VIDEO.key, name: 'a-b.mp4', size: 5, duration: 12.5 });
   assert.equal(sentVideo({ id: 'x', key: 'y', file: { name: 'a.mp4', size: 5 }, duration: NaN }).duration, null);
+});
+
+test('a smaller copy sent before isn’t sent again while its video is open', () => {
+  const copy = { ...VIDEO, name: 'Film - narrator.mp4', size: 400 };
+  const last = { id: P, version: 2, drive: DRIVE, video: copy, source: { name: 'Film.mov', size: 9000 } };
+  assert.equal(sendPlan({ last, open: { name: 'Film.mov', size: 9000 } }).video, 'keep');
+  assert.equal(sendPlan({ last, open: { name: 'Film - narrator.mp4', size: 400 } }).video, 'keep', 'nor the copy itself');
+  const other = sendPlan({ last, open: { name: 'Film v2.mov', size: 9100 } });
+  assert.equal(other.video, 'send');
+  assert.deepEqual(other.drops, copy);
+});
+
+test('a smaller copy is offered for a large or tall video', () => {
+  const hour = 3600;
+  // 1080p, 10 GB an hour: about 0.6 GB as a copy.
+  const big = smallerOffer({ height: 1080, size: 10e9, duration: hour });
+  assert.ok(big && big.estimate > 0.5e9 && big.estimate < 0.7e9, String(big?.estimate));
+  // 720p, but 5 Mbit/s.
+  assert.ok(smallerOffer({ height: 720, size: (5e6 / 8) * hour, duration: hour }));
+  // Tall, with the length not known yet: offered, without a size.
+  assert.deepEqual(smallerOffer({ height: 2160, size: 5e9 }), { estimate: null });
+});
+
+test('a smaller copy isn’t offered when it would hardly be smaller', () => {
+  const hour = 3600;
+  assert.equal(smallerOffer({ height: 720, size: 1e9, duration: hour }), null, '720p at about 2 Mbit/s');
+  assert.equal(smallerOffer({ height: 480, size: 0.3e9, duration: hour }), null);
+  assert.equal(smallerOffer({ height: 1080, size: 0.65e9, duration: hour }), null, 'tall, but already small');
+  assert.equal(smallerOffer({}), null, 'nothing known');
+});
+
+test('a copy must be as long as its video', () => {
+  assert.ok(sameLength(3600, 3600.04));
+  assert.ok(!sameLength(3600, 3600.2));
+  assert.ok(!sameLength(3600, NaN));
+  assert.ok(!sameLength(undefined, 3600));
+});
+
+test('the copy is named after its video', () => {
+  assert.equal(copyName('Film.final.mov'), 'Film.final - narrator.mp4');
+  assert.equal(copyName('Film'), 'Film - narrator.mp4');
 });

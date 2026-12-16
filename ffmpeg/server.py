@@ -13,7 +13,8 @@
 #                                    "bg": "none", "pos": "bottom", "height": 720}, "video": "mp4",
 #                                    "track": 0, "name": "Film"},
 #                                    for a copy of the video with the script and the timecode
-#                                    burnt in, as an MP4
+#                                    burnt in, as an MP4. With neither, only "height" and
+#                                    "crf": 26, a smaller copy for a narrator to record against
 #   PUT    /jobs/<id>/mix       the mix, a WAV, for the full mix
 #   PUT    /jobs/<id>/subs      the script, an SRT, for a burn with subs
 #   PUT    /jobs/<id>/video     the video, with video set
@@ -50,7 +51,8 @@ VIDEOS = {"mp4", "m4v", "mov", "mkv", "webm"}
 # small, since it's for working on; "mp4" keeps the picture as it is, for a browser that
 # plays it but not its sound. Either way the sound becomes Opus, in stereo.
 COPIES = {"webm", "mp4"}
-HEIGHTS = (0, 480, 720, 1080)  # the most lines a burnt-in copy keeps; 0: the video's own
+HEIGHTS = (0, 480, 720, 1080)
+CRFS = (20, 26)  # a burnt-in copy's quality; 26 for a narrator's copy, which can be smaller  # the most lines a burnt-in copy keeps; 0: the video's own
 
 
 def scale_to(height):
@@ -136,10 +138,12 @@ def frame_rate(path):
 
 
 def good_burn(burn):
-    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height"}
+    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf"}
             and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode"))
             and burn.get("height", 0) in HEIGHTS and type(burn.get("height", 0)) is int
-            and bool(burn.get("subs") or burn.get("timecode")) and burn.get("size", "m") in SIZES
+            and burn.get("crf", 20) in CRFS and type(burn.get("crf", 20)) is int
+            # Something to do: text to burn in, or a smaller picture.
+            and bool(burn.get("subs") or burn.get("timecode") or burn.get("height")) and burn.get("size", "m") in SIZES
             and burn.get("bg", "none") in BOXES and burn.get("pos", "bottom") in ("bottom", "top"))
 
 
@@ -214,7 +218,7 @@ def command(job):
         return [
             "-i", video, "-vf", burn_filter(job["burn"], frame_rate(video), os.path.join(folder, "subs.srt")),
             "-map", "0:v:0", "-map", f"0:a:{job.get('track') or 0}?",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-ac", "2", "-c:a", "aac", "-b:a", "192k",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(job["burn"].get("crf", 20)), "-ac", "2", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", "-map_metadata", "0", os.path.join(folder, "out.mp4"),
         ], probe(video)[1]
     mix = os.path.join(folder, "mix.wav")
