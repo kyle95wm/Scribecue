@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.148.1",
+    "date": "2026-12-15",
+    "notes": "## Scene summaries\n\n- **Summarise scenes** now covers the whole video after **Add a script…**. Before, a project that got scenes from an added script summarised only those.\n- Scenes that came with an added script keep their summaries. Click **Summarise scenes** to fill in the rest."
+  },
+  {
     "version": "0.148.0",
     "date": "2026-12-15",
     "notes": "## No-go zones\n\n- **Alt+Enter** starts a no-go zone at the playhead. Play or step to where it ends, then press **Alt+Enter** again. Esc drops it.\n- Click a zone to select it. **A** and **S** then set its start and end to the playhead, to the frame.\n\n## AI help\n\n- You can select and copy the text of AI help’s replies.\n- With AI help, Comments or Bookmarks open, clicking the timeline or the video gives the keys back. Before, Enter and typing did nothing until you closed the drawer."
