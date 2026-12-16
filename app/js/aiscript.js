@@ -152,11 +152,11 @@ export const SCENE_MAX = 180;
 export const SCENE_STILLS = 8;
 export const STORY_CHARS = 1500;
 
-// The stretches to summarise, as [{ start, end }], covering 0 to duration. gaps: the
+// The stretches to summarise, as [{ start, end }], covering from to duration. gaps: the
 // dialogue's gaps ({ start, end }, in order), or [] without a dialogue lane.
-export function sceneStretches(duration, gaps = []) {
+export function sceneStretches(duration, gaps = [], from = 0) {
   const out = [];
-  let at = 0;
+  let at = from;
   while (duration - at > SCENE_MAX) {
     const lo = at + SCENE_MIN, hi = at + SCENE_MAX, aim = at + SCENE_AIM;
     const mids = gaps.map((g) => (g.start + g.end) / 2).filter((t) => t >= lo && t <= hi);
@@ -177,8 +177,26 @@ export function cleanScenes(list) {
     .sort((a, b) => a.start - b.start);
 }
 
-// The scenes for a programme: the ones there are, or new empty stretches when there are none.
-export const scenesFor = (scenes, duration, gaps) => (scenes.length ? scenes : sceneStretches(duration, gaps).map((s) => ({ ...s, text: '' })));
+// Parts of the programme no scene covers that are shorter than this are left out, such as
+// the last moment of a video a little longer than its scenes.
+export const SCENE_FILL_MIN = 10;
+
+// The scenes for a programme: the ones there are, with new empty stretches wherever none
+// covers it, such as all of it at first, or around scenes that came with an added script.
+export function scenesFor(scenes, duration, gaps) {
+  const out = [];
+  let at = 0;
+  const fill = (to) => {
+    if (to - at >= SCENE_FILL_MIN) out.push(...sceneStretches(to, gaps, at).map((s) => ({ ...s, text: '' })));
+  };
+  for (const s of scenes) {
+    fill(s.start);
+    out.push(s);
+    at = Math.max(at, s.end);
+  }
+  fill(duration);
+  return out.length === scenes.length ? scenes : out;
+}
 
 // The scene a time falls in, or -1.
 export const sceneIndex = (scenes, t) => scenes.findIndex((s) => t >= s.start && t < s.end);

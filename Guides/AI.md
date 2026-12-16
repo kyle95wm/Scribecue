@@ -128,6 +128,7 @@ summary for their scene, and the story so far.
 3. Then draft.
 
 - Summarising again only fills scenes with no summary. Your edits stay.
+- Scenes that came with an [added script](GETTING-STARTED.md#adding-scripts-to-a-project) stay. Summarising makes scenes for the rest of the video.
 - **Again** rewrites one scene's summary.
 - Each scene costs one request with 8 stills and its subtitles.
 - Summaries are saved with the project. Like notes, they aren't shared.
