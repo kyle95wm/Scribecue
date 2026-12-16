@@ -130,3 +130,42 @@ test('a fetched version is offered only when it’s newer and this project’s',
   assert.equal(versionStep(have, null), 'other');
   assert.equal(versionStep({ project: P }, { project: P, version: 2 }), 'newer', 'a file without a version counts as 1');
 });
+
+test('only Drive’s definite answers say a video is gone', async () => {
+  const { driveAnswer } = await import('../app/js/recdrive.js');
+  const file = (video) => ({ scribecueRecording: 1, project: P, version: 2, ...(video ? { video: { id: video } } : {}) });
+  assert.equal(driveAnswer({ status: 404, video: 'v1' }), 'gone');
+  assert.equal(driveAnswer({ status: 200, json: endedNote(P), video: 'v1' }), 'gone', 'the writer started over');
+  assert.equal(driveAnswer({ status: 200, json: file('v2'), video: 'v1' }), 'gone', 'another video is sent now');
+  assert.equal(driveAnswer({ status: 200, json: file('v1'), video: 'v1' }), 'here');
+  for (const status of [0, 403, 429, 500, 503]) assert.equal(driveAnswer({ status, video: 'v1' }), 'unknown', `status ${status}`);
+  assert.equal(driveAnswer({ status: 200, json: null, video: 'v1' }), 'unknown', 'a file that couldn’t be opened');
+});
+
+test('a video is removed after two answers a day apart, and 14 days unopened', async () => {
+  const { tidyStep, tidyDue, DAY } = await import('../app/js/recdrive.js');
+  const t0 = 100 * DAY;
+  const old = { opened: t0 - 20 * DAY, gone: null };
+  // The first "gone" is only noted.
+  let s = tidyStep(old, 'gone', { now: t0 });
+  assert.equal(s.remove, false);
+  assert.equal(s.entry.gone, t0);
+  // Not until a day later.
+  assert.equal(tidyStep(s.entry, 'gone', { now: t0 + DAY - 1 }).remove, false);
+  assert.equal(tidyStep(s.entry, 'gone', { now: t0 + DAY }).remove, true);
+  // Not while the recording is open.
+  assert.equal(tidyStep(s.entry, 'gone', { now: t0 + DAY, open: true }).remove, false);
+  // Not if it was opened in the last 14 days.
+  const recent = { ...s.entry, opened: t0 - 12 * DAY };
+  assert.equal(tidyStep(recent, 'gone', { now: t0 + DAY }).remove, false);
+  assert.equal(tidyStep(recent, 'gone', { now: t0 + 2 * DAY - 1 }).remove, false);
+  assert.equal(tidyStep(recent, 'gone', { now: t0 + 2 * DAY }).remove, true, 'once 14 days have passed');
+  // Not knowing changes nothing; Drive answering starts again.
+  assert.deepEqual(tidyStep(s.entry, 'unknown', { now: t0 + 5 * DAY }), { entry: s.entry, remove: false });
+  s = tidyStep(s.entry, 'here', { now: t0 + 5 * DAY });
+  assert.equal(s.entry.gone, null);
+  assert.equal(tidyStep(s.entry, 'gone', { now: t0 + 6 * DAY }).remove, false, 'two answers again');
+  assert.equal(tidyDue(0, t0), true);
+  assert.equal(tidyDue(t0 - DAY + 1, t0), false);
+  assert.equal(tidyDue(t0 - DAY, t0), true);
+});

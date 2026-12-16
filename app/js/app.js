@@ -53,7 +53,7 @@ import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
 import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
-import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY } from './recdrive.js';
+import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY, driveAnswer, tidyStep, tidyDue, KEEP_DAYS, DAY } from './recdrive.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -6153,13 +6153,94 @@ async function noteSharedVideo(changed = false) {
 // The recording file says where its latest version and its video are, in the writer's Drive.
 // The video downloads once, as a shared project's does. New versions are fetched now and
 // then, and offered, never while a take is being recorded.
-const REC_VIDEOS = 'scribecue.recVideos'; // Drive id → { project, recording, opened }, for each copy kept here
+// Drive id → { project, recording, key, name, size, opened, gone }, for each copy kept here,
+// with the recording file's Drive id and key, to ask Drive whether it's still sent. A video
+// removed because the writer stopped sending it leaves { removed, project, name } for a while,
+// so opening its recording can say so.
+const REC_VIDEOS = 'scribecue.recVideos';
+const REC_TIDIED = 'scribecue.recVideosChecked';
+const REMOVED_FOR = 90; // days a note of a removed video is kept
 function recVideos() { try { return JSON.parse(localStorage.getItem(REC_VIDEOS)) || {}; } catch { return {}; } }
+function saveRecVideos(k) { try { localStorage.setItem(REC_VIDEOS, JSON.stringify(k)); } catch { /* blocked */ } }
 function noteRecVideo(info, rec) {
-  const k = recVideos();
-  k[info.id] = { project: rec.project, recording: rec.drive.id, name: info.name, size: info.size, opened: Date.now() };
-  try { localStorage.setItem(REC_VIDEOS, JSON.stringify(k)); } catch { /* blocked */ }
+  const k = recVideos(), was = k[info.id]?.removed ? {} : k[info.id] || {};
+  k[info.id] = { gone: null, ...was, project: rec.project, recording: rec.drive.id, key: rec.drive.key, name: info.name, size: info.size, opened: Date.now() };
+  saveRecVideos(k);
 }
+// A recording's video is open now, or its recording is.
+const recVideoOpen = (id, e) => openKeptId === id || (S.mode === 'record' && (S.recVideo?.id === id || recWatch?.project === e.project));
+async function removeRecVideo(id, why = null) {
+  if (openKeptId === id) return false;
+  const k = recVideos(), e = k[id];
+  await (await videoFolder())?.removeEntry(id, { recursive: true }).catch(() => {});
+  if (why && e) k[id] = { removed: Date.now(), project: e.project, name: e.name }; else delete k[id];
+  saveRecVideos(k);
+  return true;
+}
+// Every video downloaded into this browser, for Settings → Storage: { id, name, size, use,
+// opened, open }. use: 'recording', 'shared', or null for one nothing uses.
+async function downloadedVideos() {
+  const dir = await videoFolder(), rec = recVideos(), shared = keptVideos(), list = [];
+  if (!dir) return list;
+  try {
+    for await (const [id, h] of dir.entries()) {
+      if (h.kind !== 'directory') continue;
+      let name = '', size = 0;
+      for await (const [n, f] of h.entries()) if (f.kind === 'file' && n !== sv.DONE) { name = n; size += (await f.getFile()).size; }
+      const e = rec[id] && !rec[id].removed ? rec[id] : null;
+      list.push({ id, name: e?.name || name || 'Unfinished download', size, use: e ? 'recording' : shared[id] ? 'shared' : null, opened: e?.opened || 0, open: openKeptId === id || (!!e && recVideoOpen(id, e)) });
+    }
+  } catch { /* storage blocked */ }
+  return list.sort((a, b) => b.size - a.size);
+}
+async function deleteVideos(ids) {
+  for (const id of ids) {
+    if (openKeptId === id) continue;
+    noteKept(id, null);
+    await removeRecVideo(id);
+  }
+}
+// Once the writer sends another video and it's downloaded, the old one goes.
+async function dropReplaced(project, keep) {
+  for (const [id, e] of Object.entries(recVideos())) if (id !== keep && !e.removed && e.project === project) await removeRecVideo(id);
+}
+// Once a day: asks Drive about each recording's video kept here, and removes those the writer
+// stopped sending, once the recording hasn't been opened for 14 days. One small fetch each.
+let tidying = false;
+async function tidyRecVideos() {
+  const now = Date.now();
+  if (tidying || !navigator.onLine) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem(REC_TIDIED)) || 0; } catch { /* blocked */ }
+  if (!tidyDue(last, now)) return;
+  tidying = true;
+  try {
+    for (const [id, e] of Object.entries(recVideos())) {
+      if (e.removed) {
+        if (now - e.removed > REMOVED_FOR * DAY) { const k = recVideos(); delete k[id]; saveRecVideos(k); }
+        continue;
+      }
+      if (!e.recording || !e.key || recorder.active) continue;
+      const res = await fetch(videoUrl(e.recording), { cache: 'no-store' }).catch(() => null);
+      let json = null;
+      if (res?.ok) json = await res.arrayBuffer().then((b) => openSealedRecording(e.key, e.project, b)).catch(() => null);
+      const answer = driveAnswer({ status: res ? res.status : 0, json, video: id });
+      const k = recVideos();
+      if (!k[id] || k[id].removed) continue;
+      const step = tidyStep(k[id], answer, { now, open: recVideoOpen(id, k[id]) });
+      k[id] = step.entry;
+      saveRecVideos(k);
+      if (step.remove && await removeRecVideo(id, 'gone')) {
+        toast(`Removed the video ${e.name}, ${sv.sizeText(e.size)}, from this browser. The writer stopped sending it`);
+      }
+    }
+    try { localStorage.setItem(REC_TIDIED, String(now)); } catch { /* blocked */ }
+  } finally { tidying = false; }
+}
+// Soon after the page opens, once it's quiet; and daily while it stays open.
+setTimeout(() => (window.requestIdleCallback || setTimeout)(() => tidyRecVideos()), 20e3);
+setInterval(() => { if (document.visibilityState === 'visible') tidyRecVideos(); }, 3600e3);
+window.scribecueTidyVideos = tidyRecVideos; // for the developer tests
 let recChecked = 0, recChecking = false, recDamaged = false;
 // The video sent with a recording file, in the shape a shared project's has.
 const recVideoInfo = (v) => (v ? sv.videoInfo({ ...v, type: 'video/mp4' }) : null);
@@ -6178,6 +6259,11 @@ async function noteRecordingVideo(r) {
   const info = recVideoInfo(r.video);
   const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
   if (!info || !r.drive || ready) { showRecOffer(null); return !!ready; }
+  if (recVideos()[info.id]?.removed) {
+    toast(`The writer stopped sending ${info.name}, so it was removed from this browser. Open your own copy with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}. Your takes are kept`);
+    if (r.media) offerReopen(r.media);
+    return false;
+  }
   const h = await keptVideo(info);
   if (S.mode !== 'record') return false;
   // Another video is open, such as the one an earlier version sent: offered, not swapped.
@@ -6192,12 +6278,20 @@ async function noteRecordingVideo(r) {
 // Starts watching the recording just opened for new versions, if it was sent through Drive.
 function watchRecording(r, name) {
   recWatch = r.drive && r.project ? { project: r.project, version: r.version || 1, drive: r.drive, name } : null;
+  const k = recVideos();
+  if (r.video && k[r.video.id] && !k[r.video.id].removed) { k[r.video.id].opened = Date.now(); saveRecVideos(k); }
   recNewer = null; recDamaged = false; recChecked = 0;
   updateInd();
   if (recWatch) checkRecording(true);
 }
 // opening: the recording has just opened, so a newer version is applied straight away rather
 // than offered. Once it's open, the narrator chooses when.
+// For the toasts when the writer stops: what happens to the video kept here.
+function keptNote(at) {
+  const mine = Object.values(recVideos()).filter((e) => e.project === at.project);
+  if (mine.some((e) => !e.removed)) return ` The video will be removed from this browser after ${KEEP_DAYS} days without being opened`;
+  return mine.length ? ` Its video was removed from this browser, so open your own copy with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}` : '';
+}
 async function checkRecording(opening = false) {
   const at = recWatch;
   if (!at || recChecking || S.mode !== 'record' || !navigator.onLine) return;
@@ -6207,6 +6301,10 @@ async function checkRecording(opening = false) {
   try {
     // Gone, refused or offline: carry on with what's here, and try again later.
     const res = await fetch(videoUrl(at.drive.id), { cache: 'no-store' }).catch(() => null);
+    if (res?.status === 404 && opening && recWatch === at) {
+      recWatch = null;
+      toast(`The writer has stopped sending updates to this recording file.${keptNote(at)}`);
+    }
     if (!res?.ok || recWatch !== at) return;
     let json;
     try { json = await openSealedRecording(at.drive.key, at.project, await res.arrayBuffer()); } catch {
@@ -6218,7 +6316,7 @@ async function checkRecording(opening = false) {
     const step = versionStep(at, json);
     if (step === 'ended') {
       recWatch = null;
-      toast('The writer started a new recording file, so this one won’t get new versions. Ask them for the new one');
+      toast(`The writer started a new recording file, so this one won’t get new versions. Ask them for the new one.${keptNote(at)}`);
     } else if (step === 'newer') {
       let r;
       try { r = fromRecordingFile(json); } catch { return; }
@@ -6294,6 +6392,7 @@ async function getSharedVideo(info, rec = null) {
   const h = await keptVideo(info);
   if (!h) return toast('Couldn’t download the video. Try again');
   if (!S.videoFile || !sv.isShared(info, S.videoFile)) await openKept(info, h);
+  if (rec) await dropReplaced(rec.project, info.id);
   toast(`Downloaded ${info.name}. It stays in this browser for next time`);
 }
 
@@ -10333,7 +10432,15 @@ initOffline({
   readings: () => savedReadings(),
   takes: () => takesInfo(),
   takeGroups: () => takeGroups(),
-  deleteTakes: async (keys) => { await deleteTakesOf(keys); await recorder.refreshSession(); },
+  videos: () => downloadedVideos(),
+  deleteVideos: (ids) => deleteVideos(ids),
+  deleteTakes: async (keys) => {
+    await deleteTakesOf(keys);
+    await recorder.refreshSession();
+    // A recording's video goes with its takes, unless it's open.
+    const projects = new Set(keys.map((k) => String(k).replace(/-0$/, '')));
+    for (const [id, e] of Object.entries(recVideos())) if (!e.removed && projects.has(e.project) && !recVideoOpen(id, e)) await removeRecVideo(id);
+  },
   clearReadings: () => clearSavedReadings(),
   openTts: () => openTts(),
   openStt: () => openStt(),

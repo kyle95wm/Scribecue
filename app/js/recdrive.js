@@ -107,3 +107,32 @@ export function versionStep(have, got) {
   const v = Number.isInteger(got.version) && got.version > 0 ? got.version : 1;
   return v > (have.version || 1) ? 'newer' : 'none';
 }
+
+// ---- the narrator's side: removing downloaded videos
+//
+// A downloaded video is removed once the writer has stopped sending it and the narrator
+// hasn't opened the recording for 14 days. Never on a guess: only Drive's definite answers
+// count, two of them at least a day apart.
+export const DAY = 24 * 3600e3;
+export const KEEP_DAYS = 14;
+// What Drive's answer for the recording file says about one of its videos: 'gone' (the
+// file is gone, is the ended note, or now sends another video), 'here', or 'unknown'
+// (offline, refused, a server error, or a file that couldn't be opened).
+// status: the HTTP status, or 0 for no answer. json: the opened file, or null.
+export function driveAnswer({ status, json = null, video }) {
+  if (status === 404) return 'gone';
+  if (status !== 200 || !json || typeof json !== 'object') return 'unknown';
+  if (isEnded(json)) return 'gone';
+  return json.video?.id === video ? 'here' : 'gone';
+}
+// One video's record after an answer, and whether to remove the video now.
+// entry: { opened, gone }; open: its recording is open now.
+export function tidyStep(entry, answer, { now, open = false }) {
+  if (answer === 'here') return { entry: { ...entry, gone: null }, remove: false };
+  if (answer !== 'gone') return { entry, remove: false };
+  if (!entry.gone) return { entry: { ...entry, gone: now }, remove: false };
+  const remove = !open && now - entry.gone >= DAY && now - (entry.opened || 0) >= KEEP_DAYS * DAY;
+  return { entry, remove };
+}
+// Whether the daily check is due.
+export const tidyDue = (last, now) => !(now - (last || 0) < DAY);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { offlineLabel, checklist, wipeWarning, takeGroupText, deleteTakesLabel } from '../app/js/offline.js';
+import { offlineLabel, checklist, wipeWarning, takeGroupText, deleteTakesLabel, videoText } from '../app/js/offline.js';
 
 test('the bottom bar says when you’re offline, and in the web version when it isn’t ready', () => {
   assert.deepEqual(offlineLabel({ hosted: true, offline: true, ready: true }), { text: 'offline', on: true });
@@ -91,4 +91,18 @@ test('the window for deleting takes names each recording', () => {
   assert.equal(deleteTakesLabel([]), 'Delete');
   assert.equal(deleteTakesLabel([{ count: 1 }]), 'Delete 1 take');
   assert.equal(deleteTakesLabel([{ count: 2 }, { count: 3 }]), 'Delete 5 takes');
+});
+
+test('downloaded videos get a row, and each says what it’s for', () => {
+  const none = checklist({ hosted: false, persisted: null, usage: 0, voices: [], videos: [] });
+  assert.equal(none.some((r) => r[1] === 'Downloaded videos'), false);
+  const rows = checklist({ hosted: false, persisted: null, usage: 0, voices: [], videos: [{ size: 900e6 }, { size: 300e6 }] });
+  const row = rows.find((r) => r[1] === 'Downloaded videos');
+  assert.match(row[2], /^2 videos, 1200 MB\. /);
+  assert.equal(row[3], 'videos');
+  const date = () => '3 Dec 2026';
+  assert.deepEqual(videoText({ name: 'Film.mp4', size: 1.2e9, use: 'recording', opened: 1 }, date),
+    { title: 'Film.mp4', detail: '1200 MB. For a recording file, last opened 3 Dec 2026.' });
+  assert.equal(videoText({ name: 'Ep 2.mp4', size: 5e8, use: 'shared', open: true }, date).detail, '500 MB. For a shared project. Open now, so it can’t be deleted.');
+  assert.equal(videoText({ name: 'x', size: 1, use: null }, date).detail, 'less than 1 MB. Not used by any project.');
 });

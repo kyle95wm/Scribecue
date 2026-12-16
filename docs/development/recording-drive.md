@@ -4,8 +4,8 @@ The goal: the writer sends a narrator one small file, once. The video and every 
 version of the script reach the narrator through the writer's Google Drive.
 
 Being built, in steps. Kyle agreed the design and the choices under Decided on 2026-12-16.
-Built so far: the fields, sending, the smaller copy and the narrator's side. Still to come:
-removing downloaded videos, and the guides.
+Built so far: the fields, sending, the smaller copy, the narrator's side and removing
+downloaded videos. Still to come: the guides, the tour and screenshots.
 
 ## The problem
 
@@ -252,19 +252,20 @@ the recording again still has it cleared, the next time they use Scribecue for a
 | When | What happens |
 |---|---|
 | The writer sends another video | The old copy goes once the new one is fully downloaded and the old one isn't open. No 14 days: the recording uses the new one. |
-| The narrator deletes the recording in **Settings → Storage** | Its video goes with it. |
-| The narrator deletes it by hand | **Settings → Storage** lists downloaded videos, with their sizes, and **Delete…** for each. |
+| The narrator deletes a recording's takes in **Settings → Storage** | Its video goes with them, unless it's open. |
+| The narrator deletes it by hand | **Settings → Storage** has a **Downloaded videos** row. **Delete…** lists every downloaded video, shared projects' too, with its size and what it's for. One that's open can't be chosen. |
 | The browser's data is cleared | It's gone, with everything else. Opening the recording offers the download again, if the writer still sends it. |
 
 **What the narrator is told:**
 
-- When they open a recording the writer stopped sending: a toast, "The writer has stopped
-  sending updates. The video will be removed from this browser after 14 days without being
+- When they open a recording the writer stopped sending, or started over: a toast saying
+  so, ending "The video will be removed from this browser after 14 days without being
   opened."
-- When one is removed: a toast, "Removed the video for Film title, 1.2 GB. The writer
-  stopped sending it."
-- Opening the recording after that: the empty video area says the writer's copy is gone,
-  and to open their own. Takes aren't touched.
+- When one is removed: a toast, "Removed the video Film.mp4, 1240 MB, from this browser.
+  The writer stopped sending it."
+- Opening the recording after that: the toast says the video was removed and to open their
+  own copy. The video area offers **Reopen** for it, if the browser remembers it, and no
+  download. Takes aren't touched.
 
 **Takes are never removed by this.** They're in the narrator's folder, and only the
 narrator deletes them.

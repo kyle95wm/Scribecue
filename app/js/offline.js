@@ -27,7 +27,7 @@ export function offlineLabel({ hosted, offline, ready }) {
 // safe anyway.
 // readings: Piper, Kokoro, Google and Polly readings kept in this browser, { count, bytes }.
 // takes: a narrator's recorded takes, likewise.
-export function checklist({ hosted, appKept, guides, voices, kokoro = false, whisper, persisted, usage, refused = false, readings = null, takes = null }) {
+export function checklist({ hosted, appKept, guides, voices, kokoro = false, whisper, persisted, usage, refused = false, readings = null, takes = null, videos = null }) {
   const rows = [];
   if (hosted) rows.push(...offlineRows({ appKept, guides, voices, kokoro, whisper }));
   if (persisted !== null) {
@@ -44,6 +44,11 @@ export function checklist({ hosted, appKept, guides, voices, kokoro = false, whi
   if (takes?.count) {
     rows.push([null, 'Recorded takes', `${takes.count} take${takes.count === 1 ? '' : 's'}, ${mb(takes.bytes)}. `
       + 'They’re only in this browser: clearing its data for Scribecue loses them. Export a session package in Record mode to keep them.', 'takes']);
+  }
+  if (videos?.length) {
+    const bytes = videos.reduce((t, v) => t + v.size, 0);
+    rows.push([null, 'Downloaded videos', `${videos.length} video${videos.length === 1 ? '' : 's'}, ${mb(bytes)}. `
+      + 'Sent with shared projects and recording files. They download again if you need them, while they’re still sent.', 'videos']);
   }
   if (usage) rows.push([null, 'Space used', `${usage < 1e6 ? 'Less than 1' : Math.round(usage / 1e6)} MB in this browser.`]);
   return rows;
@@ -115,7 +120,7 @@ async function survey() {
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
   const usage = (await navigator.storage?.estimate?.().catch(() => null))?.usage || 0;
   return { hosted: HOSTED, appKept, guides: await hooks.guides(), voices: hooks.voices(), kokoro: hooks.kokoro(), whisper: hooks.whisper(), persisted, usage, refused,
-    readings: await hooks.readings(), takes: await hooks.takes() };
+    readings: await hooks.readings(), takes: await hooks.takes(), videos: await hooks.videos() };
 }
 
 async function render() {
@@ -135,7 +140,7 @@ async function render() {
     ? (!online() ? 'You’re offline. Everything below with a ✓ works now.'
       : 'What this browser has for working without a connection. Get what you need before you go offline.')
     : `${!online() ? 'You’re offline, but that’s fine: ' : ''}Scribecue runs from this computer, in Docker, so it works without a connection. Until you save a project, your blocks and settings are kept in this browser.`;
-  const btn = { voices: 'Choose a voice', whisper: 'Set up', persist: refused ? 'Ask again' : 'Keep it safe', readings: 'Clear', takes: 'Delete…' };
+  const btn = { voices: 'Choose a voice', whisper: 'Set up', persist: refused ? 'Ask again' : 'Keep it safe', readings: 'Clear', takes: 'Delete…', videos: 'Delete…' };
   $('offlineList').replaceChildren(...checklist(s).map(([ok, title, detail, act]) => {
     const li = document.createElement('li');
     li.className = ok === null ? 'info' : ok ? 'ok' : 'no';
@@ -146,7 +151,7 @@ async function render() {
     if (act) {
       const a = document.createElement('button');
       a.textContent = btn[act];
-      a.addEventListener('click', () => act === 'persist' ? persist() : act === 'readings' ? clearReadings() : act === 'takes' ? chooseTakes()
+      a.addEventListener('click', () => act === 'persist' ? persist() : act === 'readings' ? clearReadings() : act === 'takes' ? chooseTakes() : act === 'videos' ? chooseVideos()
         : ($('offlineDlg').close(), act === 'voices' ? hooks.openTts() : hooks.openStt()));
       li.append(a);
     }
@@ -237,6 +242,55 @@ async function deleteChosen() {
   await render();
 }
 
+// What each video in the window for deleting downloaded videos says: { title, detail }.
+export function videoText(v, date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) {
+  const use = v.use === 'recording' ? `For a recording file${v.opened ? `, last opened ${date(v.opened)}` : ''}`
+    : v.use === 'shared' ? 'For a shared project' : 'Not used by any project';
+  return { title: v.name, detail: `${mb(v.size)}. ${use}.${v.open ? ' Open now, so it can’t be deleted.' : ''}` };
+}
+
+// Videos can be downloaded again while they're still sent, so this is gentler than takes.
+let vids = [];
+async function chooseVideos() {
+  vids = await hooks.videos();
+  if (!vids.length) return render();
+  $('videosList').replaceChildren(...vids.map((v) => {
+    const { title, detail } = videoText(v);
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="what"><strong></strong><span class="dim small"></span></span><button aria-pressed="false">Choose</button>';
+    li.querySelector('strong').textContent = title;
+    li.querySelector('.small').textContent = detail;
+    const b = li.querySelector('button');
+    b.setAttribute('aria-label', `Choose ${title}`);
+    b.disabled = b.hidden = v.open;
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); pickedVideos(); });
+    return li;
+  }));
+  pickedVideos();
+  $('videosDlg').showModal();
+  $('videosList').querySelector('button:not(:disabled)')?.focus();
+}
+function pickedVideos() {
+  const btns = [...$('videosList').querySelectorAll('button')];
+  const chosen = vids.filter((_, i) => btns[i]?.getAttribute('aria-pressed') === 'true');
+  const free = vids.filter((v) => !v.open);
+  $('videosAll').setAttribute('aria-pressed', String(!!free.length && chosen.length === free.length));
+  $('videosAll').disabled = !free.length;
+  const n = chosen.length;
+  $('videosGo').textContent = n ? `Delete ${n} video${n === 1 ? '' : 's'}, ${mb(chosen.reduce((t, v) => t + v.size, 0))}` : 'Delete';
+  $('videosGo').disabled = !n;
+  return chosen;
+}
+async function deleteChosenVideos() {
+  const chosen = pickedVideos();
+  if (!chosen.length) return;
+  $('videosGo').disabled = true;
+  $('videosGo').textContent = 'Deleting…';
+  await hooks.deleteVideos(chosen.map((v) => v.id));
+  $('videosDlg').close();
+  await render();
+}
+
 export function openOffline() {
   const d = $('offlineDlg');
   if (!d.open) d.showModal();
@@ -268,6 +322,14 @@ export function initOffline(h) {
     pickedTakes();
   });
   $('takesGo').addEventListener('click', deleteChosen);
+  $('videosAll').addEventListener('click', () => {
+    const on = $('videosAll').getAttribute('aria-pressed') !== 'true';
+    for (const b of $('videosList').querySelectorAll('button:not(:disabled)')) b.setAttribute('aria-pressed', String(on));
+    pickedVideos();
+  });
+  $('videosGo').addEventListener('click', deleteChosenVideos);
+  $('videosCancel').addEventListener('click', () => $('videosDlg').close());
+  $('videosDlg').addEventListener('click', (e) => { if (e.target === $('videosDlg')) $('videosDlg').close(); });
   $('takesCancel').addEventListener('click', () => $('takesDlg').close());
   $('takesDlg').addEventListener('click', (e) => { if (e.target === $('takesDlg')) $('takesDlg').close(); });
   $('wipeBtn').addEventListener('click', () => askWipe(true));

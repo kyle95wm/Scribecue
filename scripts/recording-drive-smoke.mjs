@@ -285,6 +285,47 @@ try {
   await a.wait(`/^Stopped sending/.test(document.getElementById('toast').textContent)`, 'stopped');
   assert.equal(videos().length, 0, 'the video went from Drive');
   assert.equal(recordings().length, 1, 'the current recording file went; the ended one stays');
+
+  // The narrator's copy goes once the writer has stopped sending it, Drive has said so twice a
+  // day apart, and the recording hasn't been opened for 14 days. Never while it's open.
+  const DAYS = 86400e3, kept = () => b.js(`(async()=>{try{await (await (await navigator.storage.getDirectory()).getDirectoryHandle('${'shared-videos'}')).getDirectoryHandle(${JSON.stringify(v1.json.video.id)});return true}catch{return false}})()`);
+  const tidy = (days) => b.js(`(async()=>{const now=Date.now;Date.now=()=>now()+${days * DAYS};localStorage.removeItem('scribecue.recVideosChecked');await window.scribecueTidyVideos();Date.now=now;return JSON.parse(localStorage.getItem('scribecue.recVideos'))[${JSON.stringify(v1.json.video.id)}]})()`);
+  assert.equal(await kept(), true);
+  let entry = await tidy(15);
+  assert.ok(entry.gone, 'the first answer is only noted');
+  assert.equal(await kept(), true);
+  entry = await tidy(17);
+  assert.equal(await kept(), true, 'kept while its recording is open');
+  // Settings → Storage lists it, open now, so it can't be deleted.
+  await b.click('[data-act="settings"]');
+  await b.wait(`!!document.getElementById('settab-storage')`, 'Settings');
+  await b.click('#settab-storage');
+  await b.wait(`[...document.querySelectorAll('#offlineList li')].some(l=>/Downloaded videos/.test(l.textContent))`, 'the Downloaded videos row');
+  await b.shot('storage-row');
+  await b.js(`[...document.querySelectorAll('#offlineList li')].find(l=>/Downloaded videos/.test(l.textContent)).querySelector('button').click();true`);
+  await b.wait(`document.getElementById('videosDlg').open`, 'the delete window');
+  assert.match(await b.js(`document.getElementById('videosList').textContent`), /Film\.mp4.+For a recording file, last opened .+Open now, so it can’t be deleted/);
+  assert.equal(await b.js(`document.querySelector('#videosList button').disabled`), true);
+  await b.shot('storage-videos');
+  await b.click('#videosCancel');
+  await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await b.js(`for(const d of document.querySelectorAll('dialog[open]'))d.close();true`);
+
+  // The narrator leaves Record mode.
+  await b.js(`document.querySelector('.modeswitch button:last-child, [data-tip^="Leave Record mode"]').click();true`);
+  await b.js(`document.getElementById('leaveGo')?.click();true`);
+  await b.wait(`!document.body.classList.contains('mode-record')`, 'left Record mode');
+  await b.js(`document.getElementById('toast').textContent='';true`);
+  entry = await tidy(18);
+  assert.equal(await kept(), false, 'removed');
+  assert.ok(entry.removed, 'noted as removed');
+  assert.match(await b.toast(), /^Removed the video Film\.mp4, \d+ MB, from this browser\. The writer stopped sending it/);
+  // Opening the recording again says so, and asks for the narrator's own copy.
+  await b.drop([{ text: v1.text, name: v1.name }]);
+  await b.wait(`/^The writer started a new recording file.+ Its video was removed from this browser, so open your own copy/.test(document.getElementById('toast').textContent)`, 'told the video was removed');
+  assert.equal(await b.js(`document.getElementById('reopenVideo').dataset.rec`), undefined, 'no download offered');
+  console.log(`Narrator's copy removed after the writer stopped: ${await b.report()}`);
+
   console.log(`Writer: ${await a.report()}; narrator: ${await b.report()}`);
   console.log('Recording files through Drive: all passed');
 } finally {
