@@ -6242,6 +6242,7 @@ setTimeout(() => (window.requestIdleCallback || setTimeout)(() => tidyRecVideos(
 setInterval(() => { if (document.visibilityState === 'visible') tidyRecVideos(); }, 3600e3);
 window.scribecueTidyVideos = tidyRecVideos; // for the developer tests
 let recChecked = 0, recChecking = false, recDamaged = false;
+let recUpdatedAt = 0; // when a newer version was last applied on opening, so its toast isn't hidden
 // The video sent with a recording file, in the shape a shared project's has.
 const recVideoInfo = (v) => (v ? sv.videoInfo({ ...v, type: 'video/mp4' }) : null);
 function showRecOffer(info) {
@@ -6332,6 +6333,7 @@ async function checkRecording(opening = false) {
 }
 // Updates to the newer version waiting, as opening its recording file would.
 async function updateRecording(opening = false) {
+  if (opening) recUpdatedAt = Date.now();
   const n = recNewer, at = recWatch;
   if (!n || !at || S.mode !== 'record') return;
   if (recorder.active) { toast('Finish the take first, then update'); return; }
@@ -10363,7 +10365,7 @@ try { reRec = JSON.parse(localStorage.getItem(REC_OPEN)); } catch { /* ignore */
 if (reRec) {
   enterRecording(reRec, reRec.name, reRec.raw || null);
   toast(`Back in Record mode: ${reRec.name}`);
-  if (reRec.video && reRec.drive) noteRecordingVideo(reRec).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.video.name}`); });
+  if (reRec.video && reRec.drive) noteRecordingVideo(reRec).then((ok) => { if (ok && Date.now() - recUpdatedAt > 10e3) toast(`Back in Record mode: ${reRec.name}, with ${reRec.video.name}`); });
   else if (reRec.media) reopenVideo(reRec.media).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.media.name}`); });
 } else if (restored) {
   select(S.cues[0]?.id ?? null, { seek: false });

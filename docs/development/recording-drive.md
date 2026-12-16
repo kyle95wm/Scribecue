@@ -3,9 +3,8 @@
 The goal: the writer sends a narrator one small file, once. The video and every later
 version of the script reach the narrator through the writer's Google Drive.
 
-Being built, in steps. Kyle agreed the design and the choices under Decided on 2026-12-16.
-Built so far: the fields, sending, the smaller copy, the narrator's side and removing
-downloaded videos. Still to come: the guides, the tour and screenshots.
+Built, in six steps (#185 to #190), with the guides. Kyle agreed the design and the choices
+under Decided on 2026-12-16. Not yet tried against real Google Drive.
 
 ## The problem
 
@@ -326,7 +325,12 @@ As for the shared video:
 - How many checks the API key allows across every narrator: one a few minutes each should
   be well inside it.
 
-## Guides to update when it's built
+## Guides
+
+Updated in step 6: `Guides/RECORDING.md`, `Guides/SHARING.md`, `Guides/GETTING-STARTED.md`,
+`Guides/TROUBLESHOOTING.md`, `local-guides/Recording.md`, and the tour's privacy step. Kept
+here, the list they came from:
+
 
 - `Guides/RECORDING.md`: How it works, Making the recording file, and a short part for
   narrators on downloading the video and updates.
