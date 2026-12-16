@@ -118,3 +118,15 @@ test('the copy is named after its video', () => {
   assert.equal(copyName('Film.final.mov'), 'Film.final - narrator.mp4');
   assert.equal(copyName('Film'), 'Film - narrator.mp4');
 });
+
+test('a fetched version is offered only when it’s newer and this project’s', async () => {
+  const { versionStep } = await import('../app/js/recdrive.js');
+  const have = { project: P, version: 2 };
+  assert.equal(versionStep(have, { scribecueRecording: 1, project: P, version: 3 }), 'newer');
+  assert.equal(versionStep(have, { scribecueRecording: 1, project: P, version: 2 }), 'none');
+  assert.equal(versionStep(have, { scribecueRecording: 1, project: P, version: 1 }), 'none', 'an older one leaves the session as it is');
+  assert.equal(versionStep(have, { scribecueRecording: 1, project: Q, version: 9 }), 'other');
+  assert.equal(versionStep(have, endedNote(P)), 'ended');
+  assert.equal(versionStep(have, null), 'other');
+  assert.equal(versionStep({ project: P }, { project: P, version: 2 }), 'newer', 'a file without a version counts as 1');
+});

@@ -3,7 +3,9 @@
 The goal: the writer sends a narrator one small file, once. The video and every later
 version of the script reach the narrator through the writer's Google Drive.
 
-Not built. Kyle agreed the design and the choices under Decided on 2026-12-16.
+Being built, in steps. Kyle agreed the design and the choices under Decided on 2026-12-16.
+Built so far: the fields, sending, the smaller copy and the narrator's side. Still to come:
+removing downloaded videos, and the guides.
 
 ## The problem
 
@@ -187,17 +189,20 @@ It's a few KB. **Never while a take is recording or armed.** A check that's due 
 
 When the version is newer than the session's:
 
-- A toast: "Version 3 is ready: 4 pickups." Clicking it updates.
+- A toast: "Version 3 of the recording file is ready, with 4 pickups." Clicking it updates.
 - An indicator under the video, `NEW VERSION`, until it's applied. It's an `#ind`
   indicator, as the others.
 - **Update** goes through the same path as opening a newer recording file into a session
   now: the script is replaced, takes are matched with `relink`, pickups are listed.
+- If the new version sent a different video, the narrator is offered it after the update.
+  The open video isn't swapped by itself.
 
 | What Drive gives | What happens |
 |---|---|
 | The same version | Nothing. |
 | An older version | Nothing. The session keeps its own. |
-| A different project id | Refused, as a different project's recording file is now. |
+| A different project id | Nothing. It can't happen unless the file was tampered with. |
+| A file that can't be opened | One toast, to tell the writer. The narrator carries on. |
 | The "ended" note | A toast: the writer started a new recording file, and to ask them for it. Checks stop. |
 | Nothing (deleted, offline, refused) | Nothing, quietly. The narrator keeps working on what they have. |
 
@@ -299,8 +304,8 @@ isn't shared with this browser.
 - A test for when a downloaded video is removed: each answer from Drive, the two-answer
   rule, the 14 days, open now, and a replaced video.
 - `tests/test_ffmpeg_server.py`: the `crf` the burn job now accepts.
-- `scripts/shared-video-smoke.mjs`, or a new smoke beside it, with Drive stood in for:
-  export, download, a second version arriving, stop sending.
+- `scripts/recording-drive-smoke.mjs`, with Drive stood in for: export, download, a second
+  version arriving, a reload with no download, starting over, stop sending.
 - `scripts/fit-check.mjs`: the recording file dialog with the new rows, at 900 × 500.
 
 ## Not checked against real Drive

@@ -53,7 +53,7 @@ import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
 import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
-import { sealRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT } from './recdrive.js';
+import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY } from './recdrive.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -115,6 +115,10 @@ const edIdx = $('edIdx'), edDur = $('edDur'), edClash = $('edClash'), edStats = 
 const SPEED_TIP = edSpeedWrap.dataset.tip; // the speed menu's own tooltip, before any voice's limit is added
 const clockEl = $('clock'), durEl = $('durEl'), ind = $('ind');
 const toastEl = $('toast'), helpEl = $('help'), fileSubs = $('fileSubs'), fileVideo = $('fileVideo');
+// A recording file sent through Google Drive (recdrive.js): the one open, watched for new
+// versions, and a newer version waiting. Here, as the indicators under the video read them.
+let recWatch = null; // { project, version, drive, name }
+let recNewer = null; // { r, raw }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 // Mac key symbols as Windows and Linux users know them: ⌥⇧← becomes Alt+Shift+←.
@@ -3931,6 +3935,7 @@ const IND_TIPS = {
   cues: 'Sound cues: pips count you in to each take, then a tone a second before the block’s time is up, and a low one when it is. Only you hear them, in your headphones (B)',
   qc: 'QC review: choose original readings, programme sound or an approximate TTS preview, or compare a returned review',
   zoneMark: 'Making a no-go zone: it ends at the playhead. Click or press ⌥↵ to end it there; Esc drops it',
+  recNewer: 'A new version of the recording file is ready, with its pickups. Click to update. Takes carry over',
   stt: 'Speech to text is on: Whisper types what the narrator says in each block you mark. Click for its settings, or to transcribe empty blocks (⌥⇧H)',
 };
 function updateInd() {
@@ -3948,6 +3953,7 @@ function updateInd() {
     ...(returning() ? [['returnToStart', 'RETURN', true]] : []),
     ...(S.mode === 'transcribe' && stt.on && stt.ready ? [['stt', 'STT', true]] : []),
     ...(S.mode === 'record' ? [['takes', 'TAKES', !!recorder?.hearing], ['cues', 'CUES', !!recorder?.cues]] : []),
+    ...(S.mode === 'record' && recNewer ? [['recNewer', 'NEW VERSION', true]] : []),
     // On in this browser: a toggle for this project, like FOLLOW. Settings turn it on or off
     // for the browser.
     ...(writing() && tts.on ? [['tts', S.ttsOff ? 'TTS OFF' : tts.base !== 1 ? `TTS ${Math.round(tts.base * 100)}%` : 'TTS', !S.ttsOff]] : []),
@@ -4218,6 +4224,7 @@ ind.addEventListener('click', (e) => {
     toast(recorder.hearing ? 'Takes on: the chosen takes play with the video' : 'Takes off');
   }
   else if (k === 'cues') toggleCues();
+  else if (k === 'recNewer') updateRecording();
   else if (k) toggleFlag(k);
 });
 
@@ -6028,13 +6035,15 @@ async function reopenOnce(media, { ask = false } = {}) {
 // The button in the empty video area that reopens the project's video with one click.
 function offerReopen(media) {
   const b = $('reopenVideo');
-  if (!media && b.dataset.shared && !S.videoFile) return; // offering the shared video instead
+  if (!media && (b.dataset.shared || b.dataset.rec) && !S.videoFile) return; // offering the shared video instead
   delete b.dataset.shared;
+  delete b.dataset.rec;
   b.hidden = !media || !!S.videoFile;
   if (media) { b.textContent = `Reopen ${media.name}`; b.dataset.media = JSON.stringify(media); }
 }
 $('reopenVideo').addEventListener('click', (e) => {
   e.currentTarget.blur();
+  if (e.currentTarget.dataset.rec) { getSharedVideo(JSON.parse(e.currentTarget.dataset.rec), recWatch); return; }
   if (e.currentTarget.dataset.shared) { getSharedVideo(sharedVideo()); return; }
   reopenVideo(JSON.parse(e.currentTarget.dataset.media || 'null'), { ask: true });
 });
@@ -6139,13 +6148,112 @@ async function noteSharedVideo(changed = false) {
   if (shared !== copy || S.videoFile && sv.isShared(info, S.videoFile)) return;
   toast(`The owner sent a new video, ${info.name}. Click to ${h ? 'open' : 'download'} it`, () => (h ? openKept(info, h) : getSharedVideo(info)));
 }
+// ---- a recording file sent through Google Drive: the narrator's side (recdrive.js)
+//
+// The recording file says where its latest version and its video are, in the writer's Drive.
+// The video downloads once, as a shared project's does. New versions are fetched now and
+// then, and offered, never while a take is being recorded.
+const REC_VIDEOS = 'scribecue.recVideos'; // Drive id → { project, recording, opened }, for each copy kept here
+function recVideos() { try { return JSON.parse(localStorage.getItem(REC_VIDEOS)) || {}; } catch { return {}; } }
+function noteRecVideo(info, rec) {
+  const k = recVideos();
+  k[info.id] = { project: rec.project, recording: rec.drive.id, name: info.name, size: info.size, opened: Date.now() };
+  try { localStorage.setItem(REC_VIDEOS, JSON.stringify(k)); } catch { /* blocked */ }
+}
+let recChecked = 0, recChecking = false, recDamaged = false;
+// The video sent with a recording file, in the shape a shared project's has.
+const recVideoInfo = (v) => (v ? sv.videoInfo({ ...v, type: 'video/mp4' }) : null);
+function showRecOffer(info) {
+  const b = $('reopenVideo');
+  if (!info) { if (b.dataset.rec) { delete b.dataset.rec; b.hidden = true; } return; }
+  delete b.dataset.shared;
+  b.dataset.rec = JSON.stringify(info);
+  b.textContent = `Download the video, ${info.name} (${sv.sizeText(info.size)})`;
+  b.dataset.tip = 'The writer sent the video with the recording file. It downloads once, into this browser';
+  b.hidden = !!S.videoFile;
+}
+// Opens the video kept here for a recording, or offers to download it. Resolves to whether
+// it opened.
+async function noteRecordingVideo(r) {
+  const info = recVideoInfo(r.video);
+  const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
+  if (!info || !r.drive || ready) { showRecOffer(null); return !!ready; }
+  const h = await keptVideo(info);
+  if (S.mode !== 'record') return false;
+  // Another video is open, such as the one an earlier version sent: offered, not swapped.
+  if (S.videoFile) {
+    toast(`The writer sent a new video, ${info.name}. Click to ${h ? 'open' : 'download'} it`, () => (h ? openKept(info, h).then(() => noteRecVideo(info, r)) : getSharedVideo(info, r)));
+    return false;
+  }
+  if (h) { await openKept(info, h); noteRecVideo(info, r); return true; }
+  showRecOffer(info);
+  return false;
+}
+// Starts watching the recording just opened for new versions, if it was sent through Drive.
+function watchRecording(r, name) {
+  recWatch = r.drive && r.project ? { project: r.project, version: r.version || 1, drive: r.drive, name } : null;
+  recNewer = null; recDamaged = false; recChecked = 0;
+  updateInd();
+  if (recWatch) checkRecording();
+}
+async function checkRecording() {
+  const at = recWatch;
+  if (!at || recChecking || S.mode !== 'record' || !navigator.onLine) return;
+  if (recorder.active || recorder.checking) return; // never mid-take: the next check catches up
+  recChecking = true;
+  recChecked = Date.now();
+  try {
+    // Gone, refused or offline: carry on with what's here, and try again later.
+    const res = await fetch(videoUrl(at.drive.id), { cache: 'no-store' }).catch(() => null);
+    if (!res?.ok || recWatch !== at) return;
+    let json;
+    try { json = await openSealedRecording(at.drive.key, at.project, await res.arrayBuffer()); } catch {
+      if (!recDamaged) toast('The latest version in the writer’s Google Drive couldn’t be read. Carry on with this one, and tell the writer');
+      recDamaged = true;
+      return;
+    }
+    if (recWatch !== at) return;
+    const step = versionStep(at, json);
+    if (step === 'ended') {
+      recWatch = null;
+      toast('The writer started a new recording file, so this one won’t get new versions. Ask them for the new one');
+    } else if (step === 'newer') {
+      let r;
+      try { r = fromRecordingFile(json); } catch { return; }
+      if (recNewer?.r.version === r.version) return;
+      recNewer = { r, raw: json };
+      updateInd();
+      const n = r.blocks.filter((b) => b.pickup).length;
+      toast(`Version ${r.version} of the recording file is ready${n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : ''}. Click to update. Takes carry over`, updateRecording);
+    }
+  } finally { recChecking = false; }
+}
+// Updates to the newer version waiting, as opening its recording file would.
+async function updateRecording() {
+  const n = recNewer, at = recWatch;
+  if (!n || !at || S.mode !== 'record') return;
+  if (recorder.active) { toast('Finish the take first, then update'); return; }
+  act('Update the recording file');
+  await stopJob();
+  await recorder.close();
+  pushUndo();
+  await enterRecording(n.r, at.name, n.raw);
+  const k = n.r.blocks.filter((b) => b.pickup).length;
+  toast(`Updated to version ${n.r.version}${k ? `. ${k} pickup${k === 1 ? '' : 's'} to record: press P to go to the next` : ''}`);
+  setTimeout(() => noteRecordingVideo(n.r), 2500);
+}
+setInterval(() => { if (recWatch && document.visibilityState === 'visible' && Date.now() - recChecked >= CHECK_EVERY) checkRecording(); }, 30e3);
+window.addEventListener('focus', () => { if (recWatch && Date.now() - recChecked > 30e3) checkRecording(); });
+
 const FETCH_FAILED = {
   gone: 'The video is no longer in the owner’s Google Drive. Ask them to send it again',
   unsupported: 'This browser can’t keep the video. Update it, or use Chrome, Edge, Firefox or Safari',
   refused: 'Google Drive didn’t let the video download. Try again later. If it keeps happening, ask the owner to send it again',
   damaged: 'The video that downloaded doesn’t match the project. Ask the owner to send it again',
 };
-async function getSharedVideo(info) {
+// rec: a recording file's video, sent through Drive (see recVideos), rather than a shared
+// project's.
+async function getSharedVideo(info, rec = null) {
   if (!info) return;
   if (!navigator.storage?.getDirectory) {
     toast('This browser can’t keep the video. Update it, or use Chrome, Edge, Firefox or Safari');
@@ -6157,7 +6265,7 @@ async function getSharedVideo(info) {
   }
   navigator.storage.persist?.().catch(() => {});
   const copy = shared;
-  noteKept(info.id, S.projectId);
+  if (rec) noteRecVideo(info, rec); else noteKept(info.id, S.projectId);
   const ok = await asJob(() => new Promise((resolve) => {
     const w = new Worker(new URL('./sharedvideo-worker.js', import.meta.url), { type: 'module' });
     const total = sv.sizeText(info.size);
@@ -6171,13 +6279,14 @@ async function getSharedVideo(info) {
       else if (m.op === 'stopped') end(false, 'Download stopped. It carries on from there next time');
       else {
         if (m.code === 'damaged') dropKeptVideo(info.id);
-        end(false, FETCH_FAILED[m.code] || 'Couldn’t download the video: the connection dropped. Click Download to carry on');
+        const why = FETCH_FAILED[m.code];
+        end(false, why && rec ? why.replace(/the owner/g, 'the writer').replace(/the project/g, 'the recording file') : why || 'Couldn’t download the video: the connection dropped. Click Download to carry on');
       }
     };
     w.onerror = () => end(false, 'Couldn’t download the video. Try again');
     w.postMessage({ op: 'fetch', url: videoUrl(info.id), key: info.key, info });
-  }), 'Download the shared video');
-  if (!ok || shared !== copy) return;
+  }), rec ? 'Download the recording’s video' : 'Download the shared video');
+  if (!ok || shared !== copy || rec && (S.mode !== 'record' || recWatch && recWatch.project !== rec.project)) return;
   const h = await keptVideo(info);
   if (!h) return toast('Couldn’t download the video. Try again');
   if (!S.videoFile || !sv.isShared(info, S.videoFile)) await openKept(info, h);
@@ -7488,8 +7597,10 @@ async function openRecording(file) {
   const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
   if (r.edited) toast(`${file.name} was changed outside Scribecue. Whoever sent it will see that when they check the narration`);
   else toast(`Record mode: ${file.name} (${plural(S.cues.length)}). ` + (ready || !r.media ? 'Select a block and press Enter to record it'
-    : `Now open the video, ${r.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`));
-  if (r.media && !ready) reopenVideo(r.media, { ask: true });
+    : r.video && r.drive ? 'Download the video first, then select a block and press Enter to record it'
+      : `Now open the video, ${r.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`));
+  if (r.video && r.drive && !ready) noteRecordingVideo(r);
+  else if (r.media && !ready) reopenVideo(r.media, { ask: true });
 }
 // The recording that's open is remembered, so a reload comes back to it, still locked.
 const REC_OPEN = 'scribecue.recOpen';
@@ -7522,6 +7633,7 @@ async function enterRecording(r, name, raw = null) {
   projectSaved(name);
   await recorder.open(r, raw);
   $('exportPickups').hidden = !recorder.pickups;
+  watchRecording(r, name);
   // Takes may be in the browser's storage, so ask it not to clear them to free up space.
   keepStorage();
 }
@@ -7570,6 +7682,8 @@ async function endRecording() {
   if (S.mode !== 'record') return;
   act('Close the recording');
   try { localStorage.removeItem(REC_OPEN); } catch { /* ignore */ }
+  recWatch = null; recNewer = null;
+  showRecOffer(null);
   await recorder.close();
   undoStack.length = 0;
   redoStack.length = 0;
@@ -10146,7 +10260,8 @@ try { reRec = JSON.parse(localStorage.getItem(REC_OPEN)); } catch { /* ignore */
 if (reRec) {
   enterRecording(reRec, reRec.name, reRec.raw || null);
   toast(`Back in Record mode: ${reRec.name}`);
-  if (reRec.media) reopenVideo(reRec.media).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.media.name}`); });
+  if (reRec.video && reRec.drive) noteRecordingVideo(reRec).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.video.name}`); });
+  else if (reRec.media) reopenVideo(reRec.media).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.media.name}`); });
 } else if (restored) {
   select(S.cues[0]?.id ?? null, { seek: false });
   toast(`Restored ${plural(restored)} from autosave`);
