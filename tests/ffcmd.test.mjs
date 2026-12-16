@@ -46,7 +46,7 @@ test('the extended video command uses the filter file and suits the container', 
   assert.match(extendedCommand({ video: 'a.webm', mix: 'm.wav', filter: 'p.txt', out: 'o.webm' }), /libvpx-vp9.*libopus/);
 });
 
-import { burnFilter, burnCommand, burnHeights, burnHeight, ffRate, plainName } from '../app/js/ffcmd.js';
+import { burnFilter, burnCommand, burnHeights, burnHeight, ffRate, plainName, narratorJob } from '../app/js/ffcmd.js';
 
 test('burn in: smaller first, then the timecode, then the script, as the server does', () => {
   const vf = burnFilter({ subs: true, timecode: true, size: 'l', bg: 'none', pos: 'top', height: 720 }, '25/1', 'Film.srt');
@@ -127,4 +127,13 @@ test('burn in: only resolutions that make the video smaller are offered', () => 
   assert.equal(burnHeight(720, 1080), 720);
   assert.equal(burnHeight(1080, 1080), 0, 'the same size is the original');
   assert.equal(burnHeight(720, 576), 0);
+});
+
+test('a narrator’s copy is only smaller, as ffmpeg in Docker makes it', () => {
+  const cmd = burnCommand({ video: 'Film.mov', out: 'Film - narrator.mp4', opts: narratorJob(720), rate: '25/1' });
+  assert.match(cmd, /-vf "scale=-2:min\(720\\,trunc\(ih\/2\)\*2\),format=yuv420p"/);
+  assert.match(cmd, / -crf 26 /);
+  assert.match(cmd, / -b:a 192k /);
+  assert.doesNotMatch(cmd, /subtitles|drawtext/);
+  assert.match(burnCommand({ video: 'a.mp4', srt: 'a.srt', out: 'b.mp4', opts: { subs: true }, rate: '25/1' }), / -crf 20 /, 'a burnt-in copy is as before');
 });

@@ -53,7 +53,7 @@ import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
 import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
-import { sealRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT } from './recdrive.js';
+import { sealRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT } from './recdrive.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -70,7 +70,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -4815,7 +4815,8 @@ function ffPut(path, blob, progress) {
   });
 }
 // Starts a job whose files have all gone, follows it to the end, and saves what it made.
-async function ffResult(id, progress) {
+// Starts a job whose files have all gone, and waits for ffmpeg to finish it.
+async function ffRun(id, progress) {
   await ffCall('POST', `jobs/${id}/start`);
   for (;;) {
     const j = await ffCall('GET', `jobs/${id}`);
@@ -4824,6 +4825,9 @@ async function ffResult(id, progress) {
     if (j.state === 'done') break;
     await new Promise((ok) => setTimeout(ok, 500));
   }
+}
+async function ffResult(id, progress) {
+  await ffRun(id, progress);
   // ffmpeg sends the file with its name, and deletes it once it has gone.
   const a = document.createElement('a');
   a.href = `ffmpeg/jobs/${id}/result`;
@@ -6948,6 +6952,10 @@ function askRecordingFile() {
   $('recFileDriveRow').hidden = !canShareVideo() || !canDrive();
   $('recFileDrive').setAttribute('aria-pressed', String(!!S.recording?.drive && driveOn() && canProjects()));
   $('recFileDriveStop').hidden = !S.recording?.drive;
+  setSmall(true);
+  chosenCopy = null;
+  recFfmpeg = undefined;
+  ffmpegBurns().then((can) => { recFfmpeg = !!can; if (recFileDlg.open) showDriveNote(); });
   showRecordingVersion();
   recFileDlg.showModal();
   $('recFileStart').select();
@@ -6974,13 +6982,125 @@ function showDriveNote() {
   if (pressed('recFileDrive')) {
     const plan = sendPlan({ last, fresh: pressed('recFileFresh'), open: openVideo() });
     if (plan.error) text = `Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}. It’s sent with the recording file.`;
-    else if (plan.video === 'send' && plan.drops) text = `Sends ${S.videoFile.name} (${sv.sizeText(S.videoFile.size)}) in place of ${plan.drops.name}. Narrators are asked to download it.`;
-    else if (plan.video === 'send') text = `Sends the video first (${sv.sizeText(S.videoFile.size)}). Send the narrator the recording file once: later versions reach them by themselves.`;
+    else if (plan.video === 'send' && plan.drops) text = `Sends ${S.videoFile.name} in place of ${plan.drops.name}. Narrators are asked to download it.`;
+    else if (plan.video === 'send') text = 'Sends the video first. Send the narrator the recording file once: later versions reach them by themselves.';
     else if (plan.drive.id) text = 'Narrators with the recording file get this version by themselves.';
     else text = 'A new recording file: send it to the narrator. Narrators of the old one are told it’s ended.';
   } else if (last?.drive) text = 'Narrators with the recording file won’t get this version by themselves. Send it to them.';
   note.textContent = text;
   note.hidden = !text || $('recFileDriveRow').hidden;
+  showSmall();
+}
+// ---- the video for the narrator: as it is, or a smaller copy (recdrive.js, smallerOffer)
+let recFfmpeg; // whether ffmpeg in Docker can make the copy: undefined until it says
+let chosenCopy = null; // { file, duration }: a copy made with ffmpeg of the writer's own, checked
+const offerFor = () => (S.videoFile && S.hasVideo ? smallerOffer({ height: video.videoHeight, size: S.videoFile.size, duration: duration() }) : null);
+function setSmall(on) {
+  $('recFileSmall').setAttribute('aria-pressed', String(on));
+  $('recFileAsIs').setAttribute('aria-pressed', String(!on));
+}
+// What will be sent, when a video is: the smaller copy is offered only when it's worth it.
+// Returns null (as it is), 'docker' (ffmpeg in Docker makes it) or 'chosen' (made by hand).
+function smallWanted() {
+  const plan = sendPlan({ last: S.recording, fresh: pressed('recFileFresh'), open: openVideo() });
+  if (!pressed('recFileDrive') || $('recFileDriveRow').hidden || plan.error || plan.video !== 'send' || !offerFor() || !pressed('recFileSmall')) return null;
+  return recFfmpeg ? 'docker' : 'chosen';
+}
+function showSmall() {
+  const plan = sendPlan({ last: S.recording, fresh: pressed('recFileFresh'), open: openVideo() });
+  const offer = !plan.error && plan.video === 'send' && pressed('recFileDrive') && !$('recFileDriveRow').hidden ? offerFor() : null;
+  $('recFileSmallRow').hidden = !offer;
+  if (!offer) return;
+  const size = sv.sizeText(S.videoFile.size), small = pressed('recFileSmall');
+  const about = offer.estimate ? `About ${sv.sizeText(offer.estimate)} instead of ${size}.` : `Smaller than ${size}.`;
+  const how = recFfmpeg === undefined ? '' : recFfmpeg ? ' ffmpeg in Docker makes it first, which can take a while for a long film.' : '';
+  $('recFileSmallNote').textContent = !small ? `${size}.`
+    : chosenCopy ? `Sends ${chosenCopy.file.name}, ${sv.sizeText(chosenCopy.file.size)}. It’s as long as the video.` : about + how;
+  const cmds = small && recFfmpeg === false;
+  $('recFileSmallCmds').hidden = !cmds;
+  if (cmds) $('recFileCmd').textContent = burnCommand({ video: S.videoFile.name, out: copyName(S.videoFile.name), opts: narratorJob(SMALL_HEIGHT), rate: ffRate(S.fps), track: S.track || 0 });
+}
+$('recFileSmall').addEventListener('click', () => { setSmall(true); showSmall(); });
+$('recFileAsIs').addEventListener('click', () => { setSmall(false); showSmall(); });
+$('recFileCmdCopy').addEventListener('click', async () => toast(await copyText($('recFileCmd').textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
+$('recFileChoose').addEventListener('click', () => {
+  const pick = document.createElement('input');
+  pick.type = 'file';
+  pick.accept = 'video/*,.mp4,.mov,.mkv,.webm,.m4v';
+  pick.addEventListener('change', async () => {
+    const f = pick.files?.[0];
+    if (!f) return;
+    const d = await fileDuration(f);
+    if (!sameLength(d, duration())) return toast(`${f.name} is a different length from the video, so the narration would be out of sync. Make the copy again, or send the video as it is`);
+    chosenCopy = { file: f, duration: d };
+    showSmall();
+  });
+  pick.click();
+});
+// How long a video file is, from its details, without opening it in the player. NaN if the
+// browser can't tell.
+function fileDuration(f) {
+  return new Promise((ok) => {
+    const v = document.createElement('video'), url = URL.createObjectURL(f);
+    let done = false;
+    const end = (d) => { if (done) return; done = true; URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); ok(d); };
+    v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = () => end(v.duration);
+    v.onerror = () => end(NaN);
+    setTimeout(() => end(NaN), 15000);
+    v.src = url;
+  });
+}
+// ffmpeg in Docker makes the narrator's copy, which is kept in the browser's own storage until
+// it's sent. Run inside a job. Resolves to { file, duration, remove }, or null after saying why.
+const COPIES = 'narrator-copies';
+async function makeNarratorCopy(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!FF_VIDEOS.includes(ext)) { toast(`ffmpeg can make a smaller copy of an MP4, MOV, MKV or WebM video, not a .${ext} file. Choose As it is`); return null; }
+  let stopped = false, dir = null;
+  const name = copyName(file.name), gb = sv.sizeText;
+  const show = (f, text) => { if (stopped) throw stopped$(); jobBar.value = f; jobText.textContent = text; jobBox.hidden = false; };
+  const stopped$ = () => Object.assign(new Error('stopped'), { stopped: true });
+  videoRun = { abort: () => { stopped = true; ffXhr?.abort(); if (ffJob) fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); } };
+  try {
+    if (ffJob) throw new Error('ffmpeg is still making another file. Wait for it, then try again');
+    // Copies left from a send that stopped part way go first.
+    const root = await navigator.storage.getDirectory();
+    await root.removeEntry(COPIES, { recursive: true }).catch(() => {});
+    dir = await root.getDirectoryHandle(COPIES, { create: true });
+    const { id } = await ffCall('POST', 'jobs', { burn: narratorJob(SMALL_HEIGHT), video: ext, track: S.track || 0, name: name.replace(/\.mp4$/, '') });
+    ffJob = id;
+    await ffPut(`jobs/${id}/video`, file, (f) => show(0.2 * f, `Sending the video to ffmpeg: ${gb(f * file.size)} of ${gb(file.size)}`));
+    await ffRun(id, (f) => show(0.2 + 0.7 * f, `Making the smaller copy: ${Math.round(f * 100)}%`));
+    const r = await fetch(`ffmpeg/jobs/${id}/result`);
+    if (!r.ok || !r.body) throw new Error(`ffmpeg answered ${r.status}`);
+    const total = Number(r.headers.get('content-length')) || 0;
+    let got = 0, shown = 0;
+    // Progress a few times a second, not for every piece: a long film comes in thousands.
+    const count = new TransformStream({ transform(chunk, c) {
+      got += chunk.length;
+      if (stopped) throw stopped$();
+      const now = performance.now();
+      if (total && now - shown > 250) { shown = now; show(0.9 + 0.1 * (got / total), `Fetching the smaller copy: ${gb(got)} of ${gb(total)}`); }
+      c.enqueue(chunk);
+    } });
+    const fh = await dir.getFileHandle(name, { create: true });
+    await r.body.pipeThrough(count).pipeTo(await fh.createWritable());
+    ffJob = null;
+    const copy = await fh.getFile(), d = await fileDuration(copy);
+    const remove = () => root.removeEntry(COPIES, { recursive: true }).catch(() => {});
+    if (!sameLength(d, duration())) {
+      await remove();
+      toast('The smaller copy came out a different length from the video, so the narration would be out of sync. Nothing was sent. Choose As it is');
+      return null;
+    }
+    return { file: copy, duration: d, remove };
+  } catch (e) {
+    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
+    if (dir) navigator.storage.getDirectory().then((root) => root.removeEntry(COPIES, { recursive: true })).catch(() => {});
+    toast(e.stopped || stopped ? 'Stopped making the smaller copy. Nothing was sent' : `Couldn’t make the smaller copy: ${e.message}. Nothing was sent`);
+    return null;
+  } finally { videoRun = null; }
 }
 $('recFileDrive').addEventListener('click', (e) => {
   if (!pressed('recFileDrive') && (!driveOn() || !canProjects())) {
@@ -7010,7 +7130,7 @@ $('recFileDriveStop').addEventListener('click', async () => {
 // not, with nothing left behind in Drive. moved: the file in Drive was gone, so this is a new
 // one, which the narrator needs by hand.
 let sendingRecording = false;
-async function sendRecordingVersion({ project, fresh, make }) {
+async function sendRecordingVersion({ project, fresh, make, small = null, chosen = null }) {
   const file = S.videoFile, last = S.recording;
   const plan = sendPlan({ last, fresh, open: openVideo() });
   if (plan.error) { toast(`Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}. It’s sent with the recording file`); return null; }
@@ -7019,12 +7139,18 @@ async function sendRecordingVersion({ project, fresh, make }) {
   sendingRecording = true;
   try {
     return (await asJob(async () => {
-      let video = last?.video || null;
+      let video = last?.video || null, source = plan.video === 'keep' ? last?.source || null : null;
       const made = [];
       if (plan.video === 'send') {
-        const up = await sealAndSend(file);
+        // A smaller copy, made now or by hand, in place of the video.
+        const copy = small === 'docker' ? await makeNarratorCopy(file) : small === 'chosen' ? chosen : null;
+        if (small && !copy) return null;
+        const out = copy?.file || file;
+        let up;
+        try { up = await sealAndSend(out); } finally { copy?.remove?.(); }
         if (!up) return null;
-        video = sentVideo({ ...up, file, duration: S.videoFile === file && S.hasVideo ? duration() : null });
+        video = sentVideo({ ...up, file: out, duration: copy ? copy.duration : S.videoFile === file && S.hasVideo ? duration() : null });
+        if (copy) source = { name: file.name, size: file.size };
         made.push(video.id);
       }
       jobText.textContent = 'Sending the recording file'; jobBar.value = 1; jobBox.hidden = false;
@@ -7048,7 +7174,7 @@ async function sendRecordingVersion({ project, fresh, make }) {
       }
       if (plan.drops) deleteVideo(plan.drops.id).catch(() => {});
       if (plan.ends && last?.id) sealRecording(plan.ends.key, last.id, endedNote(last.id)).then((b) => writeRecordingFile(plan.ends.id, b)).catch(() => {});
-      return { file: json, drive, video, moved };
+      return { file: json, drive, video, moved, source };
     }, 'Send a recording file through Google Drive')) || null;
   } finally { sendingRecording = false; }
 }
@@ -7083,8 +7209,11 @@ async function saveRecordingFile(sure = false) {
   // Through Google Drive: nothing is saved, and the version isn't used, unless it's sent.
   let file, via = null;
   if (pressed('recFileDrive') && !$('recFileDriveRow').hidden) {
+    if (recFfmpeg === undefined) recFfmpeg = !!(await ffmpegBurns());
+    const small = smallWanted();
+    if (small === 'chosen' && !chosenCopy) return toast('Make the smaller copy with the command, then choose it. Or choose As it is');
     recFileDlg.close();
-    via = await sendRecordingVersion({ project: rid, fresh, make });
+    via = await sendRecordingVersion({ project: rid, fresh, make, small, chosen: chosenCopy });
     if (!via) return;
     // Another project opened while it was sending: what was made for this one goes.
     if (S.projectId !== pid) {
@@ -7102,6 +7231,7 @@ async function saveRecordingFile(sure = false) {
   S.recording = {
     id: rid, version, grace, sent: file.blocks.map(({ start: s, end, text }) => ({ start: s, end, text })),
     ...(file.drive ? { drive: file.drive } : {}), ...(file.video ? { video: file.video } : {}),
+    ...(via ? (via.source ? { source: via.source } : {}) : file.video && last?.source ? { source: last.source } : {}),
   };
   changed();
   const name = `${baseName()}${RECORDING_EXT}`;
