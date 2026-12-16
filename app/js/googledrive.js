@@ -346,6 +346,11 @@ export async function uploadVideo({ name, sealedSize, count, send, progress = ()
     progress(end + 1);
   }
   if (!id) throw new SyncError('drive', 'Google Drive didn’t finish the upload');
+  await anyoneMayRead(id, signal);
+  return id;
+}
+// Lets anyone with a file's id read it. A refusal deletes the file: it's no use unshared.
+async function anyoneMayRead(id, signal) {
   try {
     await drive(`${API}/${encodeURIComponent(id)}/permissions?fields=id`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
   } catch (e) {
@@ -353,7 +358,27 @@ export async function uploadVideo({ name, sealedSize, count, send, progress = ()
     if (e.code === 'drive') throw new SyncError('anyone', 'your Google account doesn’t allow sharing files with anyone who has the link');
     throw e;
   }
+}
+
+// ---- recording files sent through Drive (recdrive.js)
+//
+// The latest version of a recording file, sealed, in the Scribecue folder. Made empty first,
+// so its id can go in the recording file, then written. Each version is written over it, so
+// the id and who may read it stay the same.
+
+// A new, empty file for a recording, readable by anyone with its id. Resolves to the id.
+export async function newRecordingFile(name) {
+  const meta = { name, parents: [await folderId()], mimeType: 'application/octet-stream', appProperties: { [MARK.key]: 'recording' } };
+  const r = await drive(`${API}?fields=id`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meta) });
+  const { id } = await r.json();
+  if (!id) throw new SyncError('drive', 'Google Drive didn’t make the file');
+  await anyoneMayRead(id);
   return id;
+}
+// Writes a version over a recording's file. Fails with the code 'gone' when this Google
+// account can't reach it: deleted, or made by another account.
+export async function writeRecordingFile(id, bytes) {
+  await drive(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/octet-stream' }, body: bytes });
 }
 
 // How much room is left in this Google account's storage: { limit, usage } in bytes, with
@@ -368,7 +393,7 @@ export async function driveSpace() {
   return { limit: n(q.limit), usage: n(q.usage) ?? 0 };
 }
 
-// Deletes a shared video from Drive. One that's gone already is fine.
+// Deletes a shared video, or a recording's file, from Drive. One that's gone already is fine.
 export async function deleteVideo(id) {
   try { await drive(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch (e) { if (e.code !== 'gone') throw e; }
 }
