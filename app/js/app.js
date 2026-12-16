@@ -51,8 +51,9 @@ import { initReminder } from './reminder.js';
 import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, leavesDrawer, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
-import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace } from './googledrive.js';
+import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
+import { sealRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT } from './recdrive.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -6195,39 +6196,44 @@ async function sendSharedVideo() {
   if (!file) { toast(`Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`); return; }
   if (!driveOn() || !canProjects()) { toast('Connect Google Drive first. The video is kept there'); return; }
   if (old && sv.isShared(old, file)) { toast('Others already get this video'); return; }
+  sendingVideo = true; shareUi?.update();
+  const sent = await asJob(() => sealAndSend(file), 'Send the shared video');
+  sendingVideo = false;
+  let driveId = sent?.id || '';
+  const key = sent?.key;
+  if (driveId && shared !== copy) { deleteVideo(driveId).catch(() => {}); driveId = ''; }
+  if (driveId) {
+    copy.setVideo(JSON.stringify(sv.videoInfo({ id: driveId, key, name: file.name, size: file.size, type: file.type, duration: S.videoFile === file && S.hasVideo ? duration() : null })));
+    if (old) deleteVideo(old.id).catch(() => {});
+    toast(`Sent ${file.name}. Others can download it when they open the project`);
+  }
+  shareUi?.update();
+}
+// Seals a video and sends it to the Scribecue folder in Google Drive, with progress and Stop
+// in the job box. Run inside asJob. Resolves to { id, key }, or null after saying why not.
+async function sealAndSend(file) {
   const key = sv.newKey(), size = file.size, sealedSize = sv.sealedSize(size), count = sv.uploadCount(size);
   // Room in the owner's Drive, before uploading anything. Not known: try, and Drive says.
   const room = sv.driveRoom(sealedSize, await driveSpace().catch(() => null));
-  if (!room.ok) { toast(sv.fullText(sealedSize, room.free)); return; }
+  if (!room.ok) { toast(sv.fullText(sealedSize, room.free)); return null; }
   const w = new Worker(new URL('./sharedvideo-worker.js', import.meta.url), { type: 'module' });
   const waiting = new Map();
   w.onmessage = ({ data: m }) => { waiting.get(m.n)?.(m); waiting.delete(m.n); };
   const send = (n, to) => new Promise((ok) => { waiting.set(n, ok); w.postMessage({ op: 'put', file, key, n, ...to }); });
   const ctl = new AbortController();
-  let driveId = '';
-  sendingVideo = true; shareUi?.update();
-  await asJob(async () => {
-    videoRun = { abort: () => { ctl.abort(); w.terminate(); for (const ok of waiting.values()) ok({ status: 0 }); waiting.clear(); } };
-    const total = sv.sizeText(size);
-    const show = (sent) => { jobBar.value = sent / sealedSize; jobText.textContent = `Sending the video: ${Math.floor((100 * sent) / sealedSize)}% of ${total}`; jobBox.hidden = false; };
-    show(0);
-    try {
-      driveId = await uploadVideo({ name: sv.cleanName(file.name) + sv.EXT, sealedSize, count, send, sizes: (n) => sv.uploadPieces(n, size), progress: show, signal: ctl.signal });
-    } catch (e) {
-      toast(e.name === 'AbortError' ? 'Stopped sending the video'
-        : e.code === 'unreadable' ? `Couldn’t read ${file.name}. Open it again, then try again`
-          : e.code === 'full' ? sv.fullText(sealedSize, null)
-          : `Couldn’t send the video: ${e.message}`);
-    } finally { videoRun = null; w.terminate(); for (const ok of waiting.values()) ok({ status: 0 }); }
-  }, 'Send the shared video');
-  sendingVideo = false;
-  if (driveId && shared !== copy) { deleteVideo(driveId).catch(() => {}); driveId = ''; }
-  if (driveId) {
-    copy.setVideo(JSON.stringify(sv.videoInfo({ id: driveId, key, name: file.name, size, type: file.type, duration: S.videoFile === file && S.hasVideo ? duration() : null })));
-    if (old) deleteVideo(old.id).catch(() => {});
-    toast(`Sent ${file.name}. Others can download it when they open the project`);
-  }
-  shareUi?.update();
+  videoRun = { abort: () => { ctl.abort(); w.terminate(); for (const ok of waiting.values()) ok({ status: 0 }); waiting.clear(); } };
+  const total = sv.sizeText(size);
+  const show = (sent) => { jobBar.value = sent / sealedSize; jobText.textContent = `Sending the video: ${Math.floor((100 * sent) / sealedSize)}% of ${total}`; jobBox.hidden = false; };
+  show(0);
+  try {
+    return { id: await uploadVideo({ name: sv.cleanName(file.name) + sv.EXT, sealedSize, count, send, sizes: (n) => sv.uploadPieces(n, size), progress: show, signal: ctl.signal }), key };
+  } catch (e) {
+    toast(e.name === 'AbortError' ? 'Stopped sending the video'
+      : e.code === 'unreadable' ? `Couldn’t read ${file.name}. Open it again, then try again`
+        : e.code === 'full' ? sv.fullText(sealedSize, null)
+        : `Couldn’t send the video: ${e.message}`);
+    return null;
+  } finally { videoRun = null; w.terminate(); for (const ok of waiting.values()) ok({ status: 0 }); }
 }
 async function takeOutSharedVideo() {
   const info = sharedVideo();
@@ -6937,6 +6943,11 @@ function askRecordingFile() {
   $('recFileFps').textContent = String(S.fps);
   $('recFileFresh').setAttribute('aria-pressed', 'false');
   $('recFileFreshRow').hidden = !S.recording?.id;
+  // Sending through Google Drive: offered wherever the video could be shared, and on again
+  // for a project already sent that way.
+  $('recFileDriveRow').hidden = !canShareVideo() || !canDrive();
+  $('recFileDrive').setAttribute('aria-pressed', String(!!S.recording?.drive && driveOn() && canProjects()));
+  $('recFileDriveStop').hidden = !S.recording?.drive;
   showRecordingVersion();
   recFileDlg.showModal();
   $('recFileStart').select();
@@ -6952,6 +6963,94 @@ function showRecordingVersion() {
     ? `Version 1 of a new recording file. ${asks ? `${asks} ` : ''}Takes of the earlier versions don’t carry over: the narrator starts a new session. It can’t be undone.`
     : v > 1 ? `Version ${v}. ` + (asks ? `${asks} Takes of the other blocks carry over.` : 'It asks for no pickups. Takes carry over.') : asks;
   $('recFileVersion').hidden = !$('recFileVersion').textContent;
+  showDriveNote();
+}
+const pressed = (id) => $(id).getAttribute('aria-pressed') === 'true';
+const openVideo = () => (S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size } : null);
+// What sending through Drive will do this time, under its button.
+function showDriveNote() {
+  const note = $('recFileDriveNote'), last = S.recording;
+  let text = '';
+  if (pressed('recFileDrive')) {
+    const plan = sendPlan({ last, fresh: pressed('recFileFresh'), open: openVideo() });
+    if (plan.error) text = `Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}. It’s sent with the recording file.`;
+    else if (plan.video === 'send' && plan.drops) text = `Sends ${S.videoFile.name} (${sv.sizeText(S.videoFile.size)}) in place of ${plan.drops.name}. Narrators are asked to download it.`;
+    else if (plan.video === 'send') text = `Sends the video first (${sv.sizeText(S.videoFile.size)}). Send the narrator the recording file once: later versions reach them by themselves.`;
+    else if (plan.drive.id) text = 'Narrators with the recording file get this version by themselves.';
+    else text = 'A new recording file: send it to the narrator. Narrators of the old one are told it’s ended.';
+  } else if (last?.drive) text = 'Narrators with the recording file won’t get this version by themselves. Send it to them.';
+  note.textContent = text;
+  note.hidden = !text || $('recFileDriveRow').hidden;
+}
+$('recFileDrive').addEventListener('click', (e) => {
+  if (!pressed('recFileDrive') && (!driveOn() || !canProjects())) {
+    toast('Connect Google Drive first, in Settings → Google Drive. The video and the recording file are kept there');
+    return;
+  }
+  e.currentTarget.setAttribute('aria-pressed', String(!pressed('recFileDrive')));
+  showDriveNote();
+});
+$('recFileDriveStop').addEventListener('click', async () => {
+  const r = S.recording;
+  if (!r?.drive) return;
+  if (!confirm('Stop sending this recording file through Google Drive? The video and the recording file are deleted from your Drive. Narrators keep what they have, but get no more versions.')) return;
+  const { drive, video, ...kept } = r;
+  S.recording = kept;
+  changed();
+  $('recFileDrive').setAttribute('aria-pressed', 'false');
+  $('recFileDriveStop').hidden = true;
+  showDriveNote();
+  const gone = await Promise.allSettled([deleteVideo(drive.id), ...(video ? [deleteVideo(video.id)] : [])]);
+  toast(gone.every((g) => g.status === 'fulfilled') ? 'Stopped sending. The video and the recording file are deleted from your Google Drive'
+    : 'Stopped sending. Delete the video and the recording file from the Scribecue folder in your Google Drive too');
+});
+// Sends a version through Google Drive, with progress in the job box: the video first, if it
+// isn't there yet, then the recording file. make(fields) is the recording file with the
+// Drive fields given. Resolves to { file, drive, video, moved }, or null after saying why
+// not, with nothing left behind in Drive. moved: the file in Drive was gone, so this is a new
+// one, which the narrator needs by hand.
+let sendingRecording = false;
+async function sendRecordingVersion({ project, fresh, make }) {
+  const file = S.videoFile, last = S.recording;
+  const plan = sendPlan({ last, fresh, open: openVideo() });
+  if (plan.error) { toast(`Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}. It’s sent with the recording file`); return null; }
+  if (!driveOn() || !canProjects()) { toast('Connect Google Drive first, in Settings → Google Drive'); return null; }
+  if (sendingRecording) { toast('A recording file is still being sent. Wait for it to finish'); return null; }
+  sendingRecording = true;
+  try {
+    return (await asJob(async () => {
+      let video = last?.video || null;
+      const made = [];
+      if (plan.video === 'send') {
+        const up = await sealAndSend(file);
+        if (!up) return null;
+        video = sentVideo({ ...up, file, duration: S.videoFile === file && S.hasVideo ? duration() : null });
+        made.push(video.id);
+      }
+      jobText.textContent = 'Sending the recording file'; jobBar.value = 1; jobBox.hidden = false;
+      const name = `${baseName()}${REC_DRIVE_EXT}`;
+      let drive = plan.drive, moved = false, json;
+      const create = async (key) => { const id = await newRecordingFile(name); made.push(id); return { id, key }; };
+      try {
+        if (!drive.id) drive = await create(drive.key);
+        json = make({ drive, video });
+        try { await writeRecordingFile(drive.id, await sealRecording(drive.key, project, json)); } catch (e) {
+          // Deleted from Drive, or made by another Google account: a new one, sent by hand.
+          if (e.code !== 'gone' || made.includes(drive.id)) throw e;
+          drive = await create(sv.newKey()); moved = true;
+          json = make({ drive, video });
+          await writeRecordingFile(drive.id, await sealRecording(drive.key, project, json));
+        }
+      } catch (e) {
+        for (const id of made) deleteVideo(id).catch(() => {});
+        toast(`Couldn’t send the recording file: ${e.message}. Nothing was saved`);
+        return null;
+      }
+      if (plan.drops) deleteVideo(plan.drops.id).catch(() => {});
+      if (plan.ends && last?.id) sealRecording(plan.ends.key, last.id, endedNote(last.id)).then((b) => writeRecordingFile(plan.ends.id, b)).catch(() => {});
+      return { file: json, drive, video, moved };
+    }, 'Send a recording file through Google Drive')) || null;
+  } finally { sendingRecording = false; }
 }
 $('recFileFresh').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'));
@@ -6962,7 +7061,7 @@ $('recFileFresh').addEventListener('click', (e) => {
 function narratorBlocks() {
   return S.cues.map((c) => (isExt(c) && spoken(c.text) ? { ...c, extended: true } : c));
 }
-function saveRecordingFile(sure = false) {
+async function saveRecordingFile(sure = false) {
   const start = readTime($('recFileStart').value.trim());
   if (start == null || !(start >= 0)) return toast('That isn’t a timecode. Type it like 00:00:00:00');
   // Starting over can't be undone for the narrator, so it's spelled out first.
@@ -6978,9 +7077,32 @@ function saveRecordingFile(sure = false) {
   const grace = readGrace(Number($('recFileGrace').value));
   try { localStorage.setItem('scribecue.recGrace', String(grace)); } catch { /* ignore */ }
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
-  const { id: rid, version, sent } = nextRecording(S.recording, $('recFileFresh').getAttribute('aria-pressed') === 'true');
-  const file = toRecordingFile({ app: VERSION, blocks: narratorBlocks(), media: m, start, fps: S.fps, grace, project: rid, version, sent });
-  S.recording = { id: rid, version, grace, sent: file.blocks.map(({ start: s, end, text }) => ({ start: s, end, text })) };
+  const fresh = pressed('recFileFresh'), last = S.recording, pid = S.projectId, blocks = narratorBlocks();
+  const { id: rid, version, sent } = nextRecording(last, fresh);
+  const make = (fields = {}) => toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: rid, version, sent, ...fields });
+  // Through Google Drive: nothing is saved, and the version isn't used, unless it's sent.
+  let file, via = null;
+  if (pressed('recFileDrive') && !$('recFileDriveRow').hidden) {
+    recFileDlg.close();
+    via = await sendRecordingVersion({ project: rid, fresh, make });
+    if (!via) return;
+    // Another project opened while it was sending: what was made for this one goes.
+    if (S.projectId !== pid) {
+      if (via.drive.id !== last?.drive?.id) deleteVideo(via.drive.id).catch(() => {});
+      if (via.video && via.video.id !== last?.video?.id) deleteVideo(via.video.id).catch(() => {});
+      toast('Another project was opened while the recording file was being sent, so it wasn’t saved. Open the project again, then try again');
+      return;
+    }
+    file = via.file;
+  } else {
+    // Sent through Drive before, but not this time: the next version can be, to the same place.
+    const before = !fresh && last?.drive ? { drive: last.drive, ...(last.video ? { video: last.video } : {}) } : {};
+    file = make(before);
+  }
+  S.recording = {
+    id: rid, version, grace, sent: file.blocks.map(({ start: s, end, text }) => ({ start: s, end, text })),
+    ...(file.drive ? { drive: file.drive } : {}), ...(file.video ? { video: file.video } : {}),
+  };
   changed();
   const name = `${baseName()}${RECORDING_EXT}`;
   const a = document.createElement('a');
@@ -6989,8 +7111,11 @@ function saveRecordingFile(sure = false) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   recFileDlg.close();
-  const asked = file.blocks.filter((b) => b.pickup).length;
-  toast(`Saved ${name}: version ${version}, ${file.blocks.length} blocks${asked ? `, ${asked} pickup${asked === 1 ? '' : 's'}` : ''}` + (m ? '' : '. Open the video first next time, so it can check the narrator has the right copy'));
+  const asked = file.blocks.filter((b) => b.pickup).length, picks = asked ? `, ${asked} pickup${asked === 1 ? '' : 's'}` : '';
+  if (via?.moved) toast(`Sent version ${version} through Google Drive, as a new recording file: the one there was gone. Send ${name} to the narrator`);
+  else if (via && (!last?.drive || fresh)) toast(`Sent version ${version} through Google Drive${picks}, and saved ${name}. Send it to the narrator: later versions reach them by themselves`);
+  else if (via) toast(`Sent version ${version} through Google Drive${picks}. Narrators get it next time Scribecue checks. ${name} is saved too, as a spare`);
+  else toast(`Saved ${name}: version ${version}, ${file.blocks.length} blocks${picks}` + (m ? '' : '. Open the video first next time, so it can check the narrator has the right copy'));
 }
 $('recFileGo').addEventListener('click', () => saveRecordingFile());
 $('recFileCancel').addEventListener('click', () => recFileDlg.close());

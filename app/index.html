@@ -495,6 +495,8 @@ docker compose up -d --build</code></pre>
     <p class="dim small" id="recFileGraceNote">How far a take may run past its block before it's marked to fix. It never runs into the next block.</p>
     <p id="recFileVersion" hidden></p>
     <p id="recFileFreshRow" hidden><button id="recFileFresh" aria-pressed="false" data-tip="Start again at version 1, for example after test files. Takes of the earlier versions don’t carry over, and no blocks are asked for as pickups unless you marked them. It can’t be undone">Start a new recording file</button></p>
+    <p id="recFileDriveRow" hidden><button id="recFileDrive" aria-pressed="false" data-tip="Keeps the video and this recording file in your Google Drive, encrypted. Send the narrator the file once: the video downloads from it, and later versions reach them by themselves. Anyone with the file can do the same">Send through Google Drive</button> <button id="recFileDriveStop" hidden data-tip="Deletes the video and the recording file from your Google Drive. Narrators keep what they have, but get no more versions">Stop sending</button></p>
+    <p class="dim small" id="recFileDriveNote" hidden></p>
     <div class="updbtns"><button id="recFileCancel">Cancel</button><button id="recFileGo" class="hl">Save the file</button></div>
   </dialog>
 

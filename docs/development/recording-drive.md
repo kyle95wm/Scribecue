@@ -140,19 +140,21 @@ narrator gets it next time Scribecue checks."
 
 - **Recording file first, video still uploading:** the recording file isn't sent until the
   video is in. A narrator should never be told to download a video that isn't there.
-- **A changed video** (another name or length than the one sent): the dialog says so, and
-  offers **Send this video instead**. The old one is deleted once the new one is in.
+- **A changed video** (another name or size than the one sent): the note under the button
+  says it sends the new one in its place. The old one is deleted once the version is in.
 - **Start over** (`recFileFresh`) makes new Drive files. The old recording file is
   replaced with a note that it's ended, so the old narrator's Scribecue can say so.
 - **Another computer, same Google account:** Scribecue made the files, so `drive.file`
   lets it update them.
-- **Another Google account:** Scribecue can't update them. It offers to send new ones.
-  The narrator needs that recording file by hand once. Takes carry over: the project id is
-  the same.
+- **Another Google account, or the file deleted from Drive:** Scribecue can't update it, so
+  it makes a new one, and the toast says to send the narrator the new recording file. Takes
+  carry over: the project id is the same.
+- **Anything fails:** nothing is saved, the version isn't used, and whatever this send made
+  in Drive is deleted again.
 
 ### Stopping
 
-**Stop sending through Google Drive**, in the same dialog, deletes both files. The narrator
+**Stop sending**, beside the button, asks first, then deletes both files. The narrator
 keeps what they have, and is told no more versions will come.
 
 ## The narrator

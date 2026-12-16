@@ -99,6 +99,19 @@ const AUDIT_MORE = `(async () => {
   };
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
 
+  // The recording file's window with every optional row, as for a project sent through
+  // Google Drive before, and its longest note.
+  {
+    const d = document.getElementById('recFileDlg');
+    d.showModal();
+    for (const el of d.querySelectorAll('[hidden]')) el.hidden = false;
+    document.getElementById('recFileVersion').textContent = 'Version 12. It asks for 40 pickups: blocks ' + Array.from({ length: 40 }, (_, i) => i * 7 + 3).join(', ') + '. Takes of the other blocks carry over.';
+    document.getElementById('recFileDriveNote').textContent = 'Sends A rather long film title, director’s cut, final mix v3.mov (12.4 GB) in place of A rather long film title, director’s cut, final mix v2.mov. Narrators are asked to download it.';
+    await wait(50);
+    check(d, 'the recording file window, sent through Google Drive');
+    d.close();
+  }
+
   // Drawers, from the side bar.
   for (const b of document.querySelectorAll('#rail button[aria-controls]')) {
     if (!b.getClientRects().length) continue;
