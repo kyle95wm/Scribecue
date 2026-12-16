@@ -106,6 +106,16 @@ test('a project keeps its pickup marks and its recording files’ id, version an
   assert.equal(fromProject({ scribecue: 1, blocks: [] }).recording, null, 'projects from before recording files');
 });
 
+test('a project keeps where its recording file and video were sent through Drive', () => {
+  const drive = { id: 'a'.repeat(33), key: 'k'.repeat(43) };
+  const video = { id: 'v'.repeat(33), key: 'q'.repeat(43), name: 'Film narrator.mp4', size: 1_100_000_000, duration: 60 };
+  const recording = { id: 'abcdefgh12345678', version: 3, sent: [], drive, video };
+  const p = fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [{ start: 1, end: 2, text: 'A.' }], recording }))));
+  assert.deepEqual(p.recording, recording);
+  const bad = fromProject({ scribecue: 1, blocks: [], recording: { ...recording, drive: { id: 'x' }, video: { ...video, size: -1 } } });
+  assert.deepEqual(bad.recording, { id: 'abcdefgh12345678', version: 3, sent: [] }, 'fields that aren’t whole are dropped');
+});
+
 test('persistent project and block identities survive file and QC round trips', async () => {
   const { newIdentity, validIdentity } = await import('../app/js/project.js');
   const { resaveReview, openReview } = await import('../app/js/qc.js');
