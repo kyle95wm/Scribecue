@@ -90,3 +90,20 @@ export function smallerOffer({ height = 0, size = 0, duration = null } = {}) {
 export const sameLength = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 0.1;
 // The copy's name: the video's, marked as the narrator's, as an MP4.
 export const copyName = (name) => `${String(name).replace(/\.[^.]+$/, '')} - narrator.mp4`;
+
+// ---- the narrator's side: new versions
+//
+// The narrator's Scribecue fetches the latest version from Drive now and then, never while a
+// take is being recorded. What a fetched version means for the recording open: have
+// ({ project, version }) and got, the opened JSON.
+//  'ended': the writer started over; this recording gets no more versions.
+//  'other': another project's file, which shouldn't happen: left alone.
+//  'newer': a later version, to offer.
+//  'none': the same version, or an older one.
+export const CHECK_EVERY = 5 * 60e3;
+export function versionStep(have, got) {
+  if (isEnded(got)) return 'ended';
+  if (!got || typeof got !== 'object' || got.project !== have.project) return 'other';
+  const v = Number.isInteger(got.version) && got.version > 0 ? got.version : 1;
+  return v > (have.version || 1) ? 'newer' : 'none';
+}
