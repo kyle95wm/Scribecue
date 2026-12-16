@@ -737,6 +737,10 @@ textarea:disabled { opacity: 0.5; }
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+/* The block's notes, above its text: smaller and on one line, as in the editor's Notes box. */
+.row .nt { margin: 0 0 2px 38px; font: 12px/1.35 var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .nt[hidden], .mode-transcribe .row .nt { display: none; }
+.list.ticking .row .nt { margin-left: 52px; }
 .row .tx.blank { color: var(--faint); }
 .row.active { border-left-color: var(--play); }
 .row.sel { background: var(--accent-bg); }

@@ -199,6 +199,9 @@ export const cleanWords = (w) => [...new Set((Array.isArray(w) ? w : [])
 
 // A block's notes for the narrator, such as how to say a name. Never read aloud.
 export const cleanNotes = (n) => (typeof n === 'string' && n.trim() ? n.slice(0, 2000) : '');
+// A block's notes on one line, for its row in the list: lines joined with " / ", as in the
+// block finder. The row cuts it off where it runs out of room.
+export const rowNotes = (n) => cleanNotes(n).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 300);
 
 // A block marked for the narrator to record again: { note }, the note maybe empty.
 export const cleanPickup = (p) => (p && typeof p === 'object' ? { note: typeof p.note === 'string' ? p.note.slice(0, 500) : '' } : null);

@@ -1,5 +1,6 @@
 // Block notes checks in headless, muted Chrome at 6× CPU slowdown: the Notes box above the
-// text keeps notes for the narrator, without changing what's read or the block's timing.
+// text keeps notes for the narrator, without changing what's read or the block's timing, and
+// the list shows them on one small line above each block's text.
 // Usage: node scripts/notes-smoke.mjs <devtools port> <site url> [screenshot.png]
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -17,6 +18,11 @@ const key=async(k,code,shift=false)=>{const p={key:k,code,windowsVirtualKeyCode:
 const active=()=>js(`document.activeElement.id`);
 const saved=()=>js(`JSON.parse(localStorage.getItem('scribecue.v1')).cues.map(c=>({end:c.end,text:c.text,notes:c.notes||null}))`);
 const row=n=>js(`[...document.querySelectorAll('#list .row')][${n}].getAttribute('aria-label')`);
+// The notes line in a row: its text, and whether it shows on one line above the block's text.
+const rowNote=n=>js(`(() => { const r = document.querySelectorAll('#list .row')[${n}], nt = r.querySelector('.nt'), tx = r.querySelector('.tx');
+  const shown = getComputedStyle(nt).display !== 'none' && nt.getClientRects().length > 0;
+  return { text: nt.textContent, shown, oneLine: !shown || nt.getBoundingClientRect().height < parseFloat(getComputedStyle(nt).fontSize) * 2,
+    above: !shown || nt.getBoundingClientRect().bottom <= tx.getBoundingClientRect().top + 1, small: parseFloat(getComputedStyle(nt).fontSize) < parseFloat(getComputedStyle(tx).fontSize) }; })()`);
 try {
  await send('Network.enable');await send('Network.setBypassServiceWorker',{bypass:true});
  await send('Emulation.setCPUThrottlingRate',{rate:6});
@@ -55,6 +61,23 @@ try {
  // Enter closes the editor, as in the text.
  await key('Enter','Enter');
  assert.equal(await js(`document.getElementById('editor').hidden`),true);
+ // The list shows the notes in small text above the block's text; a block without any has none.
+ assert.deepEqual(await rowNote(1),{text:note,shown:true,oneLine:true,above:true,small:true});
+ assert.equal((await rowNote(0)).shown,false);
+ // A long note with several lines stays on one line.
+ await js(`document.querySelectorAll('#list .row')[1].click();true`);await sleep(300);
+ await js(`(() => { const n = document.getElementById('edNotes'); n.value = ${JSON.stringify(note)} + '\\nHold for the door.\\n' + 'Then a long pause while the camera pans slowly across the empty room. '.repeat(6); n.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
+ await key('Enter','Enter');await sleep(300);
+ const long1=await rowNote(1);
+ assert.ok(long1.shown&&long1.oneLine&&long1.text.startsWith(note+' / Hold for the door. / '),JSON.stringify(long1));
+ if(shot){const s=await send('Page.captureScreenshot',{format:'png'});writeFileSync(shot.replace(/\.png$/,'-list.png'),Buffer.from(s.result.data,'base64'));}
+ await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',code:'KeyZ',ctrlKey:true,metaKey:true,bubbles:true}));true`);
+ await wait(`JSON.parse(localStorage.getItem('scribecue.v1')).cues[1].notes===${JSON.stringify(note)}`);
+ // No notes line in Transcribe, where blocks have no notes box.
+ await js(`document.querySelector('#modeSw [data-mode=transcribe]').click();true`);await sleep(500);
+ assert.equal((await rowNote(1)).shown,false,'no notes line in Transcribe');
+ await js(`document.querySelector('#modeSw [data-mode=write]').click();true`);await sleep(500);
+ assert.equal((await rowNote(1)).shown,true);
 
  // Undo takes the notes away in one step.
  await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',code:'KeyZ',ctrlKey:true,metaKey:true,bubbles:true}));true`);
@@ -77,6 +100,7 @@ try {
  await wait(`document.body.classList.contains('mode-record')`);await sleep(800);
  await js(`document.querySelectorAll('#list .row')[1].click();true`);await sleep(500);
  assert.match(await row(1),/has notes/);
+ assert.equal((await rowNote(1)).text,'Siobhan: shi-VAWN. / Warm.');
  assert.equal(await js(`document.getElementById('edNotes').value`),'Siobhan: shi-VAWN.\nWarm.');
  assert.equal(await js(`document.getElementById('edNotes').readOnly&&!document.getElementById('edNotes').hidden`),true);
  if(shot){const s=await send('Page.captureScreenshot',{format:'png'});writeFileSync(shot.replace(/\.png$/,'-record.png'),Buffer.from(s.result.data,'base64'));}

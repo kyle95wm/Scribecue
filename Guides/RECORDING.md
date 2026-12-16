@@ -101,7 +101,7 @@ video stopped. See [Extended blocks](#extended-blocks).
 4. Read the line when the picture reaches it. The bar shows how much of the slot is left.
 5. Press Enter, R or Space to stop. The take is saved straight away. Esc stops, discards it, and puts the playhead back.
 
-The writer's notes for a block, such as how to say a name, show above its text.
+The writer's notes for a block, such as how to say a name, show above its text, in the list and in the open block.
 
 | Key | Does |
 |---|---|

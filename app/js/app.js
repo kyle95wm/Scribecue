@@ -24,7 +24,7 @@ import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelco
 import { collaborationJob, retainHistory, makesFiles } from './collaboration.js';
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
-import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, cleanWords, cleanRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
+import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
 import { RECORDING_EXT, isRecordingFile, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
 import { readNote, narrationSound } from './bwf.js';
 import { inPause } from './narrationscan.js';
@@ -2531,7 +2531,7 @@ listSearch.addEventListener('keydown', (e) => {
 function fillRow(r, c, i) {
   // Filtered out: it's filled in when it next shows.
   if (!matches(c, i)) { r.hidden = true; r.dataset.was = ''; return; }
-  const rh = r.children[0], tx = r.children[1];
+  const rh = r.children[0], nt = r.children[1], tx = r.children[2];
   const n = rh.querySelector('.n'), t = rh.querySelector('.t'), d = rh.querySelector('.d');
   const times = `${tc(c.start)} – ${tc(c.end)}`;
   let dur = `${(c.end - c.start).toFixed(2)} s` + (ttsOn() && c.speed ? ` · TTS ${isSpeed(c.speed) ? '' : 'custom '}${speedLabel(c.speed)}` : '')
@@ -2542,7 +2542,6 @@ function fillRow(r, c, i) {
   const over = !ext && !!reading && runsPast(reading.secs, c.end - c.start);
   if (over) dur += ' ⚠';
   if (ext) dur += reading ? ` · pauses ${reading.exact ? '' : '~'}${reading.secs.toFixed(1)} s` : ' · extended';
-  if (c.notes) dur += ' · notes';
   if (c.pickup) dur += ' · pickup';
   const clash = overDialogue(c) > 0;
   const ready = !!reading?.exact;
@@ -2550,7 +2549,7 @@ function fillRow(r, c, i) {
   const heard = heardUnder(c);
   // Unchanged rows are left alone: long jobs refresh the list often, and rewriting every
   // row each time made the browser lay it all out again.
-  const was = `${i}|${times}|${dur}|${clash}|${ready}|${aiDraft}|${heard}|${query}|${c.text}`;
+  const was = `${i}|${times}|${dur}|${clash}|${ready}|${aiDraft}|${heard}|${query}|${c.notes}|${c.text}`;
   if (r.dataset.was === was) return;
   r.dataset.was = was;
   n.textContent = i + 1;
@@ -2568,6 +2567,9 @@ function fillRow(r, c, i) {
         : usingAudioVoice(c.voice) ? 'Reading kept: its length is exact, and it plays straight away' : 'Reading made: its length is exact' }));
   }
   r.setAttribute('aria-label', blockLabel({ n: i + 1, start: tc(c.start), secs: (c.end - c.start).toFixed(2), text: c.text, tooLong: over, overDialogue: clash, ready, extended: ext }) + (c.notes ? ', has notes' : '') + (c.pickup ? ', pickup' : '') + (heard ? ', speech may be under it' : '') + (aiDraft ? ', AI draft not yet checked' : ''));
+  // The block's notes, small and on one line above its text. The editor shows them in full.
+  nt.textContent = rowNotes(c.notes);
+  nt.hidden = !nt.textContent;
   fillText(tx, c);
   tx.classList.toggle('blank', !c.text);
   r.hidden = false;
@@ -2590,7 +2592,7 @@ function newRow(c) {
   r.innerHTML = '<div class="rh"><span class="rowtick" aria-hidden="true"></span><span class="n"></span><span class="t"></span><span class="d"></span>' +
     // Only for the mouse: from the keyboard, Delete does it, so screen readers skip it.
     '<span class="rowdel" aria-hidden="true" data-tip="Delete this block (Del). Ctrl/Cmd+Z brings it back">×</span></div>' +
-    '<div class="tx"></div>';
+    '<div class="nt" hidden></div><div class="tx"></div>';
   return r;
 }
 
