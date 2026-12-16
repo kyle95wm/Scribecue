@@ -70,7 +70,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -7169,7 +7169,7 @@ function askRecordingFile() {
   setSmall(true);
   chosenCopy = null;
   recFfmpeg = undefined;
-  ffmpegBurns().then((can) => { recFfmpeg = !!can; if (recFileDlg.open) showDriveNote(); });
+  ffmpegNarrator().then((can) => { recFfmpeg = can; if (recFileDlg.open) showDriveNote(); });
   showRecordingVersion();
   recFileDlg.showModal();
   $('recFileStart').select();
@@ -7206,7 +7206,9 @@ function showDriveNote() {
   showSmall();
 }
 // ---- the video for the narrator: as it is, or a smaller copy (recdrive.js, smallerOffer)
-let recFfmpeg; // whether ffmpeg in Docker can make the copy: undefined until it says
+// Whether ffmpeg in Docker can make the copy: undefined until it says, then true, false, or
+// 'old' for one too old to make it, which gets the command as if there were none.
+let recFfmpeg;
 let chosenCopy = null; // { file, duration }: a copy made with ffmpeg of the writer's own, checked
 const offerFor = () => (S.videoFile && S.hasVideo ? smallerOffer({ height: video.videoHeight, size: S.videoFile.size, duration: duration() }) : null);
 function setSmall(on) {
@@ -7218,7 +7220,7 @@ function setSmall(on) {
 function smallWanted() {
   const plan = sendPlan({ last: S.recording, fresh: pressed('recFileFresh'), open: openVideo() });
   if (!pressed('recFileDrive') || $('recFileDriveRow').hidden || plan.error || plan.video !== 'send' || !offerFor() || !pressed('recFileSmall')) return null;
-  return recFfmpeg ? 'docker' : 'chosen';
+  return recFfmpeg === true ? 'docker' : 'chosen';
 }
 function showSmall() {
   const plan = sendPlan({ last: S.recording, fresh: pressed('recFileFresh'), open: openVideo() });
@@ -7227,11 +7229,13 @@ function showSmall() {
   if (!offer) return;
   const size = sv.sizeText(S.videoFile.size), small = pressed('recFileSmall');
   const about = offer.estimate ? `About ${sv.sizeText(offer.estimate)} instead of ${size}.` : `Smaller than ${size}.`;
-  const how = recFfmpeg === undefined ? '' : recFfmpeg ? ' ffmpeg in Docker makes it first, which can take a while for a long film.' : '';
+  const how = recFfmpeg === true ? ' ffmpeg in Docker makes it first, which can take a while for a long film.' : '';
   $('recFileSmallNote').textContent = !small ? `${size}.`
     : chosenCopy ? `Sends ${chosenCopy.file.name}, ${sv.sizeText(chosenCopy.file.size)}. It’s as long as the video.` : about + how;
-  const cmds = small && recFfmpeg === false;
+  const cmds = small && (recFfmpeg === false || recFfmpeg === 'old');
   $('recFileSmallCmds').hidden = !cmds;
+  $('recFileNoFf').textContent = recFfmpeg === 'old' ? 'The ffmpeg in Docker is too old to make it. Update Scribecue’s Docker containers, or run this'
+    : 'This copy of Scribecue has no ffmpeg to make it. Run this';
   if (cmds) $('recFileCmd').textContent = burnCommand({ video: S.videoFile.name, out: copyName(S.videoFile.name), opts: narratorJob(SMALL_HEIGHT), rate: ffRate(S.fps), track: S.track || 0 });
 }
 $('recFileSmall').addEventListener('click', () => { setSmall(true); showSmall(); });
@@ -7312,7 +7316,9 @@ async function makeNarratorCopy(file) {
   } catch (e) {
     if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
     if (dir) navigator.storage.getDirectory().then((root) => root.removeEntry(COPIES, { recursive: true })).catch(() => {});
-    toast(e.stopped || stopped ? 'Stopped making the smaller copy. Nothing was sent' : `Couldn’t make the smaller copy: ${e.message}. Nothing was sent`);
+    toast(e.stopped || stopped ? 'Stopped making the smaller copy. Nothing was sent'
+      : /^unknown burn/.test(e.message) ? 'The ffmpeg in Docker is too old to make the smaller copy. Nothing was sent. Update Scribecue’s Docker containers, or choose As it is'
+        : `Couldn’t make the smaller copy: ${e.message}. Nothing was sent`);
     return null;
   } finally { videoRun = null; }
 }
@@ -7423,7 +7429,7 @@ async function saveRecordingFile(sure = false) {
   // Through Google Drive: nothing is saved, and the version isn't used, unless it's sent.
   let file, via = null;
   if (pressed('recFileDrive') && !$('recFileDriveRow').hidden) {
-    if (recFfmpeg === undefined) recFfmpeg = !!(await ffmpegBurns());
+    if (recFfmpeg === undefined) recFfmpeg = await ffmpegNarrator();
     const small = smallWanted();
     if (small === 'chosen' && !chosenCopy) return toast('Make the smaller copy with the command, then choose it. Or choose As it is');
     recFileDlg.close();
@@ -8132,6 +8138,16 @@ async function ffmpegBurns() {
     const r = await fetch('ffmpeg/status', { cache: 'no-store' });
     return r.ok ? !!(await r.json()).burn : null;
   } catch { return null; }
+}
+// Whether ffmpeg in Docker makes a narrator's smaller copy: true, false (none), or 'old',
+// for one built before it could.
+async function ffmpegNarrator() {
+  if (HOSTED) return false;
+  try {
+    const r = await fetch('ffmpeg/status', { cache: 'no-store' });
+    if (!r.ok) return false;
+    return narratorCopyFrom(await r.json());
+  } catch { return false; }
 }
 async function openBurn() {
   if (!S.videoFile || !S.hasVideo) return toast('Open the programme’s video first');

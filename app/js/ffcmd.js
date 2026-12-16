@@ -96,3 +96,10 @@ export function ffRate(fps) {
 }
 // A file name safe to put in a filter as it is.
 export const plainName = (name) => name.replace(/[^\w .-]/g, '_').replace(/^[.\s]+/, '') || 'script';
+
+// What ffmpeg in Docker's status says about the narrator's smaller copy: true if it makes it,
+// 'old' if it burns but was built before it could, false with no ffmpeg.
+export function narratorCopyFrom(status) {
+  if (!status?.burn) return false;
+  return status.narrator ? true : 'old';
+}
