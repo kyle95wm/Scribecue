@@ -9,9 +9,9 @@ const names = { mix: 'Film - full mix.wav', out: 'Film - with audio description.
 
 test('an extra track goes after the video’s own, and is marked as audio description', () => {
   const { add } = ffmpegCommands({ video: 'Film.mp4', ...names, tracks: 1 });
-  assert.equal(add, 'ffmpeg -i "Film.mp4" -i "Film - full mix.wav" -map 0:v -map 0:a? -map 1:a -map 0:s? -c copy ' +
+  assert.equal(add, "ffmpeg -i 'Film.mp4' -i 'Film - full mix.wav' -map 0:v -map 0:a? -map 1:a -map 0:s? -c copy " +
     '-c:a:1 aac -b:a:1 256k -metadata:s:a:1 title="Audio description" -disposition:a:1 visual_impaired+descriptions ' +
-    '"Film - with audio description.mp4"');
+    "'Film - with audio description.mp4'");
   assert.match(ffmpegCommands({ video: 'Film.mp4', ...names, tracks: 3 }).add, /-c:a:3 aac .* -disposition:a:3 /);
   assert.match(ffmpegCommands({ video: 'Film.mp4', ...names, tracks: 0 }).add, /-c:a:0 aac .* -disposition:a:0 /);
 });
@@ -31,8 +31,14 @@ test('WebM gets Opus, MKV keeps its attachments, and other files get no commands
 });
 
 test('names are quoted so the shell takes them as they are', () => {
-  assert.equal(quote('My "big" $film`.mp4'), '"My \\"big\\" \\$film\\`.mp4"');
-  assert.equal(quote('Plain name.mp4'), '"Plain name.mp4"');
+  // On a Mac or Linux, single quotes: nothing is special inside them, ! included, which zsh and
+  // bash take as a history command in double quotes.
+  assert.equal(quote('Warped!_S01E01_Pilot!.mp4', false), "'Warped!_S01E01_Pilot!.mp4'");
+  assert.equal(quote('My "big" $film`.mp4', false), `'My "big" $film\`.mp4'`);
+  assert.equal(quote("Bob's film.mp4", false), `'Bob'\\''s film.mp4'`);
+  // On Windows, double quotes, for the Command Prompt. Its file names can't hold one.
+  assert.equal(quote('Warped!.mp4', true), '"Warped!.mp4"');
+  assert.equal(quote('Plain name.mp4', true), '"Plain name.mp4"');
 });
 
 test('the filter that holds the picture adds up the pauses it has passed', () => {
@@ -43,7 +49,7 @@ test('the filter that holds the picture adds up the pauses it has passed', () =>
 
 test('the extended video command uses the filter file and suits the container', () => {
   const c = extendedCommand({ video: 'a b.mp4', mix: 'mix.wav', filter: 'p.txt', out: 'out.mp4' });
-  assert.ok(c.startsWith('ffmpeg -i "a b.mp4" -i "mix.wav" -filter_complex_script "p.txt" -map "[v]" -map 1:a -c:v libx264'), c);
+  assert.ok(c.startsWith(`ffmpeg -i 'a b.mp4' -i 'mix.wav' -filter_complex_script 'p.txt' -map "[v]" -map 1:a -c:v libx264`), c);
   assert.match(extendedCommand({ video: 'a.webm', mix: 'm.wav', filter: 'p.txt', out: 'o.webm' }), /libvpx-vp9.*libopus/);
 });
 
@@ -73,10 +79,10 @@ test('burn in: only what was asked for, and drop-frame timecode at 29.97 and 59.
 });
 
 test('burn in: the command quotes the names and the optional track, for zsh too', () => {
-  const cmd = burnCommand({ video: 'My "film".mp4', srt: 'My _film_.srt', out: 'My film - subtitles.mp4', opts: { subs: true }, rate: '25/1', track: 1 });
-  assert.match(cmd, /^ffmpeg -i "My \\"film\\".mp4" -vf "/);
+  const cmd = burnCommand({ video: 'My "film"!.mp4', srt: 'My _film_.srt', out: 'My film - subtitles.mp4', opts: { subs: true }, rate: '25/1', track: 1 });
+  assert.match(cmd, /^ffmpeg -i 'My "film"!.mp4' -vf "/);
   assert.match(cmd, /-map "0:a:1\?"/);
-  assert.match(cmd, /"My film - subtitles.mp4"$/);
+  assert.match(cmd, /'My film - subtitles.mp4'$/);
   assert.ok(cmd.includes(' -ac 2 -c:a aac '), 'the sound in stereo, as the server makes it');
 });
 
