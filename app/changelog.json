@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.149.0",
+    "date": "2026-12-16",
+    "notes": "## Notes in the list\n\n- A block's notes now show in the list, in small text just above its text. You can read them without opening the block.\n- Long notes are cut to one line. Open the block to see them in full.\n- They show in Write, QC and Record."
+  },
+  {
     "version": "0.148.1",
     "date": "2026-12-15",
     "notes": "## Scene summaries\n\n- **Summarise scenes** now covers the whole video after **Add a script…**. Before, a project that got scenes from an added script summarised only those.\n- Scenes that came with an added script keep their summaries. Click **Summarise scenes** to fill in the rest."
