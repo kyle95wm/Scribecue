@@ -643,6 +643,7 @@ button.clock { padding: 0; border: 0; background: none; color: inherit; }
 #edPickupNote { flex: 1; min-width: 160px; font: 13px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
 #edPickupNote:focus { outline: none; border-color: var(--accent); }
 #edPickupNote[hidden] { display: none; }
+#edAsked { font: 12px var(--sans); }
 .idx { font-weight: 700; color: var(--accent); }
 /* Move the block a frame back, to the playhead, or a frame forward. */
 .edmove { display: inline-flex; gap: 2px; margin-left: 4px; }

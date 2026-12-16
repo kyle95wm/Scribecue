@@ -69,6 +69,17 @@ export function pickupsFor(blocks, sent) {
   });
 }
 
+// Whether the next recording file asks for a block anyway, without its Pickup mark: 'reworded'
+// or 'added' since the version sent last (as pickupsFor finds), or null. For Write mode to say so.
+const sentWords = new WeakMap(); // sent → the set of its wording, made once
+export function askedAnyway(block, sent) {
+  if (!block.text.trim() || !sent?.length) return null;
+  if (!sentWords.has(sent)) sentWords.set(sent, new Set(sent.map((x) => words(x.text))));
+  if (sentWords.get(sent).has(words(block.text))) return null; // the same wording: the usual case
+  // Reworded if it overlaps a line that was sent, as pickupsFor finds; otherwise new.
+  return sent.some((x) => Math.min(x.end, block.end) - Math.max(x.start, block.start) > 0) ? 'reworded' : 'added';
+}
+
 // Sent through the writer's Google Drive (docs/development/recording-drive.md), a recording
 // file says where its latest version is, `drive`, and the video sent with it, `video`: maybe
 // a smaller copy of the writer's, which `media` describes. Each is null unless whole.

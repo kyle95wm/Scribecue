@@ -985,3 +985,19 @@ test('pickups and alts are checked against the zones too', () => {
   assert.equal(checkPickups(blocks, [t], 2, 0.5, zoned).stop.length, 1);
   assert.equal(checkAlts(blocks, [t], 0.5, zoned).stop.length, 1);
 });
+
+import { askedAnyway } from '../app/js/recording.js';
+
+test('Write mode can tell which blocks the next recording file asks for anyway', () => {
+  const sent = [{ start: 1, end: 3, text: 'A door opens.' }, { start: 7, end: 9, text: 'Rain.' }];
+  assert.equal(askedAnyway({ start: 1, end: 3, text: 'A door  opens. ' }, sent), null, 'spacing alone isn’t a change');
+  assert.equal(askedAnyway({ start: 1.5, end: 3.5, text: 'A door opens.' }, sent), null, 'nor is timing');
+  assert.equal(askedAnyway({ start: 1, end: 3, text: 'A door creaks open.' }, sent), 'reworded');
+  assert.equal(askedAnyway({ start: 12, end: 14, text: 'Thunder.' }, sent), 'added');
+  // Nothing sent yet, or an empty block: nothing to say.
+  assert.equal(askedAnyway({ start: 1, end: 3, text: 'Anything.' }, null), null);
+  assert.equal(askedAnyway({ start: 1, end: 3, text: ' ' }, sent), null);
+  // It agrees with what the file asks for.
+  const blocks = [{ start: 1, end: 3, text: 'A door creaks open.' }, { start: 7, end: 9, text: 'Rain.' }];
+  assert.deepEqual(pickupsFor(blocks, sent).map(Boolean), blocks.map((b) => !!askedAnyway(b, sent)));
+});
