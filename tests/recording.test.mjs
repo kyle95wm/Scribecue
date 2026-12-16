@@ -962,7 +962,7 @@ test('a take that runs into a no-go zone stops the export; one only past its slo
   assert.equal(overrun({ start: 7, duration: 2.8 }, sl[1], zoned), 'slot');
   const take = (start, duration) => ({ start, duration, peak: -9 });
   const check = checkExport(blocks, [take(1, 3.2), take(7, 2.8)], 0.5, zoned);
-  assert.deepEqual(check.stop, [{ block: 1, why: `${OVERRUN.zone}: use Fit in slot, or move it` }]);
+  assert.deepEqual(check.stop, [{ block: 1, why: `${OVERRUN.zone}: retake it faster, or trim it if the end is only silence` }]);
   assert.deepEqual(check.warn, [{ block: 2, why: OVERRUN.slot }]);
   // Fit in slot fixes it.
   const t = { start: 1, duration: 3.2 }, fitted = placed({ ...t, edit: fitSlot(t, sl[0], prevEnd(sl, 0)) });

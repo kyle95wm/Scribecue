@@ -174,7 +174,9 @@ next block, or into a no-go zone. A take that runs past it isn't cut off. It's m
 
 - A dragged take stops at a zone's edge.
 - A take recorded into a zone is marked **runs into a no-go zone**. It stops the export until
-  you fix it with **Fit in slot**, or move it.
+  it's out of the zone.
+- Read too slowly? Retake it, faster. Is the end only silence? Use **Fit in slot**, or move
+  the take.
 
 ### Sound cues
 

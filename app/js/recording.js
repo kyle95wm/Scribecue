@@ -673,7 +673,7 @@ export function checkExport(blocks, chosen, grace = GRACE, zones = []) {
     if (j === 'loud') stop.push({ block, why: `peaks at ${dbText(t.peak)}, above −6: retake it quieter` });
     else if (j === 'quiet') warn.push({ block, why: `is very quiet (${dbText(t.peak)}): check it’s meant to be` });
     const over = overrun(t, sl[i], zones);
-    if (over === 'zone') stop.push({ block, why: `${OVERRUN.zone}: use Fit in slot, or move it` });
+    if (over === 'zone') stop.push({ block, why: `${OVERRUN.zone}: retake it faster, or trim it if the end is only silence` });
     else if (over) warn.push({ block, why: OVERRUN.slot });
   });
   return { stop, warn };
