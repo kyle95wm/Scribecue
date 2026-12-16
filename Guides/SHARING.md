@@ -152,7 +152,8 @@ Its progress shows at the top of the window.
 - **Stopping sharing** deletes it from your Drive too.
 - **It uses your Drive space,** about as much as the video. Scribecue checks there's room
   before sending. A smaller copy, such as 720p, saves space and downloading time.
-- **Narrators** still need their own copy. Recording files don't carry the video.
+- **Narrators** get the video through a recording file instead. See
+  [Sending through Google Drive](RECORDING.md#sending-through-google-drive).
 
 ## Recovery link
 

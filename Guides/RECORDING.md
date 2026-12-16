@@ -10,8 +10,10 @@ raw, for the mixer to work with.
 
 - [How it works](#how-it-works)
 - [Making the recording file](#making-the-recording-file)
+  - [Sending through Google Drive](#sending-through-google-drive)
 - [Recording](#recording)
   - [Before you start](#before-you-start)
+  - [A file sent through Google Drive](#a-file-sent-through-google-drive)
   - [Recording a block](#recording-a-block)
   - [Sound cues](#sound-cues)
   - [Extended blocks](#extended-blocks)
@@ -31,14 +33,15 @@ raw, for the mixer to work with.
 ## How it works
 
 1. **You** export a recording file from your finished script.
-2. **You** send the narrator the recording file and a copy of the video.
+2. **You** send the narrator the recording file and a copy of the video. Through
+   [Google Drive](#sending-through-google-drive), the file is enough.
 3. **The narrator** opens both in Scribecue and records each block.
 4. **The narrator** exports the narration WAV and sends it to the mixer. With
    [alts](#alts), it's a zip.
 5. **The mixer** imports it into their DAW. See [Mixing](MIXING.md).
 6. **You** can open the WAV or zip in Scribecue to [check it](#checking-the-narration).
-7. **For a fix,** you send a new version of the recording file, and the narrator records
-   only the [pickups](#pickups).
+7. **For a fix,** you export a new version of the recording file, and the narrator records
+   only the [pickups](#pickups). Through Google Drive, it reaches them by itself.
 
 ## Making the recording file
 
@@ -58,6 +61,29 @@ Each file you save is the next version, so takes carry over. Made test files fir
 
 [Extended blocks](WRITING.md#extended-ad) go in the file, and the narrator reads them with the
 video stopped. See [Extended blocks](#extended-blocks).
+
+### Sending through Google Drive
+
+With Google Drive connected, under **Settings → Google Drive**, the narrator needs only the
+recording file, once. The video and every later version reach them through your Drive.
+
+1. In the recording file window, click **Send through Google Drive**.
+2. For a large video, choose **Smaller (720p)** or **As it is** under **Video for the narrator**.
+3. Click **Save the file**. Send the narrator the file it saves.
+
+- **Smaller (720p)** is quicker to send and to download. Narrators don't need a sharp
+  picture. Without ffmpeg in Docker, run the command shown, then click **Choose the smaller
+  copy…**.
+- **It's encrypted** before it goes to your Drive. Anyone with the recording file can watch
+  the video and get later versions.
+- **Later versions:** export again as usual. Narrators get them within a few minutes, or
+  the next time they open the recording. The file saved each time is a spare.
+- **Changed the video?** Open the new one before exporting. It's sent instead, and
+  narrators are offered it.
+- **Stop sending** deletes the video and the recording file from your Drive. Narrators
+  keep what they have, but get no more versions.
+- **Start a new recording file** tells narrators to ask you for the new one.
+- **It uses your Drive space,** about as much as the video sent.
 
 ## Recording
 
@@ -92,6 +118,19 @@ video stopped. See [Extended blocks](#extended-blocks).
 - **Return to start**, under **Settings → Editing**, puts the playhead back where you
   started playing when you stop. It's off at first. `RETURN` shows under the video while
   it's on.
+
+### A file sent through Google Drive
+
+- **Click Download the video** in the video area. It downloads once, into this browser.
+  After that, it opens with the recording.
+- **New versions arrive by themselves.** Opening the recording gets the latest.
+- **While it's open,** a message and `NEW VERSION` under the video say one is ready. Click
+  either to update. Takes carry over, and the pickups are listed.
+- **Scribecue never updates during a take.**
+- **Once the writer stops sending,** the video is removed from the browser after 14 days
+  without opening the recording. Takes stay.
+- **To free space sooner,** click **Delete…** next to **Downloaded videos** in
+  **Settings → Storage** (**Offline and storage** on the web).
 
 ### Recording a block
 

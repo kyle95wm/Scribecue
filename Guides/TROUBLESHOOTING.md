@@ -78,6 +78,9 @@ Keys and billing have their own lists: see [Google voices](GOOGLE-VOICES.md#if-s
 | "Couldn't keep the take" | The disk or the browser's storage may be full. Export the narration, then delete takes you don't need. |
 | Takes are gone after clearing browser data | Takes kept in the browser go with its data. Keep them in a folder instead: see [Where takes are kept](RECORDING.md#where-takes-are-kept). |
 | "Resume in" shows under the video | The browser asks again after a reload. Click it, then **Allow**. |
+| A recording's video is gone | The writer stopped sending it, so it was removed after 14 days unopened. Open your own copy with Ctrl/Cmd+Shift+O. |
+| `NEW VERSION` shows under the video | The writer sent a new version of the recording file. Click it to update. Takes carry over. |
+| Running out of space | Delete videos you've finished with: **Settings → Offline and storage** (**Storage** in Docker), **Delete…** next to **Downloaded videos**. |
 
 ## Working offline
 

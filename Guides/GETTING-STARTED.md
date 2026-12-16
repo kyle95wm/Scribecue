@@ -131,7 +131,7 @@ for you, so step 3 is just checking it. [Transcribing](TRANSCRIBING.md) has the 
 ### The recording loop
 
 In **Record** mode, for a narrator. Open the recording file and the video together, then
-select the first block and repeat:
+select the first block and repeat. A file sent through Google Drive brings its own video.
 
 1. **Record it.** Press `Enter` or `R`. The video plays from a few seconds before the
    block. Read when the picture reaches the line, then press `Enter` or `Space` to stop.
@@ -429,8 +429,9 @@ Your project is your master copy, so keep it. The other files are made for one p
 | A mixer | [Narration WAV](MIXING.md#the-narration-wav), or a Narration zip with alts | **Export**, in Record mode |
 | Someone using another tool | SRT, WebVTT or Excel | **Export** |
 
-- **Send the video too.** Reviewers and narrators need their own copy. No Scribecue file contains
-  it, but a [shared project](SHARING.md#the-video) can carry it.
+- **Send the video too.** Reviewers and narrators need their own copy. A
+  [shared project](SHARING.md#the-video) can carry it, and so can a recording file
+  [sent through Google Drive](RECORDING.md#sending-through-google-drive).
 - **Narrating your own script?** Export a recording file, then open it. Record mode opens from that file.
 
 ## See the dialogue on the timeline
