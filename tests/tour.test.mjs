@@ -22,6 +22,10 @@ test('the tour covers both modes, privacy and how to find it again', () => {
   const tl = STEPS.find((s) => s.target === '#tl');
   assert.match(tl.text('transcribe'), /Holding H/);
   assert.match(tl.text('write'), /Enter makes a block/);
+  // Record mode: takes, slots and zones, and nothing about moving blocks or drawing zones.
+  assert.match(tl.text('record'), /Your takes show under them/);
+  assert.match(tl.text('record'), /no-go zones show hatched: takes can’t go there/);
+  assert.doesNotMatch(tl.text('record'), /Alt\+drag|drag across the empty lane/);
   const ind = STEPS.find((s) => s.target === '#ind');
   assert.match(ind.text('write'), /TTS turns text to speech off or on for this project/);
   assert.doesNotMatch(ind.text('transcribe'), /TTS/);

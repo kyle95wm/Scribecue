@@ -1,15 +1,16 @@
 // No-go zones: stretches of the programme where description can't go, such as a
 // broadcaster's ad breaks. Blocks stop at their edges, and jump past them when dragged past the
 // middle or pressed on (see crossLimit and jumpZone in bulk.js). They're made and changed
-// in Write and Transcribe, and shown in QC too. They go with the project, its QC packages
-// and its shared copy, but not in exports.
+// in Write and Transcribe, and shown in QC and Record too. They go with the project, its QC
+// packages, its shared copy and its recording files, where they keep takes out (see slots in
+// recording.js), but not in exports.
 
 import { parseTC } from './formats.js';
 
 // Where zones can be drawn, changed and imported.
 export const zonesAllowed = (mode) => mode === 'write' || mode === 'transcribe';
-// Where they show and keep blocks out: QC shows them too, without changing them.
-export const zonesShown = (mode) => zonesAllowed(mode) || mode === 'qc';
+// Where they show and keep blocks out: QC and Record show them too, without changing them.
+export const zonesShown = (mode) => zonesAllowed(mode) || mode === 'qc' || mode === 'record';
 export const LABEL_MAX = 100;
 export const MIN_ZONE = 0.04; // a frame or so: anything shorter is dropped
 

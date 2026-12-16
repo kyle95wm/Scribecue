@@ -53,6 +53,9 @@ raw, for the mixer to work with.
 
 Open the video first, so Scribecue can check the narrator has the same copy.
 
+Any [no-go zones](GETTING-STARTED.md#no-go-zones) go in the file too. The narrator sees them,
+and takes can't go in them.
+
 Each file you save is the next version, so takes carry over. Made test files first? Click
 **Start a new recording file** to save version 1, then type `START OVER` to confirm.
 
@@ -165,7 +168,15 @@ To change these keys, see [Changing shortcuts](SHORTCUTS.md#changing-shortcuts).
 
 A block's **slot** runs from its start to the end of its grace. The writer picks the grace in the
 recording file, from none to 2 seconds. It's half a second unless they change it. A slot never runs into the
-next block. A take that runs past it isn't cut off. It's marked in red until you [trim or move it](#editing-a-take).
+next block, or into a no-go zone. A take that runs past it isn't cut off. It's marked in red until you [trim or move it](#editing-a-take).
+
+**No-go zones** are hatched in red, such as ad breaks. Takes can't go there:
+
+- A dragged take stops at a zone's edge.
+- A take recorded into a zone is marked **runs into a no-go zone**. It stops the export until
+  it's out of the zone.
+- Read too slowly? Retake it, faster. Is the end only silence? Use **Fit in slot**, or move
+  the take.
 
 ### Sound cues
 
@@ -304,8 +315,8 @@ Play a take back to check it sits where you read it.
 Choose **Export → Narration WAV**. With [alts](#alts) recorded, it's **Narration
 zip** instead.
 
-- Any take above −6 dBFS stops the export, alts included. Scribecue lists the blocks to
-  retake.
+- Any take above −6 dBFS, or running into a no-go zone, stops the export, alts included.
+  Scribecue lists the blocks to fix or retake.
 - Blocks with no take, takes that run long, and quiet takes don't stop it. Scribecue lists
   them: send that list with the WAV. A zip has it inside.
 

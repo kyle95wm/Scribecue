@@ -4,6 +4,7 @@
 
 import { extendedTimeline } from './extended.js';
 import { isDriveId, isKey, cleanName } from './sharedvideo.js';
+import { cleanZones, zoneLimits, zoneAt, inZone } from './nogo.js';
 
 // Letters only: Chrome's file picker refuses an extension with a hyphen in it.
 export const RECORDING_EXT = '.scribecuerec';
@@ -82,8 +83,8 @@ export function readSentVideo(v) {
 
 // The recording file: a locked script, the video it belongs to, and where the programme
 // starts. start is in seconds. project and version: see newProjectId; sent: the lines of
-// the version before, for pickupsFor.
-export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null }) {
+// the version before, for pickupsFor. zones: the no-go zones, where takes can't go.
+export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [] }) {
   const kept = blocks.filter((b) => b.text.trim()), picks = pickupsFor(kept, sent);
   const where = readDrive(drive), copy = readSentVideo(video);
   const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended }, i) => ({
@@ -105,6 +106,7 @@ export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, gra
     grace: readGrace(grace),
     ...(where ? { drive: where } : {}),
     ...(copy ? { video: copy } : {}),
+    ...(zones.length ? { zones: cleanZones(zones).map(({ start: a, end, label }) => ({ start: a, end, ...(label ? { label } : {}) })) } : {}),
     print: scriptPrint(lines),
     blocks: lines,
   };
@@ -131,7 +133,7 @@ export function fromRecordingFile(json) {
     .sort((a, z) => a.start - z.start);
   const m = json.media;
   const project = typeof json.project === 'string' && PROJECT_ID.test(json.project) ? json.project : null;
-  const drive = readDrive(json.drive), video = readSentVideo(json.video);
+  const drive = readDrive(json.drive), video = readSentVideo(json.video), zones = cleanZones(json.zones);
   return {
     blocks,
     ...(project ? { project, version: Number.isInteger(json.version) && json.version > 0 ? json.version : 1 } : {}),
@@ -142,6 +144,7 @@ export function fromRecordingFile(json) {
     edited: typeof json.print === 'string' && json.print !== scriptPrint(blocks),
     ...(drive ? { drive } : {}),
     ...(video ? { video } : {}),
+    ...(zones.length ? { zones } : {}),
   };
 }
 
@@ -303,9 +306,9 @@ export function unusedTakes(takes, blocks, version = 0) {
 
 // Checks the pickups before a WAV of them alone is exported. Like checkExport, but only for
 // blocks with a pickup, and a chosen take from an earlier version doesn't count.
-export function checkPickups(blocks, chosen, version, grace = GRACE) {
+export function checkPickups(blocks, chosen, version, grace = GRACE, zones = []) {
   const fresh = blocks.map((b, i) => (b.pickup && pickedUp(chosen[i], version) ? chosen[i] : null));
-  const all = checkExport(blocks, fresh.map((t) => t && placed(t)), grace), mine = (x) => !!blocks[x.block - 1].pickup;
+  const all = checkExport(blocks, fresh.map((t) => t && placed(t)), grace, zones), mine = (x) => !!blocks[x.block - 1].pickup;
   return {
     stop: all.stop.filter(mine),
     warn: all.warn.filter(mine).map((x) => (x.why === 'has no take' && chosen[x.block - 1] ? { ...x, why: 'isn’t recorded again yet' } : x)),
@@ -315,8 +318,8 @@ export function checkPickups(blocks, chosen, version, grace = GRACE) {
 
 // Checks the alts before a package with them is exported. Like checkExport, but only for
 // blocks with an alt chosen, and each said to be the alt. alts: each block's chosen alt take, or null.
-export function checkAlts(blocks, alts, grace = GRACE) {
-  const all = checkExport(blocks, alts.map((t) => t && placed(t)), grace), mine = (x) => !!alts[x.block - 1];
+export function checkAlts(blocks, alts, grace = GRACE, zones = []) {
+  const all = checkExport(blocks, alts.map((t) => t && placed(t)), grace, zones), mine = (x) => !!alts[x.block - 1];
   const alt = (x) => ({ ...x, why: `(alt) ${x.why}` });
   return { stop: all.stop.filter(mine).map(alt), warn: all.warn.filter(mine).map(alt) };
 }
@@ -351,20 +354,26 @@ export function sameVideo(saved, file, sent = null) {
 
 // Where each line may be recorded: from its block's start to its end, plus any grace,
 // but never past the next block's start. An extended block is read with the video stopped,
-// so its slot has no end: mark is where its marker ends. Returns [{ start, end, hold?, mark? }]
-// in block order.
-export function slots(blocks, grace = GRACE) {
+// so its slot has no end: mark is where its marker ends. Returns [{ start, end, hold?, mark?,
+// from?, stop? }] in block order.
+// No-go zones: a slot ends where the next zone starts, at stop, and a take can't start before
+// the zone before it ends, at from. A zone the block itself overlaps, from before the zone
+// was made, doesn't count: a take in it is marked instead (see overrun).
+export function slots(blocks, grace = GRACE, zones = []) {
   return blocks.map((b, i) => {
-    if (b.extended) return { start: b.start, end: Infinity, hold: true, mark: b.end };
+    const { lo, hi } = zoneLimits(zones, b.start, b.end);
+    const near = { ...(lo > -Infinity ? { from: lo } : {}), ...(hi < Infinity && !b.extended ? { stop: hi } : {}) };
+    if (b.extended) return { start: b.start, end: Infinity, hold: true, mark: b.end, ...near };
     const next = blocks[i + 1];
-    const end = Math.min(b.end + grace, next ? Math.max(next.start, b.end) : Infinity);
-    return { start: b.start, end };
+    const end = Math.min(b.end + grace, next ? Math.max(next.start, b.end) : Infinity, near.stop ?? Infinity);
+    return { start: b.start, end, ...near };
   });
 }
 
-// How early block i's take may start: where the slot before it ends. A take of an extended
-// block doesn't use up the programme, so the next block can start right after its start.
-export const prevEnd = (sl, i) => (!i ? 0 : sl[i - 1].hold ? sl[i - 1].start : sl[i - 1].end);
+// How early block i's take may start: where the slot before it ends, or the no-go zone before
+// it. A take of an extended block doesn't use up the programme, so the next block can start
+// right after its start.
+export const prevEnd = (sl, i) => Math.max(!i ? 0 : sl[i - 1].hold ? sl[i - 1].start : sl[i - 1].end, sl[i]?.from ?? 0);
 
 // Loudest sample, in dBFS (−Infinity for silence). samples: Float32Array in −1…1.
 export function peakDb(samples) {
@@ -390,6 +399,16 @@ export function judgePeak(db) {
 
 // A take that runs past its slot is marked in red. take: { start, duration }, slot as above.
 export const runsOver = (take, slot) => (take.start ?? slot.start) + take.duration > slot.end + 1e-6;
+
+// What's wrong with where a take is: 'zone' if any of it is in a no-go zone, which stops the
+// export; 'slot' if it runs past its slot, which only warns; or null. An extended block's take
+// is read with the video stopped, so only where it starts counts.
+export function overrun(take, slot, zones = []) {
+  const a = take.start ?? slot.start;
+  if (zones.length && (slot.hold ? zoneAt(zones, a) : inZone(zones, a, a + take.duration))) return 'zone';
+  return runsOver(take, slot) ? 'slot' : null;
+}
+export const OVERRUN = { zone: 'runs into a no-go zone', slot: 'runs past its slot' };
 
 // Editing a take. The narrator can split it into parts, at points in the recording, then
 // move each part (`shift`, in seconds, later if positive) and trim `head` and `tail` seconds
@@ -645,15 +664,17 @@ export function peakTrail(size) {
 // Checks the chosen takes before export. chosen[i] is block i's take
 // ({ peak, duration }) or null. Returns { stop, warn }: lists of { block, why }, where
 // block is a 1-based number. Any item in stop means the export must not go ahead.
-export function checkExport(blocks, chosen, grace = GRACE) {
-  const sl = slots(blocks, grace), stop = [], warn = [];
+export function checkExport(blocks, chosen, grace = GRACE, zones = []) {
+  const sl = slots(blocks, grace, zones), stop = [], warn = [];
   blocks.forEach((b, i) => {
     const t = chosen[i], block = i + 1;
     if (!t) { warn.push({ block, why: 'has no take' }); return; }
     const j = judgePeak(t.peak);
     if (j === 'loud') stop.push({ block, why: `peaks at ${dbText(t.peak)}, above −6: retake it quieter` });
     else if (j === 'quiet') warn.push({ block, why: `is very quiet (${dbText(t.peak)}): check it’s meant to be` });
-    if (runsOver(t, sl[i])) warn.push({ block, why: 'runs past its slot' });
+    const over = overrun(t, sl[i], zones);
+    if (over === 'zone') stop.push({ block, why: `${OVERRUN.zone}: retake it faster, or trim it if the end is only silence` });
+    else if (over) warn.push({ block, why: OVERRUN.slot });
   });
   return { stop, warn };
 }
