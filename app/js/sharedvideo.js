@@ -60,6 +60,9 @@ export const importKey = (text) => crypto.subtle.importKey('raw', unb64u(text), 
 // What the shared project holds about its video, checked as it's read: anyone who can edit
 // writes the same place.
 const ID = /^[\w-]{10,200}$/, KEY = /^[\w-]{43}$/;
+// Whether a Drive file's id, and a key from newKey, look right. Recording files carry both.
+export const isDriveId = (s) => typeof s === 'string' && ID.test(s);
+export const isKey = (s) => typeof s === 'string' && KEY.test(s);
 export function videoInfo({ id, key, name, size, type = '', duration = null }, at = Date.now()) {
   return { v: 1, id, key, name: cleanName(name), size, type: String(type).slice(0, 100), duration, at };
 }

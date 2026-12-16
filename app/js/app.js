@@ -243,6 +243,7 @@ const S = {
   dirty: false, // changed since the project was last saved or opened
   handle: null, // where the project saves to, when the browser allows saving in place
   projectMedia: null, // { name, size } of the video the open project belongs to
+  recVideo: null, // in Record mode, the copy of the video sent through Drive (recording.js, readSentVideo)
   pendingPlayhead: null, // where to put the playhead once that video is open
   previousAudio: null, review: null, reviewId: '', qcSource: 'video', qcPreviewVoice: '', qcSettings: null, loadingProject: false, makingReview: false,
   comments: [], // comments at fixed timeline times
@@ -7229,7 +7230,7 @@ async function openRecording(file) {
   await recorder.close();
   pushUndo();
   await enterRecording(r, file.name, raw);
-  const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null });
+  const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
   if (r.edited) toast(`${file.name} was changed outside Scribecue. Whoever sent it will see that when they check the narration`);
   else toast(`Record mode: ${file.name} (${plural(S.cues.length)}). ` + (ready || !r.media ? 'Select a block and press Enter to record it'
     : `Now open the video, ${r.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`));
@@ -7249,6 +7250,7 @@ async function enterRecording(r, name, raw = null) {
   handleStore.set(null);
   showAutosave();
   S.projectMedia = r.media;
+  S.recVideo = r.video || null; // the copy sent through Drive, which matches too
   clearReview();
   S.comments = [];
   S.bookmarks = []; S.zones = [];
@@ -7303,7 +7305,7 @@ async function openSessionPackage(file) {
     pushUndo();
     await enterRecording(r, file.name, s.recording);
     toast(`Record mode: ${file.name}, with ${takes}` + (got === 'browser' ? '' : `, kept in ${dir.name}`));
-    const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null });
+    const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
     if (r.media && !ready) reopenVideo(r.media, { ask: true });
   }, 'Open a recording session');
 }
@@ -7322,6 +7324,7 @@ async function endRecording() {
   S.extendedAll = false;
   S.subName = 'untitled.srt';
   S.projectMedia = null;
+  S.recVideo = null;
   setMode('write', true);
   changed();
   select(null);
@@ -9053,7 +9056,7 @@ video.addEventListener('loadedmetadata', () => {
   if (S.pps * duration() < tl.clientWidth) fitAll();
   tlDirty = true;
   const f = S.videoFile;
-  if (f && S.mode === 'record' && S.projectMedia && !sameVideo(S.projectMedia, { name: f.name, duration: video.duration })) {
+  if (f && S.mode === 'record' && S.projectMedia && !sameVideo(S.projectMedia, { name: f.name, duration: video.duration }, S.recVideo)) {
     toast(`This recording was timed to ${S.projectMedia.name}${S.projectMedia.duration ? `, ${tc(S.projectMedia.duration)} long` : ''}. ${f.name} may be a different copy: check with whoever sent it`);
   } else if (f && S.projectMedia && !sameMedia(S.projectMedia, f)) {
     toast(`Loaded ${f.name}, but this project was saved with ${S.projectMedia.name}. Check it's the right video`);

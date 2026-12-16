@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT } from '../app/js/recording.js';
+import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, readDrive, readSentVideo, RECORDING_FORMAT, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT } from '../app/js/recording.js';
 import { buildBwf, wav24, to24, from24, readNote, fadeEnds24 } from '../app/js/bwf.js';
 
 const blocks = [
@@ -51,6 +51,69 @@ test('the video must match by name and length', () => {
   assert.ok(sameVideo(saved, { name: 'a.mp4', duration: 60.04 }));
   assert.ok(!sameVideo(saved, { name: 'b.mp4', duration: 60 }));
   assert.ok(!sameVideo(saved, { name: 'a.mp4', duration: 75 }));
+});
+
+test('the copy sent through Drive matches as well as the writer’s video', () => {
+  const saved = { name: 'Film.mov', duration: 60 }, sent = { name: 'Film narrator.mp4', duration: 60.02 };
+  assert.ok(sameVideo(saved, { name: 'Film narrator.mp4', duration: 60 }, sent));
+  assert.ok(sameVideo(saved, { name: 'Film.mov', duration: 60 }, sent), 'the narrator’s own full copy still passes');
+  assert.ok(!sameVideo(saved, { name: 'Film narrator.mp4', duration: 75 }, sent));
+  assert.ok(!sameVideo(saved, { name: 'Film narrator.mp4', duration: 60 }), 'without it, only the writer’s video');
+});
+
+const DRIVE = { id: 'a'.repeat(33), key: 'k'.repeat(43) };
+const SENT = { id: 'v'.repeat(33), key: 'q'.repeat(43), name: 'Film narrator.mp4', size: 1_100_000_000, duration: 60 };
+
+test('a recording file sent through Drive says where its versions and video are', () => {
+  const f = JSON.parse(JSON.stringify(toRecordingFile({ blocks, media: { name: 'Film.mov', size: 9, duration: 60 }, drive: DRIVE, video: SENT })));
+  assert.equal(f.scribecueRecording, 1, 'the format stays at 1, so older copies of Scribecue open it');
+  assert.equal(RECORDING_FORMAT, 1);
+  assert.deepEqual(f.drive, DRIVE);
+  assert.deepEqual(f.video, SENT);
+  const r = fromRecordingFile(f);
+  assert.deepEqual(r.drive, DRIVE);
+  assert.deepEqual(r.video, SENT);
+  assert.deepEqual(r.media, { name: 'Film.mov', size: 9, duration: 60 }, 'media is still the writer’s video');
+  assert.equal(r.edited, false);
+});
+
+test('a recording file without Drive has neither field, and opens as before', () => {
+  const f = JSON.parse(JSON.stringify(toRecordingFile({ blocks })));
+  assert.ok(!('drive' in f) && !('video' in f));
+  const r = fromRecordingFile(f);
+  assert.ok(!('drive' in r) && !('video' in r));
+});
+
+test('Drive fields that aren’t whole are dropped, and the file still opens', () => {
+  const f = JSON.parse(JSON.stringify(toRecordingFile({ blocks })));
+  for (const [drive, video] of [
+    [{ id: 'short', key: DRIVE.key }, { ...SENT, key: 'short' }],
+    [{ id: DRIVE.id }, { ...SENT, size: 0 }],
+    ['nonsense', { ...SENT, name: '  ' }],
+    [null, { ...SENT, size: 1.5 }],
+    [{ id: DRIVE.id, key: 'k'.repeat(44) }, { id: SENT.id, key: SENT.key }],
+  ]) {
+    const r = fromRecordingFile({ ...f, drive, video });
+    assert.ok(!('drive' in r) && !('video' in r), JSON.stringify([drive, video]));
+    assert.equal(r.blocks.length, 3);
+  }
+  assert.equal(readDrive({ ...DRIVE, extra: 1 }).extra, undefined, 'only id and key are kept');
+  assert.equal(readSentVideo({ ...SENT, duration: -1 }).duration, null);
+  assert.equal(readSentVideo({ ...SENT, name: 'a/b:c.mp4' }).name.includes('/'), false, 'the name is safe as a file name');
+});
+
+test('a session’s recording file keeps its Drive fields', () => {
+  const r = fromRecordingFile(JSON.parse(JSON.stringify(toRecordingFile({ blocks, drive: DRIVE, video: SENT }))));
+  const again = fromRecordingFile(JSON.parse(JSON.stringify(asRecordingFile(r))));
+  assert.deepEqual(again.drive, DRIVE);
+  assert.deepEqual(again.video, SENT);
+});
+
+test('the Drive fields change nothing else that’s read from the file', () => {
+  const f = JSON.parse(JSON.stringify(toRecordingFile({ blocks, media: { name: 'Film.mov', size: 9, duration: 60 }, drive: DRIVE, video: SENT })));
+  const { drive, video, ...old } = fromRecordingFile(f);
+  assert.deepEqual(old, fromRecordingFile(JSON.parse(JSON.stringify(toRecordingFile({ blocks, media: { name: 'Film.mov', size: 9, duration: 60 } })))));
+  assert.ok(drive && video);
 });
 
 test('a slot runs half a second past its block, and the grace never reaches the next block', () => {

@@ -3,6 +3,7 @@
 // The guide is Guides/RECORDING.md.
 
 import { extendedTimeline } from './extended.js';
+import { isDriveId, isKey, cleanName } from './sharedvideo.js';
 
 // Letters only: Chrome's file picker refuses an extension with a hyphen in it.
 export const RECORDING_EXT = '.scribecuerec';
@@ -67,11 +68,24 @@ export function pickupsFor(blocks, sent) {
   });
 }
 
+// Sent through the writer's Google Drive (docs/development/recording-drive.md), a recording
+// file says where its latest version is, `drive`, and the video sent with it, `video`: maybe
+// a smaller copy of the writer's, which `media` describes. Each is null unless whole.
+export function readDrive(d) {
+  return d && typeof d === 'object' && isDriveId(d.id) && isKey(d.key) ? { id: d.id, key: d.key } : null;
+}
+export function readSentVideo(v) {
+  if (!readDrive(v) || typeof v.name !== 'string' || !v.name.trim()) return null;
+  if (!Number.isSafeInteger(v.size) || v.size <= 0) return null;
+  return { id: v.id, key: v.key, name: cleanName(v.name), size: v.size, duration: num(v.duration) && v.duration > 0 ? v.duration : null };
+}
+
 // The recording file: a locked script, the video it belongs to, and where the programme
 // starts. start is in seconds. project and version: see newProjectId; sent: the lines of
 // the version before, for pickupsFor.
-export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null }) {
+export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null }) {
   const kept = blocks.filter((b) => b.text.trim()), picks = pickupsFor(kept, sent);
+  const where = readDrive(drive), copy = readSentVideo(video);
   const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended }, i) => ({
     start: s, end, text,
     ...(extended === true ? { extended: true } : {}),
@@ -89,6 +103,8 @@ export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, gra
     start: Math.max(0, start),
     fps,
     grace: readGrace(grace),
+    ...(where ? { drive: where } : {}),
+    ...(copy ? { video: copy } : {}),
     print: scriptPrint(lines),
     blocks: lines,
   };
@@ -115,6 +131,7 @@ export function fromRecordingFile(json) {
     .sort((a, z) => a.start - z.start);
   const m = json.media;
   const project = typeof json.project === 'string' && PROJECT_ID.test(json.project) ? json.project : null;
+  const drive = readDrive(json.drive), video = readSentVideo(json.video);
   return {
     blocks,
     ...(project ? { project, version: Number.isInteger(json.version) && json.version > 0 ? json.version : 1 } : {}),
@@ -123,6 +140,8 @@ export function fromRecordingFile(json) {
     fps: num(json.fps) && json.fps > 0 ? json.fps : 25,
     grace: readGrace(json.grace),
     edited: typeof json.print === 'string' && json.print !== scriptPrint(blocks),
+    ...(drive ? { drive } : {}),
+    ...(video ? { video } : {}),
   };
 }
 
@@ -323,10 +342,11 @@ export function compareScript(note, blocks, max = 20) {
 
 // Whether the narrator's video is the one the script was timed to: same name, and a
 // length within a frame or two. (Size is not checked; a re-encode keeps the picture.)
-export function sameVideo(saved, file) {
+// sent: the copy sent through Drive, maybe smaller (readSentVideo), which matches too.
+export function sameVideo(saved, file, sent = null) {
   if (!saved) return true;
-  if (saved.name !== file.name) return false;
-  return !num(saved.duration) || !num(file.duration) || Math.abs(saved.duration - file.duration) < 0.1;
+  const like = (v) => v.name === file.name && (!num(v.duration) || !num(file.duration) || Math.abs(v.duration - file.duration) < 0.1);
+  return like(saved) || (!!sent && like(sent));
 }
 
 // Where each line may be recorded: from its block's start to its end, plus any grace,
