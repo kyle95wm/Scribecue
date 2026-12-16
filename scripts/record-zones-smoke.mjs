@@ -61,7 +61,7 @@ try {
  await js(`document.querySelector('[data-act=exportDialog]').click();true`);await sleep(400);
  await js(`document.querySelector('#exportNarration input').click();document.getElementById('exportGo').click();true`);
  await wait(`document.getElementById('recExportDlg').open`);
- assert.equal(await text('recExportTitle'),'Fix these blocks first');
+ assert.equal(await text('recExportTitle'),'Fix or retake these blocks first');
  assert.match(await text('recReport'),/STOPPED: Block 1 runs into a no-go zone: retake it faster, or trim it if the end is only silence/);
  assert.equal(await js(`document.getElementById('recExportGo').hidden`),true);
  await shoot('stopped');

@@ -316,7 +316,7 @@ Choose **Export → Narration WAV**. With [alts](#alts) recorded, it's **Narrati
 zip** instead.
 
 - Any take above −6 dBFS, or running into a no-go zone, stops the export, alts included.
-  Scribecue lists the blocks to fix.
+  Scribecue lists the blocks to fix or retake.
 - Blocks with no take, takes that run long, and quiet takes don't stop it. Scribecue lists
   them: send that list with the WAV. A zip has it inside.
 

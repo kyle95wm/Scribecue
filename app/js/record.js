@@ -1626,8 +1626,8 @@ export function initRecord(h) {
     };
     if (!check.stop.length && !check.warn.length) return go();
     const stopped = check.stop.length > 0;
-    el.title.textContent = stopped ? 'Fix these blocks first' : 'Export with these notes?';
-    el.report.textContent = exportReport(check) + (stopped ? '\n\nThe export won’t go ahead until the blocks marked STOPPED are fixed.' : pack ? '\n\nThese notes go in the package.' : '\n\nSend this with the WAV.');
+    el.title.textContent = stopped ? 'Fix or retake these blocks first' : 'Export with these notes?';
+    el.report.textContent = exportReport(check) + (stopped ? '\n\nThe export won’t go ahead until the blocks marked STOPPED are fixed or retaken.' : pack ? '\n\nThese notes go in the package.' : '\n\nSend this with the WAV.');
     el.go2.hidden = stopped;
     el.go2.onclick = () => { el.dlg.close(); go(); };
     el.dlg.showModal();
