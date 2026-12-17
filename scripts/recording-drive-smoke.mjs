@@ -242,6 +242,23 @@ try {
   // The first check found nothing newer.
   assert.equal(await b.js(`!!document.querySelector('#ind [data-key="recNewer"]')`), false);
 
+  // On another computer, the narrator opens a session package of this recording: the video
+  // sent through Drive is offered there too, as when opening the recording file.
+  const c = await browser('other-computer');
+  await c.start(false);
+  await c.js(`(async()=>{window.showDirectoryPicker=undefined;
+    const [S,R,Z]=await Promise.all([import('./js/session.js'),import('./js/recording.js'),import('./js/zip.js')]);
+    const raw=${JSON.stringify(v1.json)};
+    const json=S.toSession({key:R.takesKey(R.fromRecordingFile(raw)),recording:raw,app:'test'});
+    const zip=await Z.storeZip([{name:S.SESSION_FILE,blob:new Blob([JSON.stringify(json)])}]);
+    const dt=new DataTransfer();dt.items.add(new File([zip],'Film'+S.SESSION_EXT));
+    window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return 1})()`);
+  await c.wait(`document.body.classList.contains('mode-record')`, 'Record mode from the package');
+  await c.wait(`!document.getElementById('reopenVideo').hidden && !!document.getElementById('reopenVideo').dataset.rec`, 'offered the video from the package');
+  assert.match(await c.js(`document.getElementById('reopenVideo').textContent`), /^Download the video, Film\.mp4 \(\d+ MB\)$/);
+  await c.shot('package-offered');
+  console.log(`Session package offered the Drive video: ${await c.report()}`);
+
   // The writer sends version 2.
   const v2 = await exportRecording(a);
   assert.equal(v2.json.version, 2);

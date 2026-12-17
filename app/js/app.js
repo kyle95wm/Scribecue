@@ -7797,7 +7797,9 @@ async function openSessionPackage(file) {
     await enterRecording(r, file.name, s.recording);
     toast(`Record mode: ${file.name}, with ${takes}` + (got === 'browser' ? '' : `, kept in ${dir.name}`));
     const ready = S.videoFile && sameVideo(r.media, { name: S.videoFile.name, duration: S.hasVideo ? video.duration : null }, r.video);
-    if (r.media && !ready) reopenVideo(r.media, { ask: true });
+    // A video sent through Drive is offered, as when opening the recording file itself.
+    if (r.video && r.drive && !ready) noteRecordingVideo(r);
+    else if (r.media && !ready) reopenVideo(r.media, { ask: true });
   }, 'Open a recording session');
 }
 // The script stays locked: it closes with the recording, and neither undo nor a reload
