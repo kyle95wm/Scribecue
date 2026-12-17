@@ -469,6 +469,8 @@ takes uses about 8.6 MB.
    in the export, and the take each pickup replaced.
 3. Open it in Scribecue on the other computer.
 4. Choose a folder for the takes.
+5. Sent the video through Google Drive? Click **Download the video**. Otherwise, open your
+   copy.
 
 Or copy the folder. Then open the recording file on the other computer, and choose the
 copied folder.
