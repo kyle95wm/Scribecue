@@ -113,6 +113,7 @@ const edText = $('edText'), edStart = $('edStart'), edEnd = $('edEnd'), edNotes 
 const editor = $('editor'), edTts = $('edTts');
 const edIdx = $('edIdx'), edDur = $('edDur'), edClash = $('edClash'), edStats = $('edStats'), edSpeed = $('edSpeed'), edSpeedWrap = $('edSpeedWrap'), edAuto = $('edAuto');
 const SPEED_TIP = edSpeedWrap.dataset.tip; // the speed menu's own tooltip, before any voice's limit is added
+const PICKUP_TIP = $('edPickup').dataset.tip; // Pickup's own, for blocks not asked for anyway (see updateEditor)
 const clockEl = $('clock'), durEl = $('durEl'), ind = $('ind');
 const toastEl = $('toast'), helpEl = $('help'), fileSubs = $('fileSubs'), fileVideo = $('fileVideo');
 // A recording file sent through Google Drive (recdrive.js): the one open, watched for new
@@ -2101,13 +2102,15 @@ function updateEditor() {
   edExt.disabled = S.extendedAll;
   edExt.setAttribute('aria-pressed', String(!!c && isExt(c)));
   $('edPickupNote').hidden = !c?.pickup;
-  // A block new or reworded since the recording file sent last is asked for anyway: Pickup
-  // only adds a note. Once Pickup is on, its note takes the room.
-  const asked = c && !c.pickup && S.mode === 'write' ? askedAnyway(c, S.recording?.sent) : null, edAsked = $('edAsked');
-  edAsked.hidden = !asked;
+  // A block new or reworded since the recording file sent last is asked for anyway, so its
+  // Pickup button only adds a note, and says so. Once the note is on, its field takes the room.
+  const asked = c && S.mode === 'write' ? askedAnyway(c, S.recording?.sent) : null, edAsked = $('edAsked'), edPick = $('edPickup');
+  edAsked.hidden = !asked || !!c.pickup;
+  edPick.textContent = !asked ? 'Pickup' : c.pickup ? 'Note' : 'Add a note';
+  edPick.dataset.tip = !asked ? PICKUP_TIP : c.pickup ? 'Remove the note for the narrator' : 'Add a note for the narrator, such as how to say a name. This block is asked for anyway';
   if (asked) {
     edAsked.textContent = `${asked === 'added' ? 'New' : 'Reworded'}: asked for anyway`;
-    edAsked.dataset.tip = `${asked === 'added' ? 'Added' : 'Reworded'} since version ${S.recording.version} of the recording file, so the next one asks the narrator to record it. Pickup only adds a note`;
+    edAsked.dataset.tip = `${asked === 'added' ? 'Added' : 'Reworded'} since version ${S.recording.version} of the recording file, so the next one asks the narrator to record it`;
   }
   if (c?.pickup && document.activeElement !== $('edPickupNote')) $('edPickupNote').value = c.pickup.note || '';
   edNotes.readOnly = qcLocked() || rec;
