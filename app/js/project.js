@@ -2,7 +2,7 @@ import { cleanComments } from './comments.js';
 import { cleanBookmarks } from './bookmarks.js';
 import { cleanZones } from './nogo.js';
 import { cleanEdited } from './edits.js';
-import { GRACES, readDrive, readSentVideo } from './recording.js';
+import { GRACES, readDrive, readSentVideo, cleanFix } from './recording.js';
 import { cleanScenes } from './aiscript.js';
 import { cleanLaneEdits } from './dialogue.js';
 
@@ -86,12 +86,13 @@ export function toProject({ blocks, media = null, settings = {}, view = {}, app 
     ...(cleanRecording(recording) ? { recording: cleanRecording(recording) } : {}),
     settings,
     view,
-    blocks: blocks.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, extended, ownSecs, notes, edited, ai, heard }) => ({
+    blocks: blocks.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, ownSecs, notes, edited, ai, heard }) => ({
       ...(validIdentity(uid) ? { uid } : {}),
       ...(cleanEdited(edited) ? { edited: cleanEdited(edited) } : {}),
       start, end, text,
       ...(cleanNotes(notes) ? { notes: cleanNotes(notes) } : {}),
       ...(cleanPickup(pickup) ? { pickup: cleanPickup(pickup) } : {}),
+      ...(cleanFix(fix) ? { fix: cleanFix(fix) } : {}),
       ...(extended === true ? { extended: true } : {}),
       ...(num(ownSecs) && ownSecs > 0 ? { ownSecs } : {}),
       ...(Number.isSafeInteger(qcReading) && qcReading >= 8 ? { qcReading } : {}),
@@ -146,6 +147,7 @@ export function fromProject(json) {
       ...(b.fit === true ? { fit: true } : {}),
       ...(b.pinned === true ? { pinned: true } : {}),
       ...(cleanPickup(b.pickup) ? { pickup: cleanPickup(b.pickup) } : {}),
+      ...(cleanFix(b.fix) ? { fix: cleanFix(b.fix) } : {}),
       ...(b.extended === true ? { extended: true } : {}),
       ...(num(b.ownSecs) && b.ownSecs > 0 ? { ownSecs: b.ownSecs } : {}),
       ...(b.ai === true ? { ai: true } : {}),

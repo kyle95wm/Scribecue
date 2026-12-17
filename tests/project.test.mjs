@@ -235,3 +235,9 @@ test('a block’s notes fit on one line for its row in the list', () => {
   assert.equal(rowNotes(undefined), '');
   assert.equal(rowNotes('x'.repeat(5000)).length, 300);
 });
+
+test('a project keeps its blocks’ script fixes', () => {
+  const fix = { from: ['Jon walks in.'], to: 'John walks in.' };
+  const p = fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [{ start: 1, end: 2, text: 'John walks in.', fix }, { start: 3, end: 4, text: 'B.', fix: { from: 'x' } }] }))));
+  assert.deepEqual(p.blocks.map((b) => b.fix || null), [fix, null]);
+});
