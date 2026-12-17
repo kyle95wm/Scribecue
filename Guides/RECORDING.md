@@ -337,7 +337,10 @@ pickups need recording.
 2. Reword any lines that need it. They're asked for anyway: Write mode says **Reworded: asked
    for anyway**, or **New** for an added line. Their button reads **Add a note** instead of
    **Pickup**.
-3. Choose **Export → Recording file** again. Scribecue says which version it is, and
+3. Fixed only the script, such as a name spelt wrong but said right? Click **Script fix** on
+   that block. It isn't asked for, and the narrator's take is kept. Reword it again and it's
+   asked for again.
+4. Choose **Export → Recording file** again. Scribecue says which version it is, and
    which blocks it asks for.
 
 Export from the same script you sent before, so Scribecue knows what changed.
@@ -351,6 +354,7 @@ Export from the same script you sent before, so Scribecue knows what changed.
 - The count under the video says how many pickups are recorded.
 - A pickup block shows its note, or the wording it replaces.
 - Press P to go to the next pickup.
+- A script fix shows the new wording, with your take still in place.
 - Takes of a reworded line show as **Old take**. You can play them, but they can't go
   into the export.
 - The take you had before the pickup is labelled **original**.

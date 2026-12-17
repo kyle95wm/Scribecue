@@ -62,7 +62,7 @@ export function pickupsFor(blocks, sent) {
     if (b.pickup) p.note = String(b.pickup.note || '').trim().slice(0, 500);
     if (was.size && !was.has(words(b.text))) {
       const old = replaced(b, sent);
-      if (old) p.was = old.text; else p.added = true;
+      if (!old) p.added = true; else if (!fixed(b)) p.was = old.text;
     }
     return Object.keys(p).length ? p : null;
   });
@@ -76,14 +76,37 @@ function replaced(b, sent) {
   return best;
 }
 
+// A script fix: a reworded block whose takes still fit as recorded, such as a name spelt
+// wrong but said right. block.fix: { from, to }, from the wordings it replaces (the latest
+// first) and to the wording it was marked on. It holds while the text is still that wording,
+// so a block reworded again is asked for again. The recording file carries from as the
+// block's `fixed`, so the narrator's takes of those wordings stay with it (see relink).
+const FIX_KEEP = 5;
+export const fixed = (b) => !!b?.fix && words(b.fix.to) === words(b.text || '');
+// The fix to mark on a reworded block, or null for one that isn't (or is new since).
+export function scriptFix(block, sent) {
+  if (!['reworded', 'fixed'].includes(askedAnyway(block, sent))) return null;
+  const old = replaced(block, sent);
+  if (!old) return null;
+  const from = [...new Set([old.text, ...(block.fix?.from || [])].filter((t) => words(t) !== words(block.text)))].slice(0, FIX_KEEP);
+  return { from, to: block.text };
+}
+const cleanWordings = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.slice(0, 2000)))].slice(0, FIX_KEEP) : []);
+export function cleanFix(f) {
+  if (!f || typeof f !== 'object' || typeof f.to !== 'string') return null;
+  const from = cleanWordings(f.from);
+  return from.length ? { from, to: f.to.slice(0, 5000) } : null;
+}
+
 // Whether the next recording file asks for a block anyway, without its Pickup mark: 'reworded'
-// or 'added' since the version sent last (as pickupsFor finds), or null. For Write mode to say so.
+// or 'added' since the version sent last (as pickupsFor finds), 'fixed' for a reworded block
+// marked as a script fix, which isn't asked for, or null. For Write mode to say so.
 const sentWords = new WeakMap(); // sent → the set of its wording, made once
 export function askedAnyway(block, sent) {
   if (!block.text.trim() || !sent?.length) return null;
   if (!sentWords.has(sent)) sentWords.set(sent, new Set(sent.map((x) => words(x.text))));
   if (sentWords.get(sent).has(words(block.text))) return null; // the same wording: the usual case
-  return replaced(block, sent) ? 'reworded' : 'added';
+  return !replaced(block, sent) ? 'added' : fixed(block) ? 'fixed' : 'reworded';
 }
 
 // Sent through the writer's Google Drive (docs/development/recording-drive.md), a recording
@@ -104,8 +127,9 @@ export function readSentVideo(v) {
 export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [] }) {
   const kept = blocks.filter((b) => b.text.trim()), picks = pickupsFor(kept, sent);
   const where = readDrive(drive), copy = readSentVideo(video);
-  const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended }, i) => ({
+  const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended, fix }, i) => ({
     start: s, end, text,
+    ...(fixed({ text, fix }) && cleanFix(fix) ? { fixed: cleanFix(fix).from } : {}),
     ...(extended === true ? { extended: true } : {}),
     ...(typeof notes === 'string' && notes.trim() ? { notes: notes.slice(0, 2000) } : {}),
     ...(voice ? { voice } : {}),
@@ -141,6 +165,7 @@ export function fromRecordingFile(json) {
     .filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string')
     .map((b) => ({
       start: Math.max(0, b.start), end: Math.max(b.start, b.end), text: b.text,
+      ...(cleanWordings(b.fixed).length ? { fixed: cleanWordings(b.fixed) } : {}),
       ...(b.extended === true ? { extended: true } : {}),
       ...(typeof b.notes === 'string' && b.notes.trim() ? { notes: b.notes.slice(0, 2000) } : {}),
       ...(typeof b.voice === 'string' && b.voice ? { voice: b.voice.slice(0, 300) } : {}),
@@ -214,21 +239,24 @@ export function markerLabel(b, n, alt = null) {
 
 // Matches takes to the blocks of the script open now, by what was read rather than where:
 // each take keeps the line it was read for (line: { start, end, text }). A take moves to the
-// block with the same text nearest where its line was, and moves with it in time. A take
-// whose text is gone belongs to no block (block −1), and isn't chosen. Takes kept before
+// block with the same text nearest where its line was, and moves with it in time, or failing
+// that to a block whose script fix replaced that text (b.fixed: see scriptFix), taking its new
+// wording. A take whose text is gone belongs to no block (block −1), and isn't chosen. Takes kept before
 // lines were (from 0.67 and earlier) take theirs from `old`, the script their block numbers
 // count in. An alt take whose wording is now a block's text becomes one of that block's
 // takes, as when the writer used the alt. Returns the changes: [{ id, block, start, line,
 // chosen, alt }], where alt is null once a take isn't an alt any more.
 export function relink(takes, blocks, old = null) {
-  const out = new Map(), now = [], byText = new Map();
-  blocks.forEach((b, i) => { const w = words(b.text); if (byText.has(w)) byText.get(w).push(i); else byText.set(w, [i]); });
+  const out = new Map(), now = [], byText = new Map(), byFix = new Map();
+  const add = (map, w, i) => { if (map.has(w)) map.get(w).push(i); else map.set(w, [i]); };
+  blocks.forEach((b, i) => { add(byText, words(b.text), i); for (const t of b.fixed || []) add(byFix, words(t), i); });
   for (const t of takes) {
     const line = t.line || (old?.[t.block] && { start: old[t.block].start, end: old[t.block].end, text: old[t.block].text });
     if (!line) continue;
     const nearest = (text) => {
       let k = -1, gap = Infinity;
-      for (const i of byText.get(words(text)) || []) if (Math.abs(blocks[i].start - line.start) < gap) { gap = Math.abs(blocks[i].start - line.start); k = i; }
+      const w = words(text);
+      for (const i of byText.get(w) || byFix.get(w) || []) if (Math.abs(blocks[i].start - line.start) < gap) { gap = Math.abs(blocks[i].start - line.start); k = i; }
       return k;
     };
     const used = isAlt(t) && words(t.alt) !== words(line.text) ? nearest(t.alt) : -1;

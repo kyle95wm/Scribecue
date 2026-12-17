@@ -1016,3 +1016,55 @@ test('a block added where a sent line was is new, not reworded, once lines are s
   assert.equal(askedAnyway(blocks[1], old), 'reworded');
   assert.deepEqual(pickupsFor(blocks, old)[1], { was: 'A door opens.' });
 });
+
+import { scriptFix, fixed, cleanFix } from '../app/js/recording.js';
+
+test('a script fix isn’t asked for, and holds only while the wording is the one it was marked on', () => {
+  const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
+  const sent = [{ start: 1, end: 3, text: 'Jon walks in.', uid: A }, { start: 7, end: 9, text: 'Rain.', uid: B }];
+  const b = { uid: A, start: 1, end: 3, text: 'John walks in.' };
+  assert.equal(askedAnyway(b, sent), 'reworded');
+  b.fix = scriptFix(b, sent);
+  assert.deepEqual(b.fix, { from: ['Jon walks in.'], to: 'John walks in.' });
+  assert.ok(fixed(b));
+  assert.equal(askedAnyway(b, sent), 'fixed');
+  assert.deepEqual(pickupsFor([b], sent), [null], 'not asked for');
+  // A note asked for by hand still goes, without the rewording.
+  assert.deepEqual(pickupsFor([{ ...b, pickup: { note: 'Slower' } }], sent), [{ note: 'Slower' }]);
+  // Reworded again: asked for again.
+  const again = { ...b, text: 'John storms in.' };
+  assert.equal(askedAnyway(again, sent), 'reworded');
+  assert.deepEqual(pickupsFor([again], sent), [{ was: 'Jon walks in.' }]);
+  // A new block, or one not changed, can't be one.
+  assert.equal(scriptFix({ start: 12, end: 14, text: 'Thunder.' }, sent), null);
+  assert.equal(scriptFix({ uid: B, start: 7, end: 9, text: 'Rain.' }, sent), null);
+});
+
+test('a script fix keeps the wordings it replaced across versions, the latest first', () => {
+  const sent2 = [{ start: 1, end: 3, text: 'John walks in.' }];
+  const b = { start: 1, end: 3, text: 'John walks in slowly.', fix: { from: ['Jon walks in.'], to: 'John walks in.' } };
+  assert.deepEqual(scriptFix(b, sent2), { from: ['John walks in.', 'Jon walks in.'], to: 'John walks in slowly.' });
+  assert.equal(cleanFix({ from: [], to: 'x' }), null);
+  assert.equal(cleanFix({ from: ['a'] }), null);
+  assert.equal(cleanFix({ from: ['a', 'b', 'c', 'd', 'e', 'f'], to: 'x' }).from.length, 5);
+});
+
+test('the narrator’s takes of a fixed block’s old wording stay with it', () => {
+  const sent = [{ start: 1, end: 3, text: 'Jon walks in.' }, { start: 7, end: 9, text: 'Rain.' }];
+  const now = [{ start: 1, end: 3, text: 'John walks in.' }, { start: 7, end: 9, text: 'Rain.' }];
+  now[0].fix = scriptFix(now[0], sent);
+  const file = toRecordingFile({ blocks: now, project: newProjectId(), version: 2, sent });
+  assert.deepEqual(file.blocks[0].fixed, ['Jon walks in.']);
+  assert.equal(file.blocks[0].pickup, undefined);
+  const r = fromRecordingFile(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(r.blocks[0].fixed, ['Jon walks in.']);
+  const takes = [{ id: 't', block: 0, start: 1.1, chosen: true, made: 1, line: { start: 1, end: 3, text: 'Jon walks in.' } }];
+  const [ch] = relink(takes, r.blocks);
+  assert.equal(ch.block, 0);
+  assert.equal(ch.chosen, true, 'still chosen, so it’s exported');
+  assert.equal(ch.line.text, 'John walks in.');
+  // Without the fix, the take is set aside, as before.
+  assert.equal(relink(takes, r.blocks.map(({ fixed: _, ...b }) => b))[0].block, -1);
+  // Reworded again since: the file no longer carries it.
+  assert.equal(toRecordingFile({ blocks: [{ ...now[0], text: 'John storms in.' }], sent }).blocks[0].fixed, undefined);
+});

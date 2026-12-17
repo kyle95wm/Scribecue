@@ -25,7 +25,7 @@ import { collaborationJob, retainHistory, makesFiles } from './collaboration.js'
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
-import { RECORDING_EXT, isRecordingFile, askedAnyway, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
+import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
 import { readNote, narrationSound } from './bwf.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
@@ -317,6 +317,7 @@ const revive = (b) => Object.assign(mk(b.start, b.end, b.text, b.speed),
   cleanComments(b.comments).length ? { comments: cleanComments(b.comments) } : {},
   b.say?.length ? { say: b.say } : {},
   cleanPickup(b.pickup) ? { pickup: cleanPickup(b.pickup) } : {},
+  cleanFix(b.fix) ? { fix: cleanFix(b.fix) } : {},
   b.extended === true ? { extended: true } : {},
   cleanNotes(b.notes) ? { notes: cleanNotes(b.notes) } : {},
   cleanEdited(b.edited) ? { edited: cleanEdited(b.edited) } : {},
@@ -1504,7 +1505,7 @@ function save() {
       extendedAll: S.extendedAll,
       ttsOff: S.ttsOff,
       reviewId: S.reviewId, qcSettings: S.qcSettings, recording: S.recording,
-      cues: S.cues.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, extended, notes, edited, ai, heard }) => ({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, extended, notes, edited, ai, heard })),
+      cues: S.cues.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard }) => ({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard })),
     }));
   } catch { /* storage full or blocked */ }
 }
@@ -1740,6 +1741,19 @@ $('edPickup').addEventListener('click', () => {
   changed(c.id);
   updateEditor();
   if (c.pickup) $('edPickupNote').focus();
+});
+// Script fix: a reworded block whose take still fits (see scriptFix) isn't asked for, and the
+// narrator's takes of its old wording stay with it.
+$('edFix').addEventListener('click', () => {
+  const c = selCue(), sent = S.recording?.sent;
+  if (!c) return;
+  const fix = isFixed(c) ? null : scriptFix(c, sent);
+  if (!fix && !isFixed(c)) return;
+  pushUndo();
+  if (fix) c.fix = fix; else delete c.fix;
+  changed(c.id);
+  updateEditor();
+  toast(fix ? `Block #${idx(c.id) + 1} is a script fix. The narrator’s take is kept, and the block isn’t asked for` : `Block #${idx(c.id) + 1} is asked for again`);
 });
 $('edExtended').addEventListener('click', () => {
   const c = selCue();
@@ -2104,7 +2118,11 @@ function updateEditor() {
   $('edPickupNote').hidden = !c?.pickup;
   // A block new or reworded since the recording file sent last is asked for anyway, so its
   // Pickup button only adds a note, and says so. Once the note is on, its field takes the room.
-  const asked = c && S.mode === 'write' ? askedAnyway(c, S.recording?.sent) : null, edAsked = $('edAsked'), edPick = $('edPickup');
+  // A reworded block can be marked a script fix instead, and then isn't asked for.
+  const seen = c && S.mode === 'write' ? askedAnyway(c, S.recording?.sent) : null, edAsked = $('edAsked'), edPick = $('edPickup');
+  const asked = seen === 'fixed' ? null : seen, edFix = $('edFix');
+  edFix.hidden = seen !== 'reworded' && seen !== 'fixed';
+  edFix.setAttribute('aria-pressed', String(seen === 'fixed'));
   edAsked.hidden = !asked || !!c.pickup;
   edPick.textContent = !asked ? 'Pickup' : c.pickup ? 'Note' : 'Add a note';
   edPick.dataset.tip = !asked ? PICKUP_TIP : c.pickup ? 'Remove the note for the narrator' : 'Add a note for the narrator, such as how to say a name. This block is asked for anyway';
@@ -7191,10 +7209,12 @@ function showRecordingVersion() {
   const next = nextRecording(S.recording, fresh), v = next.version;
   const lines = narratorBlocks().filter((c) => c.text.trim()), picks = pickupsFor(lines, next.sent);
   const nums = picks.flatMap((p, i) => (p ? [idx(lines[i].id) + 1] : []));
+  const fixNums = lines.flatMap((c) => (askedAnyway(c, next.sent) === 'fixed' ? [idx(c.id) + 1] : []));
+  const fixes = fixNums.length ? ` Script fix${fixNums.length === 1 ? '' : 'es'}, not asked for: block${fixNums.length === 1 ? '' : 's'} ${listNums(fixNums)}.` : '';
   const asks = nums.length ? `It asks for ${nums.length === 1 ? 'a pickup' : `${nums.length} pickups`}: block${nums.length === 1 ? '' : 's'} ${listNums(nums)}.` : '';
   $('recFileVersion').textContent = fresh
     ? `Version 1 of a new recording file. ${asks ? `${asks} ` : ''}Takes of the earlier versions don’t carry over: the narrator starts a new session. It can’t be undone.`
-    : v > 1 ? `Version ${v}. ` + (asks ? `${asks} Takes of the other blocks carry over.` : 'It asks for no pickups. Takes carry over.') : asks;
+    : v > 1 ? `Version ${v}. ` + (asks ? `${asks} Takes of the other blocks carry over.` : 'It asks for no pickups. Takes carry over.') + fixes : asks;
   $('recFileVersion').hidden = !$('recFileVersion').textContent;
   showDriveNote();
 }
@@ -7734,7 +7754,8 @@ async function enterRecording(r, name, raw = null) {
   // Pickups as the recording file asks for them: { note?, was?, added? }.
   S.projectId = newIdentity();
   S.reviewHistory = null;
-  S.cues = r.blocks.map((b) => Object.assign(revive(b), b.pickup ? { pickup: b.pickup } : {}));
+  // fixed: the wordings a script fix replaced, so takes of them stay with the block (see relink).
+  S.cues = r.blocks.map((b) => Object.assign(revive(b), b.pickup ? { pickup: b.pickup } : {}, b.fixed ? { fixed: b.fixed } : {}));
   S.extendedAll = false; // each block says, in a recording file
   S.handle = null;
   handleStore.set(null);
