@@ -334,7 +334,8 @@ pickups need recording.
 
 1. In Write mode, select a block and click **Pickup**. Add a note, such as how to say a
    name.
-2. Reword any lines that need it. They're asked for anyway.
+2. Reword any lines that need it. They're asked for anyway, so they don't need **Pickup**.
+   Beside it, Write mode says **Reworded: asked for anyway**, or **New** for an added line.
 3. Choose **Export → Recording file** again. Scribecue says which version it is, and
    which blocks it asks for.
 

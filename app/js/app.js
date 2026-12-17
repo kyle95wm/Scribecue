@@ -25,7 +25,7 @@ import { collaborationJob, retainHistory, makesFiles } from './collaboration.js'
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
-import { RECORDING_EXT, isRecordingFile, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
+import { RECORDING_EXT, isRecordingFile, askedAnyway, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
 import { readNote, narrationSound } from './bwf.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
@@ -2101,6 +2101,14 @@ function updateEditor() {
   edExt.disabled = S.extendedAll;
   edExt.setAttribute('aria-pressed', String(!!c && isExt(c)));
   $('edPickupNote').hidden = !c?.pickup;
+  // A block new or reworded since the recording file sent last is asked for anyway: Pickup
+  // only adds a note. Once Pickup is on, its note takes the room.
+  const asked = c && !c.pickup && S.mode === 'write' ? askedAnyway(c, S.recording?.sent) : null, edAsked = $('edAsked');
+  edAsked.hidden = !asked;
+  if (asked) {
+    edAsked.textContent = `${asked === 'added' ? 'New' : 'Reworded'}: asked for anyway`;
+    edAsked.dataset.tip = `${asked === 'added' ? 'Added' : 'Reworded'} since version ${S.recording.version} of the recording file, so the next one asks the narrator to record it. Pickup only adds a note`;
+  }
   if (c?.pickup && document.activeElement !== $('edPickupNote')) $('edPickupNote').value = c.pickup.note || '';
   edNotes.readOnly = qcLocked() || rec;
   if (document.activeElement !== edNotes) edNotes.value = c?.notes || '';
