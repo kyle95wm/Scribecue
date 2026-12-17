@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.150.0",
+    "date": "2026-12-16",
+    "notes": "## Recording files through Google Drive\n\n- Send a recording file through your Google Drive. Narrators get each new version by themselves: when they open the recording, and while it's open.\n- Send the video with it, encrypted first. Narrators download it with one click, without signing in to Google.\n- Send a large video as a smaller 720p copy. Scribecue makes it with ffmpeg in Docker, or shows you the command to run.\n- A downloaded video is removed after 14 days unopened, once you stop sending it. Narrators can delete downloaded videos in **Settings → Storage**.\n- Narrators need this version. An older one opens the file without the video or the updates.\n\n## No-go zones in Record mode\n\n- Recording files take your no-go zones along. They show hatched on the timeline in Record mode.\n- Takes can't be dragged into a zone.\n- A take that runs into one stops the export until it's fixed or retaken.\n\n## Pickups\n\n- In Write mode, a block reworded since the last recording file says **Reworded: asked for anyway**, and a new one says **New**. Its button reads **Add a note** instead of **Pickup**.\n\n## Fixes\n\n- The ffmpeg commands Scribecue shows now work with file names that contain `!`."
+  },
+  {
     "version": "0.149.0",
     "date": "2026-12-16",
     "notes": "## Notes in the list\n\n- A block's notes now show in the list, in small text just above its text. You can read them without opening the block.\n- Long notes are cut to one line. Open the block to see them in full.\n- They show in Write, QC and Record."
