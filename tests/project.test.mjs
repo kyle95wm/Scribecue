@@ -101,6 +101,10 @@ test('a project keeps its pickup marks and its recording files’ id, version an
   assert.deepEqual(p.blocks.map((b) => b.pickup || null), [{ note: 'Siobhan: shi-VAWN' }, null]);
   assert.deepEqual(p.recording, { id: 'abcdefgh12345678', version: 2, sent: [{ start: 1, end: 2, text: 'A.' }] });
   assert.equal(fromProject({ scribecue: 1, blocks: [], recording: { id: 'nope' } }).recording, null);
+  // Each line keeps its block's id, if it's one; anything else is dropped.
+  const uid = '11111111-1111-4111-8111-111111111111';
+  const ids = fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [], recording: { ...recording, sent: [{ start: 1, end: 2, text: 'A.', uid }, { start: 3, end: 4, text: 'B.', uid: 'x' }] } }))));
+  assert.deepEqual(ids.recording.sent, [{ start: 1, end: 2, text: 'A.', uid }, { start: 3, end: 4, text: 'B.' }]);
   assert.equal(fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [], recording: { ...recording, grace: 1 } })))).recording.grace, 1, 'the next recording file starts from the same grace');
   assert.equal(fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [], recording: { ...recording, grace: 7 } })))).recording.grace, undefined);
   assert.equal(fromProject({ scribecue: 1, blocks: [] }).recording, null, 'projects from before recording files');

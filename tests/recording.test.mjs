@@ -1001,3 +1001,18 @@ test('Write mode can tell which blocks the next recording file asks for anyway',
   const blocks = [{ start: 1, end: 3, text: 'A door creaks open.' }, { start: 7, end: 9, text: 'Rain.' }];
   assert.deepEqual(pickupsFor(blocks, sent).map(Boolean), blocks.map((b) => !!askedAnyway(b, sent)));
 });
+
+test('a block added where a sent line was is new, not reworded, once lines are sent with ids', () => {
+  const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', C = '33333333-3333-4333-8333-333333333333';
+  const sent = [{ start: 1, end: 5, text: 'A door opens.', uid: A }, { start: 7, end: 9, text: 'Rain.', uid: B }];
+  // Block A reworded and shortened; a new block C in the time A gave up.
+  const blocks = [{ uid: A, start: 1, end: 3, text: 'A door creaks.' }, { uid: C, start: 3.5, end: 5, text: 'Footsteps.' }, { uid: B, start: 7, end: 9, text: 'Rain.' }];
+  assert.equal(askedAnyway(blocks[0], sent), 'reworded');
+  assert.equal(askedAnyway(blocks[1], sent), 'added');
+  assert.equal(askedAnyway(blocks[2], sent), null);
+  assert.deepEqual(pickupsFor(blocks, sent), [{ was: 'A door opens.' }, { added: true }, null]);
+  // Lines sent before ids were kept: the overlap guess, as before.
+  const old = sent.map(({ uid, ...x }) => x);
+  assert.equal(askedAnyway(blocks[1], old), 'reworded');
+  assert.deepEqual(pickupsFor(blocks, old)[1], { was: 'A door opens.' });
+});

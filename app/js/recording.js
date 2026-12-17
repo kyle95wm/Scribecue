@@ -53,7 +53,7 @@ const words = (text) => text.replace(/\s+/g, ' ').trim();
 
 // Which lines need picking up: those marked in Write mode (block.pickup: { note }, the note
 // maybe empty), and, when an earlier version was sent, those that are new or reworded since.
-// sent: [{ start, end, text }] as last sent, or null. Returns, for each block, null or
+// sent: [{ start, end, text, uid? }] as last sent, or null. Returns, for each block, null or
 // { note?, was?, added? }: was is the wording it replaces; added, a line with none.
 export function pickupsFor(blocks, sent) {
   const was = new Set((sent || []).map((x) => words(x.text)));
@@ -61,12 +61,19 @@ export function pickupsFor(blocks, sent) {
     const p = {};
     if (b.pickup) p.note = String(b.pickup.note || '').trim().slice(0, 500);
     if (was.size && !was.has(words(b.text))) {
-      let best = null, most = 0;
-      for (const x of sent) { const o = Math.min(x.end, b.end) - Math.max(x.start, b.start); if (o > most) { most = o; best = x; } }
-      if (best) p.was = best.text; else p.added = true;
+      const old = replaced(b, sent);
+      if (old) p.was = old.text; else p.added = true;
     }
     return Object.keys(p).length ? p : null;
   });
+}
+// The sent line a changed block replaces, or null for a block added since. Sent with ids, it's
+// the block's own line; sent without (before 0.150), the line it overlaps most.
+function replaced(b, sent) {
+  if (sent.some((x) => x.uid)) return (b.uid && sent.find((x) => x.uid === b.uid)) || null;
+  let best = null, most = 0;
+  for (const x of sent) { const o = Math.min(x.end, b.end) - Math.max(x.start, b.start); if (o > most) { most = o; best = x; } }
+  return best;
 }
 
 // Whether the next recording file asks for a block anyway, without its Pickup mark: 'reworded'
@@ -76,8 +83,7 @@ export function askedAnyway(block, sent) {
   if (!block.text.trim() || !sent?.length) return null;
   if (!sentWords.has(sent)) sentWords.set(sent, new Set(sent.map((x) => words(x.text))));
   if (sentWords.get(sent).has(words(block.text))) return null; // the same wording: the usual case
-  // Reworded if it overlaps a line that was sent, as pickupsFor finds; otherwise new.
-  return sent.some((x) => Math.min(x.end, block.end) - Math.max(x.start, block.start) > 0) ? 'reworded' : 'added';
+  return replaced(block, sent) ? 'reworded' : 'added';
 }
 
 // Sent through the writer's Google Drive (docs/development/recording-drive.md), a recording
