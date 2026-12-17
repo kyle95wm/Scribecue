@@ -7435,6 +7435,7 @@ async function saveRecordingFile(sure = false) {
   try { localStorage.setItem('scribecue.recGrace', String(grace)); } catch { /* ignore */ }
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
   const fresh = pressed('recFileFresh'), last = S.recording, pid = S.projectId, blocks = narratorBlocks();
+  const sentIds = blocks.filter((b) => b.text.trim()).map((b) => b.uid); // in the file's order: see toRecordingFile
   const { id: rid, version, sent } = nextRecording(last, fresh);
   const make = (fields = {}) => toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: rid, version, sent, zones: S.zones, ...fields });
   // Through Google Drive: nothing is saved, and the version isn't used, unless it's sent.
@@ -7460,7 +7461,8 @@ async function saveRecordingFile(sure = false) {
     file = make(before);
   }
   S.recording = {
-    id: rid, version, grace, sent: file.blocks.map(({ start: s, end, text }) => ({ start: s, end, text })),
+    // Each line sent, with its block's id, so a block added later counts as new, not reworded.
+    id: rid, version, grace, sent: file.blocks.map(({ start: s, end, text }, i) => ({ start: s, end, text, ...(sentIds[i] ? { uid: sentIds[i] } : {}) })),
     ...(file.drive ? { drive: file.drive } : {}), ...(file.video ? { video: file.video } : {}),
     ...(via ? (via.source ? { source: via.source } : {}) : file.video && last?.source ? { source: last.source } : {}),
   };

@@ -207,14 +207,16 @@ export const rowNotes = (n) => cleanNotes(n).split('\n').map((l) => l.replace(/\
 export const cleanPickup = (p) => (p && typeof p === 'object' ? { note: typeof p.note === 'string' ? p.note.slice(0, 500) : '' } : null);
 
 // The project's recording files: { id, version, sent, grace?, drive?, video?, source? }, where sent is
-// the lines of the last one, so the next can ask for the lines changed since, and grace is the
+// the lines of the last one, so the next can ask for the lines changed since (each with its
+// block's uid, from 0.150, so a block added since is new rather than reworded), and grace is the
 // one it was given, for the next to start from. drive and video: where the recording file and
 // its video were sent through Google Drive, so the next version updates the same files;
 // source, the video a smaller copy sent was made from. See
 // toRecordingFile and docs/development/recording-drive.md.
 export function cleanRecording(r) {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[a-z0-9]{16}$/.test(r.id)) return null;
-  const sent = Array.isArray(r.sent) ? r.sent.filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string').map(({ start, end, text }) => ({ start, end, text })) : [];
+  const sent = Array.isArray(r.sent) ? r.sent.filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string')
+    .map(({ start, end, text, uid }) => ({ start, end, text, ...(validIdentity(uid) ? { uid } : {}) })) : [];
   const drive = readDrive(r.drive), video = readSentVideo(r.video);
   // The video a smaller copy was made from, so it isn't sent again while that one is open.
   const s = r.source, source = video && s && typeof s.name === 'string' && Number.isSafeInteger(s.size) && s.size > 0 ? { name: s.name, size: s.size } : null;
