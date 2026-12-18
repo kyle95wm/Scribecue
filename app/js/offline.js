@@ -354,5 +354,3 @@ export function initOffline(h) {
   setInterval(render, 60e3);
   navigator.serviceWorker?.addEventListener?.('controllerchange', render);
 }
-
-export const refreshOffline = () => render();

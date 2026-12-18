@@ -1,11 +1,10 @@
 import { POLLY_REGIONS, POLLY_REGION, pollyRegionLabel } from './polly.js';
 import { keyName } from './qcspeech.js';
-import { buildReview, openReview, hasReviewText, playbackReading, reviewSink, voiceReport, readsLive, liveBlock, liveVoices, REVIEW_EXT } from './qc.js';
+import { buildReview, openReview, hasReviewText, playbackReading, reviewSink, voiceReport, liveBlock, liveVoices, REVIEW_EXT } from './qc.js';
 import { reviewVoices, reviewAudio, voiceLabel, chosenVoice, cloudOf, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, isPersonalPollyKey, reviewPollyCreds, webPiper, downloadVoice, loadPiper, megabytes, missingVoiceAdvice } from './tts.js';
 import { HOSTED } from './config.js';
 const $ = (id) => document.getElementById(id);
 let h, controller = null;
-export function qcReport() { const p = h.project(); return voiceReport(p.blocks, p.settings, reviewVoices()); }
 export function refreshQc() {
   if (!h) return;
   if (!$('qcPlaybackDlg').open && !$('qcExportDlg').open) return;

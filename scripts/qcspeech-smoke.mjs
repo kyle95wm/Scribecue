@@ -2,7 +2,6 @@
 // Use fresh headless Chrome with --mute-audio. All file writes are stubbed.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 const [,,port,site,screenshot]=process.argv;
 const tabs=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
@@ -135,7 +134,6 @@ try {
   assert.equal(await js(`document.getElementById('qcExportStatus').textContent`),'Use a separate review key. This is your main Google key');
   await js(`document.getElementById('qcGoogleKey').value='bundled-test-key';document.getElementById('qcExportStatus').textContent='';document.activeElement?.blur();true`);
   await js(`document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='qcExportDlg')d.close()});document.getElementById('toast').classList.add('fade');true`);
-  if(screenshot){const shot=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(dirname(screenshot),'qc-google-package.png'),Buffer.from(shot.result.data,'base64'));}
   await click('qcExportAllowEdits');assert.equal(await js(`document.getElementById('qcGoogleKey').value`),'');
   // A block saved by an earlier version, running past its new reading, ends where it finishes once opened.
   await js(`document.querySelectorAll('dialog[open]').forEach(d=>d.close());true`);

@@ -143,7 +143,6 @@ function choose(i) {
   $(`pending-${i}`)?.scrollIntoView({ block: 'nearest' });
 }
 
-export const pendingReview = () => !!review;
 // What the timeline should outline: the reviewer's version of the chosen block.
 export function pendingGhost() {
   const item = review && tab === 'pending' ? review.items[at] : null;

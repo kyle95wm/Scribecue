@@ -223,9 +223,6 @@ nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .navmenu button, .floatmenu button { justify-content: space-between; text-align: left; border-color: transparent; background: none; padding: 6px 8px; }
 .navmenu button:hover, .navmenu button:focus-visible, .floatmenu button:not(:disabled):hover, .floatmenu button:focus-visible { background: var(--raise); border-color: var(--line); outline: none; }
 .navmenu button > span { display: flex; flex-direction: column; gap: 1px; }
-.menugroup { flex-direction: column; }
-.menugroup button { width: 100%; }
-.menuhead { padding: 6px 8px 2px; font: 12px var(--sans); color: var(--faint); }
 button {
   font: 13px var(--sans);
   color: var(--text);
@@ -573,14 +570,6 @@ button.clock { padding: 0; border: 0; background: none; color: inherit; }
 .clock.copy:hover { color: var(--accent); }
 .durbtn { cursor: pointer; border-radius: 4px; }
 .durbtn:hover { color: var(--text); }
-.pill {
-  font: 600 11px var(--mono);
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: var(--raise);
-  color: var(--dim);
-}
-.pill.on { background: var(--play); color: #fff; }
 /* player controls */
 .ctrls { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .ctrls button {
@@ -1815,7 +1804,6 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .bm-edit input.bm-time { flex: 0 1 9.5em; font: 12px var(--mono); }
 #bookmarksCount { flex: 1; }
 .bm-hot { position: absolute; top: 0; left: 0; width: 12px; height: 26px; cursor: pointer; z-index: 2; }
-.mode-record .script-only { display: none; }
 
 /* QC reuses the editor and playback controls, with editing and comments scoped by mode. */
 .mode-qc .modesw::before { transform: translateX(200%); }
