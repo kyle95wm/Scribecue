@@ -39,7 +39,8 @@ export function readDays(text, max) {
   return Number.isInteger(n) && n >= 1 && n <= max ? n : NaN;
 }
 // What the Share window says about the video, for the owner: `info`, and which buttons show.
-// `v`: { available, drive, sending, open: { name, size } | null, shared: info | null }.
+// `v`: { available, drive, sending, open: { name, size } | null, shared: info | null,
+// ready: the project's own video in Drive, if that's what would be sent; kept: that's what was }.
 export function videoText(v) {
   if (!v?.available) return null;
   if (v.sending) return { info: `Sending ${v.open?.name || 'the video'}. Its progress shows at the top of the window.`, toggle: true };
@@ -51,6 +52,7 @@ export function videoText(v) {
     };
   }
   if (!v.drive) return { info: 'To send the video with the project, connect Google Drive. The video is kept there, encrypted.', connect: true };
+  if (v.ready) return { info: `Send ${v.ready.name} (${sizeText(v.ready.size)}) with the project. It’s in your Google Drive already, so nothing is uploaded.${v.ready.source ? ` It’s a smaller copy of ${v.ready.source.name}.` : ''} Others download it once.`, toggle: true };
   if (!v.open) return { info: 'Open the video to send it with the project. Others then don’t need their own copy.', toggle: true };
   return { info: `Send ${v.open.name} (${sizeText(v.open.size)}) with the project. It’s encrypted on this computer, then kept in your Google Drive. Others download it once.`, toggle: true };
 }
@@ -225,8 +227,8 @@ export function shareDialog(deps) {
       on.hidden = !vt.toggle;
       on.setAttribute('aria-pressed', String(!!v.shared));
       on.textContent = v.sending ? 'Sending the video…' : v.shared ? 'Video sent' : 'Send the video';
-      if (v.shared) on.dataset.tip = 'Take the video out. It’s deleted from your Google Drive'; else delete on.dataset.tip;
-      on.disabled = busy || v.sending || (!v.shared && !v.open);
+      if (v.shared) on.dataset.tip = v.kept ? 'Take the video out. It stays in your Google Drive, for you only' : 'Take the video out. It’s deleted from your Google Drive'; else delete on.dataset.tip;
+      on.disabled = busy || v.sending || (!v.shared && !v.open && !v.ready);
       $('shareVideoSwap').hidden = !vt.swap;
       $('shareVideoSwap').disabled = busy || v.sending;
       $('shareVideoDrive').hidden = !vt.connect;
@@ -258,7 +260,7 @@ export function shareDialog(deps) {
   $('shareVideoOn').addEventListener('click', () => {
     const v = deps.video();
     if (v.shared) {
-      if (!confirm(`Take ${v.shared.name} out of the project? It’s deleted from your Google Drive. Others keep any copy they’ve downloaded until they leave the project.`)) return;
+      if (!confirm(`Take ${v.shared.name} out of the project? ${v.kept ? 'It stays in your Google Drive, for you only.' : 'It’s deleted from your Google Drive.'} Others keep any copy they’ve downloaded until they leave the project.`)) return;
       deps.takeOutVideo();
     } else deps.sendVideo();
   });
@@ -266,7 +268,7 @@ export function shareDialog(deps) {
   $('shareVideoDrive').addEventListener('click', () => deps.connectDrive().then(render));
   $('shareClose').addEventListener('click', () => dlg.close());
   $('shareStop').addEventListener('click', () => {
-    const video = deps.video?.().shared ? ' The video you sent is deleted from your Google Drive.' : '';
+    const v = deps.video?.(), video = !v?.shared ? '' : v.kept ? ' The video stays in your Google Drive, for you only.' : ' The video you sent is deleted from your Google Drive.';
     if (!confirm(`Stop sharing this project? Every link stops working, the project closes for everyone else, and the copy on the sharing service is deleted.${video} Your copy stays here.`)) return;
     run(() => deps.stop());
   });

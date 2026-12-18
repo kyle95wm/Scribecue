@@ -51,7 +51,7 @@ import { initReminder } from './reminder.js';
 import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, leavesDrawer, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
-import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, newRecordingFile, writeRecordingFile } from './googledrive.js';
+import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, openToAnyone, makePrivate, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
 import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY, driveAnswer, tidyStep, tidyDue, KEEP_DAYS, DAY } from './recdrive.js';
 import { cleanProjectVideo, projectVideo, inDriveAlready, isCopy, mediaFor, smallName, windowText } from './projectvideo.js';
@@ -822,7 +822,9 @@ async function startShared() {
   window.scribecueShared = null;
   // A project shared on the relay keeps its copy in this browser between visits.
   const record = sharedLib.getShare(id);
-  myShare = record; sharedQcSource(); syncQcPermission(); showAutosave();
+  myShare = record;
+  if (record?.link === 'owner') takeShareVideo(record);
+  sharedQcSource(); syncQcPermission(); showAutosave();
   if (record) sharedLib.noteShare(id, { opened: Date.now() });
   showDocName();
   showSharedBtn();
@@ -1158,7 +1160,9 @@ const sharingTools = {
     if (!relay?.deleteRoom()) throw new Error('offline');
     const id = S.projectId;
     stopRelay();
-    if (video) deleteVideo(video.id).catch(() => toast('Couldn’t delete the shared video from your Google Drive. Delete it from the Scribecue folder there'));
+    if (video) releaseVideo(video).catch(() => toast(isOwnVideo(video)
+      ? 'Couldn’t make the video private again. People who had a link could still download it. To stop that, delete it with File → Video in Google Drive'
+      : 'Couldn’t delete the shared video from your Google Drive. Delete it from the Scribecue folder there'));
     sharedLib.dropShare(id); handleStore.set(null, 'shared:' + id);
     await startShared();
     toast('Stopped sharing. Your copy stays here');
@@ -6109,7 +6113,7 @@ $('reopenVideo').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (e.currentTarget.dataset.rec) { getSharedVideo(JSON.parse(e.currentTarget.dataset.rec), recWatch); return; }
   if (e.currentTarget.dataset.own) { getProjectVideo(); return; }
-  if (e.currentTarget.dataset.shared) { getSharedVideo(sharedVideo()); return; }
+  if (e.currentTarget.dataset.shared) { const v = sharedVideo(); if (v && S.driveVideo?.id === v.id) getProjectVideo(); else getSharedVideo(v); return; }
   reopenVideo(JSON.parse(e.currentTarget.dataset.media || 'null'), { ask: true });
 });
 // The video-only open (Ctrl/Cmd+Shift+O), through the browser's own picker where there is
@@ -6164,7 +6168,7 @@ async function dropKeptVideo(driveId) {
 async function tidyKeptVideos() {
   const now = sharedVideo();
   for (const [driveId, project] of Object.entries(keptVideos())) {
-    if (driveId === openKeptId) continue;
+    if (driveId === openKeptId || ownVideos()[driveId]) continue;
     const gone = !sharedLib?.getShare(project);
     const replaced = project === S.projectId && !!shared && now?.id !== driveId;
     if (gone || replaced) await dropKeptVideo(driveId);
@@ -6194,12 +6198,20 @@ async function noteSharedVideo(changed = false) {
   const copy = shared, info = sharedVideo(), owner = myShare?.link === 'owner';
   if (!copy || !myShare) { showSharedOffer(null); return; }
   if (changed) tidyKeptVideos();
-  const step = sv.videoStep({ info, owner, open: S.videoFile, changed });
-  if (step === 'clear') { showSharedOffer(null); return; }
+  // The full video counts as the one sent when its smaller copy in Drive was.
+  const own = owner && info && S.driveVideo?.id === info.id;
+  const open = own && inDriveAlready(S.driveVideo, S.videoFile) ? info : S.videoFile;
+  const step = sv.videoStep({ info, owner, open, changed });
+  if (step === 'clear') {
+    showSharedOffer(null);
+    // Not sent to others, but the owner can still have their own from Google Drive.
+    if (owner && S.driveVideo && !S.videoFile && !await reopenVideo(S.driveVideo.source || S.driveVideo) && shared === copy) noteProjectVideo();
+    return;
+  }
   if (step === 'have' || step === 'leave') return;
   if (step === 'find') {
     if (owner) {
-      const media = { name: info.name, size: info.size };
+      const media = (own && S.driveVideo.source) || { name: info.name, size: info.size };
       if (await reopenVideo(media)) return;
       if (shared !== copy || S.videoFile) return;
       if (await handleStore.get(mediaKey(media))) return; // the browser asks first: offered to reopen it
@@ -6476,19 +6488,60 @@ async function getSharedVideo(info, rec = null, own = false) {
 
 // For the Share window: what can be done with the video now.
 function videoState() {
-  const owner = !!shared && myShare?.link === 'owner';
+  const owner = !!shared && myShare?.link === 'owner', info = sharedVideo(), ready = readyVideo();
+  const open = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size } : null;
   return {
     owner, available: canShareVideo(), drive: driveOn() && canProjects(), sending: sendingVideo,
-    open: S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size } : null,
-    shared: sharedVideo(),
+    // With the full video open and its smaller copy sent, others have the right one.
+    open: open && ready && info?.id === ready.id ? { name: info.name, size: info.size } : open,
+    shared: info, ready, kept: isOwnVideo(info),
   };
+}
+// The project's own video in Drive, when it's what sending would send: the one open, or none is.
+const readyVideo = () => (S.driveVideo && (!S.videoFile || inDriveAlready(S.driveVideo, S.videoFile)) ? S.driveVideo : null);
+// Whether a shared video is the owner's own copy, which is never deleted by stopping. Checked
+// against the project too, not only the shared note, which anyone who can edit can write.
+const isOwnVideo = (info) => !!info && (info.kept === true || S.driveVideo?.id === info.id);
+// Others can't have it any more: made private again, or deleted if it was only for them.
+const releaseVideo = (info) => (isOwnVideo(info) ? makePrivate(info.id) : deleteVideo(info.id));
+const ownToShare = (v) => JSON.stringify({ ...sv.videoInfo(v), kept: true });
+// Where the owner's own video is goes with the shared project's keys, which Google Drive
+// keeps the same in their browsers (drivesync.js), so each of them can offer it.
+function noteShareVideo() {
+  const id = S.projectId;
+  if (sharedLib?.getShare(id)?.link !== 'owner') return;
+  const driveVideo = S.driveVideo ? JSON.stringify(S.driveVideo) : '';
+  if (sharedLib.getShare(id).driveVideo !== driveVideo) sharedLib.noteShare(id, { driveVideo, driveVideoAt: Date.now() });
+}
+function takeShareVideo(record) {
+  if (typeof record.driveVideo !== 'string') { if (S.driveVideo) noteShareVideo(); return; }
+  let v = null;
+  try { v = cleanProjectVideo(JSON.parse(record.driveVideo || 'null')); } catch { /* damaged */ }
+  S.driveVideo = v;
+  if (v && !S.videoFile) S.projectMedia = v.source ? { ...v.source } : { name: v.name, size: v.size, duration: v.duration };
+}
+// Sends the owner's own video, in their Drive already: it's opened to people with a link.
+async function sendOwnVideo(copy, v, old) {
+  if (old?.id === v.id) { toast('Others already get this video'); return; }
+  sendingVideo = true; shareUi?.update();
+  try {
+    await openToAnyone(v.id);
+    if (shared !== copy) { makePrivate(v.id).catch(() => {}); return; }
+    copy.setVideo(ownToShare(v));
+    if (old) releaseVideo(old).catch(() => {});
+    toast(`Sent ${v.name}. Others can download it when they open the project`);
+  } catch (e) {
+    toast(e.code === 'gone' ? 'The video is no longer in your Google Drive. Add it again with File → Video in Google Drive' : `Couldn’t send the video: ${e.message}`);
+  } finally { sendingVideo = false; shareUi?.update(); }
 }
 // The owner sends the video open now, in place of any sent before.
 async function sendSharedVideo() {
   const copy = shared, file = S.videoFile, old = sharedVideo();
   if (!copy || myShare?.link !== 'owner') return;
-  if (!file) { toast(`Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`); return; }
+  const ready = readyVideo();
+  if (!file && !ready) { toast(`Open the video first, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`); return; }
   if (!driveOn() || !canProjects()) { toast('Connect Google Drive first. The video is kept there'); return; }
+  if (ready) return sendOwnVideo(copy, ready, old);
   if (old && sv.isShared(old, file)) { toast('Others already get this video'); return; }
   sendingVideo = true; shareUi?.update();
   const sent = await asJob(() => sealAndSend(file), 'Send the shared video');
@@ -6498,7 +6551,7 @@ async function sendSharedVideo() {
   if (driveId && shared !== copy) { deleteVideo(driveId).catch(() => {}); driveId = ''; }
   if (driveId) {
     copy.setVideo(JSON.stringify(sv.videoInfo({ id: driveId, key, name: file.name, size: file.size, type: file.type, duration: S.videoFile === file && S.hasVideo ? duration() : null })));
-    if (old) deleteVideo(old.id).catch(() => {});
+    if (old) releaseVideo(old).catch(() => {});
     toast(`Sent ${file.name}. Others can download it when they open the project`);
   }
   shareUi?.update();
@@ -6533,6 +6586,14 @@ async function sealAndSend(file, own = false) {
 async function takeOutSharedVideo() {
   const info = sharedVideo();
   if (!info || myShare?.link !== 'owner') return;
+  if (isOwnVideo(info)) {
+    const copy = shared;
+    try { await makePrivate(info.id); } catch (e) { toast(`Couldn’t take the video out: ${e.message}. Others can still download it. Try again`); return; }
+    copy.setVideo('');
+    shareUi?.update();
+    toast('Video taken out. It’s still in your Google Drive, for you only');
+    return;
+  }
   shared.setVideo('');
   shareUi?.update();
   try { await deleteVideo(info.id); toast('Video taken out, and deleted from your Google Drive. Others open their own copy again'); }
@@ -6542,7 +6603,7 @@ async function takeOutSharedVideo() {
 function ownerVideoChanged(file) {
   shareUi?.update();
   const info = sharedVideo();
-  if (!info || myShare?.link !== 'owner' || sv.isShared(info, file)) return;
+  if (!info || myShare?.link !== 'owner' || sv.isShared(info, file) || S.driveVideo?.id === info.id && inDriveAlready(S.driveVideo, file)) return;
   toast(`Others still get ${info.name}. Click to send them this video instead`, () => shareUi?.open());
 }
 
@@ -6575,8 +6636,10 @@ const getProjectVideo = () => (S.driveVideo ? getSharedVideo(S.driveVideo, null,
 // starts, such as what was just opened; without it, only the button shows.
 async function noteProjectVideo(said = '') {
   const info = S.driveVideo, id = S.projectId, media = S.projectMedia;
-  const still = () => S.driveVideo === info && S.projectId === id && !shared && S.mode !== 'record' && !(S.videoFile && isProjectVideo(media, S.videoFile));
+  const still = () => S.driveVideo === info && S.projectId === id && (!myShare || myShare.link === 'owner') && S.mode !== 'record' && !(S.videoFile && isProjectVideo(media, S.videoFile));
   if (!info || !still()) return;
+  const sent = sharedVideo();
+  if (sent && sent.id !== info.id) return; // the shared project has another, which is offered instead
   if (media && await handleStore.get(mediaKey(media))) return;
   const h = await keptVideo(info);
   if (!still()) return;
@@ -6609,7 +6672,7 @@ async function openDriveVideo() {
   if (no) return toast(no);
   if (S.reviewId) return toast('A QC package’s video stays with the writer’s project');
   if (S.mode === 'record') return toast('Pick Write first. The video is kept with the project');
-  if (shared && !S.driveVideo) return toast('This project is shared, so send its video from Share. Click to open it', () => shareUi?.open());
+  if (myShare && !S.driveVideo) return toast('This project is shared, so send its video from Share. Click to open it', () => shareUi?.open());
   if (!inDrive() && !S.driveVideo) return toast('Save the project to Google Drive first. Click to save it there', () => saveToDrive());
   if (!(await driveForProjects())) return;
   setSmall(false, 'driveVid');
@@ -6655,16 +6718,26 @@ $('driveVidGo').addEventListener('click', async () => {
     toast('Another project was opened while the video was being added, so it wasn’t kept. Open the project again, then try again');
     return;
   }
+  const sent = sharedVideo(), swap = !!old && sent?.id === old.id && myShare?.link === 'owner';
   S.driveVideo = made;
+  noteShareVideo();
   changed();
+  // Others had the old one: they get this one instead.
+  let told = '';
+  if (swap) {
+    const copy = shared;
+    try { await openToAnyone(made.id); copy.setVideo(ownToShare(made)); } catch { copy.setVideo(''); told = '. Others can’t download it yet: send it from Share'; }
+    shareUi?.update();
+  }
   if (old) deleteVideo(old.id).catch(() => {});
-  toast(`Added ${made.name} to your Google Drive. It opens with the project on any computer you connect`);
+  toast(`Added ${made.name} to your Google Drive. It opens with the project on any computer you connect${told}`);
 });
 // Deletes only the video. The project says so straight away, so nothing offers it again.
 $('driveVidDelete').addEventListener('click', async () => {
   const info = S.driveVideo, id = S.projectId;
   if (!info) return;
-  if (!confirm(`Delete ${info.name} from your Google Drive? This can’t be undone. The project and its script stay. Other computers will need their own copy of the video.`)) return;
+  const others = () => sharedVideo()?.id === info.id && myShare?.link === 'owner';
+  if (!confirm(`Delete ${info.name} from your Google Drive? This can’t be undone. The project and its script stay. Other computers${others() ? ', and the people you share the project with,' : ''} will need their own copy of the video.`)) return;
   $('driveVidDelete').disabled = true;
   try { await deleteVideo(info.id); } catch (e) {
     toast(`Couldn’t delete the video: ${e.message}. It’s still in your Google Drive`);
@@ -6672,7 +6745,10 @@ $('driveVidDelete').addEventListener('click', async () => {
   } finally { $('driveVidDelete').disabled = false; }
   if (S.projectId === id && S.driveVideo?.id === info.id) {
     const media = mediaNow();
+    if (others()) shared.setVideo('');
     S.driveVideo = null;
+    noteShareVideo();
+    shareUi?.update();
     S.projectMedia = media;
     showOwnOffer(null);
     changed();
@@ -6728,7 +6804,7 @@ async function saveToDrive(typed = '') {
     projectSaved(h.name);
     showAutosave();
     // Its video can go there too, to open on another computer: offered, never sent unasked.
-    if (S.videoFile && !shared && !inDriveAlready(S.driveVideo, S.videoFile)) toast(`Saved ${h.name} to Google Drive. Changes save there as you work. Click to add its video too`, () => openDriveVideo());
+    if (S.videoFile && !myShare && !inDriveAlready(S.driveVideo, S.videoFile)) toast(`Saved ${h.name} to Google Drive. Changes save there as you work. Click to add its video too`, () => openDriveVideo());
     else toast(`Saved ${h.name} to Google Drive. Changes save there as you work`);
   } catch (e) {
     notice('Project not saved', `Couldn’t save the project to Google Drive: ${e.message}.`);
@@ -7276,7 +7352,10 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
       if (myShare && S.projectId === p.projectId) { toast('That’s the shared project open now. It stays as it is'); return; }
       if (!(await sharingTools.reopen({ record: sharedHere, project: p.projectId }))) return;
       // The owner's file keeps up with the shared project, as autosave writes to it.
-      if (sharedHere.link === 'owner') { S.driveVideo = p.driveVideo; save(); }
+      if (sharedHere.link === 'owner') {
+        if (sharedHere.driveVideo === undefined && p.driveVideo) { S.driveVideo = p.driveVideo; noteShareVideo(); }
+        save();
+      }
       if (sharedHere.link === 'owner' && handle) { S.handle = handle; handleStore.set(handle); if (canAuto()) handle.requestPermission({ mode: 'readwrite' }).catch(() => 'prompt').then(checkWrite); }
       toast(`Opened the shared project as it is now, not the copy in ${file.name}`);
       return;

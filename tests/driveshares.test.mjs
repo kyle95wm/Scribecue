@@ -104,3 +104,13 @@ test('a held shared project is used as Scribecue opens, keeping when it was open
   assert.deepEqual(applyPending(s, state), ['share.p2']);
   assert.deepEqual(JSON.parse(s.getItem('scribecue.share.p2')), { n: 2, room: 'r', opened: 7 });
 });
+
+test('where the owner’s video is follows the last change, whichever list of links is newer', () => {
+  const links = [{ id: 'l1', role: 'edit' }], rec = (n, video, at) => ({ room: 'r', priv: 'p', link: 'owner', role: 'owner', n, links, projectKey: 'k', keys: ['k'], ...(at ? { driveVideo: video, driveVideoAt: at } : {}) });
+  const kept = (x, y) => JSON.parse(combineShares('share.p1', JSON.stringify(x), JSON.stringify(y))).driveVideo;
+  assert.equal(kept(rec(1, 'new', 20), rec(2, 'old', 10)), 'new', 'noted here last');
+  assert.equal(kept(rec(2, 'old', 10), rec(1, 'new', 20)), 'new', 'noted there last');
+  assert.equal(kept(rec(1, '', 20), rec(1, 'old', 10)), '', 'deleted since');
+  assert.equal(kept(rec(1, 'only', 5), rec(2)), 'only');
+  assert.equal(kept(rec(1), rec(2)), undefined);
+});

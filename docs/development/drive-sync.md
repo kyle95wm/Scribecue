@@ -16,6 +16,7 @@ same Google account, and keeps projects in Drive to open on any computer.
 | `app/js/driveprojects.js` | Projects: copy names, the list, kept references. Tested in `tests/driveprojects.test.mjs`. |
 | `app/js/projectvideo.js` | A project's own video: what the project keeps about it. Tested in `tests/projectvideo.test.mjs`. |
 | `scripts/project-video-smoke.mjs` | A project's own video on two computers, with Google faked. |
+| `scripts/project-video-share-smoke.mjs` | The same video, sent with a shared project. |
 | `scripts/drive-sync-smoke.mjs`, `scripts/drive-projects-smoke.mjs` | Settings and projects in Chrome, with Google faked. |
 
 ## Signing in
@@ -100,8 +101,19 @@ with a smaller copy as a choice, and deletable without the project.
 - **A smaller copy** keeps `source`, the full video's name, size and length. `mediaNow` saves
   the project with the full one, so it reopens on the computer that has it.
 - **Kept in OPFS** with the shared videos. `scribecue.projectVideos` maps Drive ids to projects.
-- **Shared projects** send their video from Share instead, so there's no second copy. One added
-  before sharing can still be deleted.
+- **Sharing reuses it** (Kyle asked, 2026-12-18). **Send the video** opens the same Drive file to
+  anyone with its id (`openToAnyone`). The shared note has `kept: true`. Taking it out, or
+  stopping, makes it private again (`makePrivate`) instead of deleting it.
+- **Never deleted by mistake:** `isOwnVideo` checks the project as well as the note, as anyone who
+  can edit can write the note.
+- **On the owner's other computers,** where it is comes with the shared project's keys
+  (`driveVideo` and `driveVideoAt` in the share record). The last one noted wins. The relay and
+  others never get it.
+- **The key doesn't change** when it's made private. Someone who had it before could download it
+  again if it's sent again.
+- **A project shared without one** sends its video from Share, as before.
+- **Copies of a project** share one video. Taking it out of one shared copy closes it for the
+  others too.
 - **Left in Drive** when the project's file is deleted there: Scribecue isn't told.
 - **Not checked against real Drive:** signed downloads with ranges. The smoke script checks the
   rest with Drive stood in for.

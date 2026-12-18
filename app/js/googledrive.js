@@ -349,15 +349,27 @@ export async function uploadVideo({ name, sealedSize, count, send, progress = ()
   if (!own) await anyoneMayRead(id, signal);
   return id;
 }
-// Lets anyone with a file's id read it. A refusal deletes the file: it's no use unshared.
-async function anyoneMayRead(id, signal) {
+// Lets anyone with a file's id read it. A refusal deletes the file, as it's no use unshared,
+// unless it's kept: a project's own video.
+async function anyoneMayRead(id, signal, keep = false) {
   try {
     await drive(`${API}/${encodeURIComponent(id)}/permissions?fields=id`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
   } catch (e) {
-    await deleteVideo(id).catch(() => {});
+    if (!keep) await deleteVideo(id).catch(() => {});
     if (e.code === 'drive') throw new SyncError('anyone', 'your Google account doesn’t allow sharing files with anyone who has the link');
     throw e;
   }
+}
+
+// A project's own video, shared with the project: opened to anyone with its id, and made
+// private again. One that's gone already is private enough.
+export const openToAnyone = (id) => anyoneMayRead(id, undefined, true);
+export async function makePrivate(id) {
+  const at = `${API}/${encodeURIComponent(id)}/permissions`;
+  try {
+    const all = (await (await drive(`${at}?fields=permissions(id,type)`)).json()).permissions || [];
+    for (const p of all) if (p.type === 'anyone') await drive(`${at}/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+  } catch (e) { if (e.code !== 'gone') throw e; }
 }
 
 // ---- recording files sent through Drive (recdrive.js)

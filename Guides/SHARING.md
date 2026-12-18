@@ -135,11 +135,14 @@ delete it in Google Cloud when you're done. Click the button again to take it ou
 The owner can send the video with the project, so others don't need their own copy.
 
 1. Connect Google Drive, in **Settings → Google Drive**.
-2. Open the video.
+2. Open the video. Skip this if it's in your Drive with the project already.
 3. In **Share**, under **Video**, click **Send the video**.
 
 Its progress shows at the top of the window.
 
+- **In your Drive already?** If you added it with
+  [Video in Google Drive](GETTING-STARTED.md#the-video-in-google-drive), that copy is used.
+  Nothing is uploaded.
 - **It's encrypted on your computer first.** It's kept in the Scribecue folder of your
   Google Drive. Only people with a link can watch it.
 - **Others download it once,** with **Download the video** in the video area. It stays in
@@ -149,8 +152,9 @@ Its progress shows at the top of the window.
 - **A download that stops** carries on from where it got to.
 - **Changed the video?** Open the new one, then click **Send this video instead**. Others
   are told.
-- **To take it out,** click **Video sent**. It's deleted from your Drive.
-- **Stopping sharing** deletes it from your Drive too.
+- **To take it out,** click **Video sent**. It's deleted from your Drive. Stopping sharing does
+  the same.
+- **A copy you added with the project** isn't deleted then. It stays in your Drive, for you only.
 - **It uses your Drive space,** about as much as the video. Scribecue checks there's room
   before sending. A smaller copy, such as 720p, saves space and downloading time.
 - **Narrators** get the video through a recording file instead. See

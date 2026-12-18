@@ -78,6 +78,8 @@ export function readVideoInfo(text) {
     type: typeof v.type === 'string' ? v.type.slice(0, 100) : '',
     duration: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null,
     at: Number.isSafeInteger(v.at) ? v.at : 0,
+    // The owner's own copy, kept with their project: made private when sharing it ends, not deleted.
+    ...(v.kept === true ? { kept: true } : {}),
   };
 }
 // A name that's safe as a file name, in Drive and in the browser's storage.
