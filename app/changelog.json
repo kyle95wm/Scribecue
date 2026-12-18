@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.150.3",
+    "date": "2026-12-17",
+    "notes": "## Fixes\n\n- A shared project opened with a reviewer link now reads with the owner's voice in QC, such as a Google voice read with the project's own key. Before, it read with your computer's own voice instead."
+  },
+  {
     "version": "0.150.2",
     "date": "2026-12-17",
     "notes": "## Pickups\n\n- In Write mode, a reworded block has a **Script fix** button. Use it when only the script changed, such as a name spelt wrong but said right.\n- A script fix isn't asked for as a pickup. The narrator's take stays with the block and goes in the export.\n- Reword the block again and it's asked for again.\n- Narrators need this version to keep their takes. On an older one, the take is set aside."
