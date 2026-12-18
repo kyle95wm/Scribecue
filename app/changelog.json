@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.151.2",
+    "date": "2026-12-18",
+    "notes": "## Moving to another computer\n\n- Recording your own script, with the project in Google Drive? Don't copy the project. Pick **Write** so it saves there, then open it from Google Drive on the other computer.\n- Got the video through Google Drive with a recording file? Click **Download the video** on the other computer, instead of copying it."
+  },
+  {
     "version": "0.151.1",
     "date": "2026-12-18",
     "notes": "## Record your own script\n\n- Recorded some of it through the project's recording file? In Record, open **Microphone, lead-in and sync** and click **Bring in takes from your recording file…**.\n- Your takes are copied in and matched to blocks by their words. The recording file keeps its own.\n- Lines you've reworded since need recording again."
