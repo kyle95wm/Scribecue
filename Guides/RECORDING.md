@@ -61,6 +61,9 @@ Writing and narrating it yourself? You don't need a recording file.
   change the script.
 - **The script is locked while you record.** Your project comes back when you switch mode.
 - **Your takes stay with the project.** They're kept apart from any recording files you send.
+- **Recorded some through the project's recording file?** Open **Microphone, lead-in and
+  sync** and click **Bring in takes from your recording file…**. Lines you've reworded since
+  need recording again.
 - **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled
   **original**.
 - **To change the timecode or grace,** open **Microphone, lead-in and sync** and click

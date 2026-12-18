@@ -9,7 +9,7 @@ import { blockToHold, stillHeard, pauseList } from './extended.js';
 import { fmtTime } from './formats.js';
 import { to24, from24, wav24, buildBwf, fadeEnds24, WAV24_HEADER } from './bwf.js';
 import { listTakes, saveTake, chooseTake, editTake, deleteTake, restoreTake, takeAudio, takesWhere, relinkTakes, moveTakes, openSession, useSession, currentSession,
-  rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder } from './takestore.js';
+  rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder, readSession, sessionDirOf } from './takestore.js';
 import { SESSION_EXT } from './session.js';
 import { noteTake } from './stats.js';
 import { picker } from './pickers.js';
@@ -137,6 +137,8 @@ export function initRecord(h) {
       b.disabled = busy;
     }
     $('recLinkRow').hidden = !rec?.project || !!h.own?.(); // a writer's own takes were never in an older file
+    $('ownBringInRow').hidden = !rec || !h.own?.() || !h.ownFrom?.() || keep !== 'ready';
+    $('ownBringIn').disabled = busy;
     $('recMoveRow').hidden = !rec || keep !== 'ready' || currentSession()?.where !== 'browser' || !canUseFolders();
     $('recMove').disabled = busy;
     $('recCleanRow').hidden = !rec || keep !== 'ready';
@@ -1698,6 +1700,33 @@ export function initRecord(h) {
       await reload(true);
       h.toast(`Brought in ${n} take${n === 1 ? '' : 's'} from ${f.name}. Lines that have changed since need recording again`);
     } catch (e) { h.toast(`Couldn’t bring in the takes: ${e.message}`); }
+  });
+
+  // ---- a writer's takes from the recording file their project sent, recorded by them before
+  // they recorded from the project itself: copied in, and matched to its blocks by their words.
+  $('ownBringIn').addEventListener('click', async () => {
+    const key = h.ownFrom?.(), s = currentSession();
+    if (!rec || !key || !s || state !== 'idle') return;
+    let dir = await sessionDirOf(key, true);
+    if (!dir && canUseFolders()) {
+      h.toast('Choose the folder with the takes of your recording file');
+      try { dir = await picker('folder'); } catch { return; }
+    }
+    if (!dir) return h.toast('Your recording file has no takes on this computer');
+    let from;
+    try { from = await readSession(dir, key); } catch (e) { return h.toast(`Couldn’t read ${dir.name}: ${e.message}`); }
+    if (!from) return h.toast(`${dir.name} doesn’t hold the takes of your recording file`);
+    if (!from.takes.length) return h.toast('Your recording file has no takes yet');
+    state = 'saving'; render();
+    let n = 0;
+    try {
+      status('Bringing in takes…');
+      n = await s.copyIn(from, (d, t) => status(`Bringing in takes: ${d} of ${t}…`));
+    } catch (e) { h.toast(`Couldn’t bring in the takes: ${e.message}`); }
+    finally { status(''); state = 'idle'; }
+    await reload(true);
+    h.toast(n ? `Brought in ${n} take${n === 1 ? '' : 's'} from your recording file. Blocks you’ve reworded since need recording again`
+      : 'The takes of your recording file are here already');
   });
 
   // ---- opening and leaving

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toSession, fromSession, cleanTake, rebuild, takeNote, isSessionPackage, SESSION_FILE } from '../app/js/session.js';
-import { openSession, groupTakes } from '../app/js/takestore.js';
+import { openSession, groupTakes, readSession } from '../app/js/takestore.js';
 import { wav24, withTakeNote, readTakeNote, plainTake, readNote, WAV24_HEADER } from '../app/js/bwf.js';
 import { crc32, storeZip, readZip } from '../app/js/zip.js';
 
@@ -166,6 +166,32 @@ test('a take’s note sits after its sound, where players skip it', async () => 
   const plain = await plainTake(kept);
   assert.equal(plain.size, WAV24_HEADER + 9);
   assert.deepEqual(new Uint8Array(await plain.arrayBuffer()), new Uint8Array(await wav.arrayBuffer()));
+});
+
+test('a writer’s takes from their recording file are copied into their own, once, and stay there', async () => {
+  const parent = new DirH('Takes');
+  const theirs = await openSession(await parent.getDirectoryHandle('Pilot session', { create: true }), { key: KEY, recording });
+  const a = take(), b = take({ block: 1 }), gone = take();
+  await theirs.save(a, true); await theirs.save(b, false); await theirs.save(gone, false);
+  await theirs.edit(KEY, a.id, { shift: 0.1, head: 0, tail: 0 });
+  await theirs.remove(KEY, gone.id);
+  // Found from the folder above it, and only for its own key.
+  assert.equal(await readSession(parent, 'zzzzzzzzzzzzzzzz-0'), null);
+  const from = await readSession(parent, KEY);
+  assert.equal(from.name, 'Pilot session');
+  assert.deepEqual(from.takes.map((t) => t.id), [a.id, b.id], 'a deleted take stays behind');
+  const OWN = 'qrstuvwxyzabcdef-0';
+  const mine = await openSession(new DirH('Own'), { key: OWN, recording: { ...recording, project: 'qrstuvwxyzabcdef', own: true } });
+  const seen = [];
+  assert.equal(await mine.copyIn(from, (d, t) => seen.push(`${d}/${t}`)), 2);
+  assert.deepEqual(seen, ['1/2', '2/2']);
+  const list = await mine.list(OWN);
+  assert.deepEqual(list.map((t) => [t.id, t.rec, t.chosen]), [[a.id, OWN, true], [b.id, OWN, false]]);
+  assert.deepEqual(list[0].edit, { shift: 0.1, head: 0, tail: 0 }, 'edits come along');
+  assert.deepEqual(list[0].line, a.line, 'with the words they were read against, to match by');
+  assert.deepEqual(new Uint8Array(await (await mine.audio(list[0])).arrayBuffer()), new Uint8Array(await a.wav.arrayBuffer()));
+  assert.equal(await mine.copyIn(from), 0, 'twice copies nothing');
+  assert.equal((await theirs.list(KEY)).length, 2, 'the recording file keeps its own');
 });
 
 test('session files are checked as they’re read', () => {
