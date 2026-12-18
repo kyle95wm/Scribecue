@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.152.0",
+    "date": "2026-12-18",
+    "notes": "## Your video in Google Drive\n\n- Keep a project's video in Google Drive with the project, so you don't have to carry it to your other computers.\n- Save the project to Google Drive with its video open, and Scribecue offers to add it. Or choose **File → Video in Google Drive…** (`Alt+Shift+Y`).\n- On the other computer, open the project from Google Drive, then click **Download the video**. It downloads once, into that browser.\n- It's encrypted first, and only your Google account can download it.\n- For a large video, choose **As it is** or **Smaller (720p)**. The smaller copy has one audio track and no subtitles.\n- **Delete the video from Drive** removes only the video. The project and its script stay.\n- Open the project with this version on every computer you use. An older one drops the link to the video when it saves."
+  },
+  {
     "version": "0.151.2",
     "date": "2026-12-18",
     "notes": "## Moving to another computer\n\n- Recording your own script, with the project in Google Drive? Don't copy the project. Pick **Write** so it saves there, then open it from Google Drive on the other computer.\n- Got the video through Google Drive with a recording file? Click **Download the video** on the other computer, instead of copying it."
