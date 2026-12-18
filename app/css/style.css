@@ -1134,6 +1134,11 @@ dd { margin: 0; }
 }
 @media (max-width: 900px) {
   nav button kbd, .hint, .mode-record .hint.record-only { display: none; }
+  /* Each mode as wide as its name, to leave the header room: the chosen one is lit itself,
+     since the sliding highlight needs them all the same width. */
+  .modesw { grid-template-columns: repeat(var(--modes), auto); }
+  .modesw::before { display: none; }
+  .modesw button.on, .modesw button.on:hover { background: var(--accent); }
   .cols { grid-template-columns: 1fr; }
 }
 
