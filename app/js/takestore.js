@@ -232,6 +232,26 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
       return n;
     },
     async move(rec, to) { return to === key ? s.adopt(rec) : 0; },
+    // Copies the takes of another recording's session (see readSession) into this one,
+    // leaving them there too: a writer's takes from their recording file, brought into their
+    // own recording. Takes already here are skipped. How many, and progress(done, total).
+    async copyIn(from, progress = () => {}) {
+      let n = 0, done = 0;
+      for (const t of from.takes) {
+        if (!find(t.id)) {
+          const wav = await from.audio(t);
+          if (wav) {
+            const { rec, chosen, ...meta } = t;
+            await s.save({ ...meta, wav }, false);
+            find(t.id).chosen = !!chosen && t.block >= 0;
+            n++;
+          }
+        }
+        progress(++done, from.takes.length);
+      }
+      await save();
+      return n;
+    },
     audio: async (t) => plainTake(await (await takesDir.getFileHandle(takeFile(t.id))).getFile()),
     // The session's files, for packaging: [{ name, blob, crc? }], session.json first. keep:
     // the ids of the takes to include, or null for all. Deleted takes are left out.
@@ -251,6 +271,48 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
   await s.purge(); // takes deleted when Scribecue last stopped before the recording closed
   await save();
   return s;
+}
+
+// The session in dir, or in a folder straight inside it, read without changing it:
+// { key, name, takes, audio(t) }, or null if there's none (for key, if given). audio gives
+// null for a take whose WAV has gone.
+export async function readSession(dir, key = null) {
+  const here = async (d) => {
+    const json = await readJson(d, SESSION_FILE).catch(() => null);
+    const s = json && fromSession(json);
+    return s && (!key || s.key === key) ? { s, d } : null;
+  };
+  let got = await here(dir);
+  if (!got && !(await readJson(dir, SESSION_FILE).catch(() => null))) {
+    for await (const [, h] of dir.entries()) if (h.kind === 'directory' && (got = await here(h))) break;
+  }
+  if (!got) return null;
+  const { s, d } = got;
+  let takesDir = null;
+  try { takesDir = await d.getDirectoryHandle(TAKES_DIR); } catch (e) { if (!NOT_FOUND(e)) throw e; }
+  return {
+    key: s.key, name: d.name, takes: s.takes.filter((t) => !t.deleted),
+    async audio(t) {
+      try { return plainTake(await (await takesDir.getFileHandle(takeFile(t.id))).getFile()); } catch (e) { if (NOT_FOUND(e) || !takesDir) return null; throw e; }
+    },
+  };
+}
+
+// Where the takes kept under key are on this computer, without asking: the folder
+// remembered for them if the browser still lets Scribecue in, or the browser's own storage.
+// ask: ask the browser for the folder again (needs a click). null if none is found.
+export async function sessionDirOf(key, ask = false) {
+  const kept = await rememberedSession(key);
+  if (kept?.kind === 'directory') {
+    let p = 'denied';
+    try { p = await kept.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await kept.requestPermission({ mode: 'read' }); } catch { /* gone */ }
+    if (p === 'granted') return kept;
+  }
+  if (!canKeepInBrowser()) return null;
+  try {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(SESSIONS);
+    return await root.getDirectoryHandle(key);
+  } catch (e) { if (NOT_FOUND(e)) return null; throw e; }
 }
 
 // The folder a session goes in, from the one the narrator chose: that one if it holds the

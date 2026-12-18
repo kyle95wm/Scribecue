@@ -6,7 +6,8 @@
 // recording files sent to narrators; the start timecode and grace change while recording; and
 // a session package moves the takes to another computer (here, the same browser wiped clean),
 // waiting for the project if it isn't open, and going straight into Record mode if it is; and
-// with the takes in a folder, the package first says copying the folder does the same.
+// with the takes in a folder, the package first says copying the folder does the same; and
+// takes recorded earlier from the project's own recording file are brought in.
 // Usage: node scripts/own-record-smoke.mjs <devtools port> <site url> <video path on the site> [screenshot.png]
 // Chrome needs --use-fake-device-for-media-stream --use-fake-ui-for-media-stream.
 import assert from 'node:assert/strict';
@@ -218,6 +219,43 @@ try {
  await js(`document.getElementById('recPackAnyway').click();true`);await sleep(400);
  await js(`document.getElementById('recPackDlg')?.open&&document.querySelector('#recPackDlg [data-choice=all]').click();true`);
  await wait(`!!window.__pkg`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+
+ // ---- Takes recorded earlier from the project's recording file, brought in.
+ // The project sent recording file rrrr…; its takes are kept in the browser: two of lines
+ // that are the same now, and one of block 2's old wording.
+ await js(`(async()=>{${wipeTakes}return 1})()`);
+ const RF='rrrrrrrrrrrrrrrr';
+ await js(`(()=>{const o=JSON.parse(localStorage.getItem('scribecue.v1'));o.recording={id:'${RF}',version:1,sent:[{start:2,end:4,text:'A door opens.'},{start:6,end:8,text:'Sam steps inside.'},{start:12,end:14,text:'Rain on the glass.'}]};localStorage.setItem('scribecue.v1',JSON.stringify(o));location.reload();return 1})()`);
+ await sleep(2500);
+ await js(`window.showDirectoryPicker=undefined;${watch}`);
+ await wait(`document.querySelectorAll('#list .row').length===4`);
+ await js(`(async()=>{const T=await import('./js/takestore.js'),B=await import('./js/bwf.js');const key='${RF}-0';
+  const dir=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('sessions',{create:true})).getDirectoryHandle(key,{create:true});
+  const s=await T.openSession(dir,{key,recording:{scribecueRecording:1,project:'${RF}',version:1,blocks:[]}});
+  const lines=[[0,2,4,'A door opens.'],[1,6,8,'Sam steps inside.'],[2,12,14,'Rain on the glass.']];let n=0;
+  for(const [block,start,end,text] of lines)await s.save({id:'00000000-0000-4000-8000-00000000010'+(++n),rec:key,block,start:start+0.1,duration:1,peak:-12,made:Date.now()+n,line:{start,end,text},ver:1,wav:B.wav24(new Uint8Array(48000*3))},true);
+  return 1})()`);
+ await mode('record');
+ await wait(`document.body.classList.contains('rec-own')`);
+ await wait(`/0 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await wait(`!document.getElementById('ownBringInRow').hidden`);
+ await js(`document.getElementById('ownBringIn').click();true`);
+ await wait(`/Brought in 3 takes from your recording file\. Blocks you’ve reworded since need recording again/.test(document.getElementById('toast')?.textContent||'')`);
+ await wait(`/2 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await js(`document.getElementById('ownBringIn').click();true`);
+ await wait(`/The takes of your recording file are here already/.test(document.getElementById('toast')?.textContent||'')`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+ // A project that never sent a recording file has no such button.
+ await js(`(()=>{const o=JSON.parse(localStorage.getItem('scribecue.v1'));delete o.recording;localStorage.setItem('scribecue.v1',JSON.stringify(o));location.reload();return 1})()`);
+ await sleep(2500);
+ await js(`window.showDirectoryPicker=undefined;${watch}`);
+ await mode('record');
+ await wait(`document.body.classList.contains('rec-own')`);
+ await sleep(500);
+ assert.equal(await js(`document.getElementById('ownBringInRow').hidden`),true,'no recording file sent');
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
 
