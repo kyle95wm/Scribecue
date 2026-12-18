@@ -105,7 +105,7 @@ kbd + kbd { margin-left: 2px; }
 .modesw { --modes: 4; position: relative; display: inline-grid; grid-template-columns: repeat(var(--modes), 1fr); flex-shrink: 0; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); cursor: pointer; }
 .modesw::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--modes)); border-radius: 999px; background: var(--accent); transition: transform 0.18s ease; }
 .mode-write .modesw::before { transform: translateX(100%); }
-.modesw button { position: relative; justify-content: center; padding: 2px 8px; border: 0; border-radius: 999px; background: none; color: var(--dim); font: 12px var(--sans); transition: color 0.18s ease; }
+.modesw button { position: relative; justify-content: center; padding: 2px 12px; border: 0; border-radius: 999px; background: none; color: var(--dim); font: 12px var(--sans); transition: color 0.18s ease; }
 .modesw button:hover { background: none; color: var(--text); }
 .modesw button.on { color: var(--bg); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .modesw::before, .modesw button { transition: none; } }
@@ -1137,6 +1137,7 @@ dd { margin: 0; }
   /* Each mode as wide as its name, to leave the header room: the chosen one is lit itself,
      since the sliding highlight needs them all the same width. */
   .modesw { grid-template-columns: repeat(var(--modes), auto); }
+  .modesw button { padding: 2px 8px; }
   .modesw::before { display: none; }
   .modesw button.on, .modesw button.on:hover { background: var(--accent); }
   .cols { grid-template-columns: 1fr; }
