@@ -1093,7 +1093,7 @@ export function initRecord(h) {
     sd.intro.textContent = intro || (own ? 'Choose a folder for your takes. Each take is saved there as you record it.'
       : 'Choose a folder for this recording. Each take is saved there as you record it.');
     sd.move.textContent = own
-      ? 'To carry on on another computer, take the project file with the folder, or with a session package.'
+      ? 'To carry on on another computer, take the project file with the folder, or with a session package if your takes are kept in this browser.'
       : 'To carry on on another computer, copy the folder, or export a session package.';
     sub = `${name || h.baseName() || 'Recording'} session`;
     sd.old.hidden = !old;
