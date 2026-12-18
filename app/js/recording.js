@@ -64,6 +64,21 @@ export function nextOwn(own, blocks) {
 }
 // Where a recording's takes are kept: under its project, or for a recording file from before
 // projects, under its script (recordingId). Shaped like the latter, so a store takes both.
+// How to carry on on another computer with the takes in a folder, step by step. name: the
+// folder's; own: a writer recording their own script; inDrive: their project is in Google
+// Drive, which it opens from, and saves to once they leave Record; unsaved: it has changes
+// not saved yet; driveVideo: a narrator's video came through Drive, kept in the browser, so
+// it's downloaded again rather than copied.
+export function movingSteps({ name, own = false, inDrive = false, unsaved = false, driveVideo = false }) {
+  const ask = 'When asked where to keep the takes, choose the copied folder.';
+  if (own && inDrive) return [...(unsaved ? ['Pick Write, so the project saves to Google Drive.'] : []),
+    `Copy the video and the ${name} folder.`, 'Open the project from Google Drive there, and pick Record.', ask];
+  if (own) return [...(unsaved ? ['Pick Write and save the project.'] : []),
+    `Copy the project file, the video and the ${name} folder.`, 'Open the project there, and pick Record.', ask];
+  if (driveVideo) return [`Copy the recording file and the ${name} folder.`, 'Open the recording file there.', ask, 'Click Download the video.'];
+  return [`Copy the recording file, the video and the ${name} folder.`, 'Open the recording file there.', ask];
+}
+
 export const takesKey = (file) => (file.project ? `${file.project}-0` : recordingId(file));
 
 const words = (text) => text.replace(/\s+/g, ' ').trim();
