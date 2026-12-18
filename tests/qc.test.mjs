@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
+import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, withProjectVoice, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
 import { toProject, fromProject } from '../app/js/project.js';
 const block = { start: 3, end: 6, text: 'Mara arrives.', speed: 1, say: [['Mara', 'Mah-ra']] };
 const project = () => toProject({ blocks: [block, { start: 10, end: 12, text: 'Another block.', voice: 'kokoro:af_heart' }], settings: { mode: 'qc', ttsBase: 1, ttsVoice: 'kokoro:bf_emma', ttsSkipNotes: true } });
@@ -190,4 +190,13 @@ test('a project opens in its saved mode, unless a missing voice would retime it'
   assert.equal(openingMode('transcribe', { review: true }), 'qc', 'a QC package opens in QC');
   assert.equal(openingMode(undefined), 'qc');
   assert.equal(openingMode('record'), 'qc', 'Record isn’t a saved mode');
+});
+
+test('QC follows a shared project’s voice once it arrives', () => {
+  const saved = { ttsVoice: 'Samantha (English (United States))', ttsBase: 1.1, ttsSkipNotes: true };
+  assert.deepEqual(withProjectVoice(saved, 'google:en-US-Standard-C'), { ttsVoice: 'google:en-US-Standard-C', ttsBase: 1.1, ttsSkipNotes: true }, 'only the voice changes');
+  assert.equal(saved.ttsVoice, 'Samantha (English (United States))', 'a new object');
+  assert.equal(withProjectVoice({ ttsVoice: 'google:en-US-Standard-C' }, 'google:en-US-Standard-C'), null, 'already reading with it');
+  assert.equal(withProjectVoice(null, 'google:en-US-Standard-C'), null, 'not in QC');
+  assert.equal(withProjectVoice(saved, ''), null, 'no voice from the owner yet');
 });

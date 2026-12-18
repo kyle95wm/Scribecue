@@ -43,6 +43,13 @@ export function openingMode(saved, { review = false, missingVoice = false } = {}
   if (saved === 'transcribe') return 'transcribe';
   return saved === 'write' && !missingVoice ? 'write' : 'qc';
 }
+// QC's reading settings once a shared project's voice arrives from its owner, or null when
+// they already read with it. QC keeps the voice it opened with, and someone who joins to
+// review opens in QC before the owner's voice arrives: without this, QC keeps theirs.
+export function withProjectVoice(settings, uri) {
+  if (!settings || !uri || settings.ttsVoice === uri) return null;
+  return { ...settings, ttsVoice: uri };
+}
 // Early packages included timeline times in the key. Audio can move independently.
 const audioKey = (key) => {
   try { const parts = JSON.parse(key); return Array.isArray(parts) && parts.length === 8 ? JSON.stringify(parts.slice(2)) : key; }

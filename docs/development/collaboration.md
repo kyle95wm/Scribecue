@@ -277,6 +277,8 @@ project (a room). See `relay/README.md` to run or deploy it. The rules are in
   reads with it, as with a QC package. Only the owner changes it or a block's own voice.
   Others' Settings show the voice but can't change it, and their block editor has no voice
   menu. A voice that isn't available to them falls back as when opening a project.
+- QC keeps the reading settings it opened with (`S.qcSettings`). A reviewer opens in QC before
+  the owner's voice arrives, so QC takes the owner's voice as it comes (`withProjectVoice`).
 - `scripts/relay-share-smoke.mjs` runs two browsers at 6× with 1,500 blocks through the
   relay at `RELAY` (local by default) and the dialogs. It covers who's here, reloading,
   going offline, a link turned off and a new one opened. Measured: sharing 0.8–1.3 s,

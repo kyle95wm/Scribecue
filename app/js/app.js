@@ -1,7 +1,7 @@
 import './syncstart.js'; // first: uses settings that came from Google Drive, before anything reads them
 import { startNewProject } from './newproject.js';
 import { createQcPlayer } from './qcplayer.js';
-import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, reviewAudioKey } from './qc.js';
+import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectVoice, reviewAudioKey } from './qc.js';
 import { reviewedRewrite, speechKey, rereads, canReread, bundledFor, keyName } from './qcspeech.js';
 import { offerLiveVoices, initQc, refreshQc, openQcPlayback, openQcExport } from './qcdrawer.js';
 import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
@@ -780,7 +780,15 @@ function shareVoice() {
 }
 function noteProjectVoice(uri) {
   if (myShare?.link === 'owner') { if (uri !== readingSettings().ttsVoice) shareVoice(); return; }
-  if (uri && voiceLocked()) useProjectVoice(uri);
+  if (uri && voiceLocked()) {
+    useProjectVoice(uri);
+    const qcNow = withProjectVoice(S.qcSettings, uri);
+    if (qcNow) {
+      S.qcSettings = qcNow;
+      refreshQc(); updateInd();
+      clearTimeout(saveTimer); saveTimer = setTimeout(save, 400);
+    }
+  }
   updateEditor();
 }
 // The project's name, as the owner has it: others list the shared project by it.
