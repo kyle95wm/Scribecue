@@ -43,7 +43,6 @@ function saveState(s) { const { first, ...keep } = s; localStorage.setItem(STATE
 
 export const canConnect = () => !!GOOGLE_CLIENT_ID;
 export const connected = () => !!auth;
-export const driveEmail = () => auth?.email || '';
 // Whether this connection lets Scribecue keep projects in Drive. Connections made before it
 // could (settings only) connect again once.
 export const canProjects = () => !!auth?.projects;

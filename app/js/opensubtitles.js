@@ -6,7 +6,6 @@
 
 export const API = 'https://api.opensubtitles.com/api/v1';
 export const KEY_PAGE = 'https://www.opensubtitles.com/en/consumers';
-export const SITE = 'https://www.opensubtitles.com/';
 const CHUNK = 65536;
 
 // The languages offered, as OpenSubtitles names them.

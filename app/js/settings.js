@@ -89,8 +89,6 @@ export function share(dialog, id, els) {
 }
 
 const showingDialog = (dialog) => !!dlg()?.open && !!current && sections.get(current)?.dialog === dialog;
-export const isShowing = (id) => !!dlg()?.open && current === id;
-export const settingsOpen = () => !!dlg()?.open;
 
 // Shows a section, opening Settings if it isn't open.
 export function openSettings(id = 'general') {
