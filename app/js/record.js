@@ -1253,7 +1253,10 @@ export function initRecord(h) {
         setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
       }
       const n = files.length - 1;
-      h.toast(`Saved ${fh?.name || name}: ${n} take${n === 1 ? '' : 's'}, ${Math.max(1, Math.round(zip.size / 1e6))} MB. Open it in Scribecue to carry on, on any computer`);
+      const saved = `Saved ${fh?.name || name}: ${n} take${n === 1 ? '' : 's'}, ${Math.max(1, Math.round(zip.size / 1e6))} MB.`;
+      // A writer's own takes belong to the project, so it has to go along too.
+      if (h.own?.()) h.toast(`${saved} Copy the project file with it` + (h.projectUnsaved?.() ? '. It has unsaved changes: pick Write and save it first' : ''));
+      else h.toast(`${saved} Open it in Scribecue to carry on, on any computer`);
     } catch (e) { h.toast(`Couldn’t package the session: ${e.message}`); }
     finally { status(''); state = 'idle'; render(); }
   }

@@ -141,7 +141,9 @@ export function readSentVideo(v) {
 // The recording file: a locked script, the video it belongs to, and where the programme
 // starts. start is in seconds. project and version: see newProjectId; sent: the lines of
 // the version before, for pickupsFor. zones: the no-go zones, where takes can't go.
-export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [] }) {
+// own: the writer recording their own script (see nextOwn), never saved as a file, but kept in
+// its session, so a session package of it opens as the writer's rather than a narrator's.
+export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [], own = false }) {
   const kept = blocks.filter((b) => b.text.trim()), picks = pickupsFor(kept, sent);
   const where = readDrive(drive), copy = readSentVideo(video);
   const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended, fix }, i) => ({
@@ -158,6 +160,7 @@ export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, gra
     app,
     saved: new Date().toISOString(),
     ...(project ? { project, version } : {}),
+    ...(own ? { own: true } : {}),
     media: media && media.name ? { name: media.name, size: media.size ?? null, duration: num(media.duration) ? media.duration : null } : null,
     start: Math.max(0, start),
     fps,
@@ -196,6 +199,7 @@ export function fromRecordingFile(json) {
   return {
     blocks,
     ...(project ? { project, version: Number.isInteger(json.version) && json.version > 0 ? json.version : 1 } : {}),
+    ...(json.own === true && project ? { own: true } : {}),
     media: m && typeof m.name === 'string' ? { name: m.name, size: num(m.size) ? m.size : null, duration: num(m.duration) ? m.duration : null } : null,
     start: num(json.start) ? Math.max(0, json.start) : 0,
     fps: num(json.fps) && json.fps > 0 ? json.fps : 25,

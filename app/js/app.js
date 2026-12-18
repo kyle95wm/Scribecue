@@ -7736,6 +7736,7 @@ function showAlts(note, same) {
 
 recorder = initRecord({
   own: () => recOwn, // a writer recording their own script, without a recording file
+  projectUnsaved: () => recOwn && S.dirty, // the project's own changes: see enterRecording
   video, toast, notice,
   announce: (text) => announce(text, IS_MAC),
   blocks: () => S.cues,
@@ -7832,9 +7833,14 @@ async function openSessionPackage(file) {
     if (takesKey(r) !== s.key) throw new Error('the session is damaged');
   } catch (e) { return toast(`Couldn’t open ${file.name}: ${e instanceof SyntaxError ? 'the file is damaged' : e.message}`); }
   if (!canUseFolders() && !canKeepInBrowser()) return toast(`This browser can’t open ${file.name}. Open it in Chrome, Edge or Firefox`);
-  if (!okToReplace(`Open ${file.name}`)) return;
-  await stopJob();
-  await recorder.close();
+  // A writer's own recording (see recordOwn): its takes go where they're asked to, and Record
+  // mode opens from its project, so nothing open here is replaced.
+  const own = r.own === true;
+  if (!own) {
+    if (!okToReplace(`Open ${file.name}`)) return;
+    await stopJob();
+    await recorder.close();
+  }
   const n = s.takes.length, takes = `${n} take${n === 1 ? '' : 's'}`;
   const got = canUseFolders()
     ? await recorder.chooseWhere({ intro: `Choose a folder for the ${takes} in ${file.name}. They’re copied there, and new takes are saved there too.`,
@@ -7842,12 +7848,15 @@ async function openSessionPackage(file) {
     : 'browser';
   if (!got) return;
   const dir = got === 'browser' ? await browserFolder(s.key) : got;
+  let unpacked = false;
   await asJob(async () => {
     jobText.textContent = `Opening ${file.name}`; jobBar.value = 0; jobBox.hidden = false;
     try {
       await unpackSession(dir, files, (done, total) => { jobBar.value = done / total; jobText.textContent = `Opening ${file.name}: ${Math.round((done / total) * 100)}%`; });
     } catch (e) { toast(`Couldn’t open ${file.name}: ${e.message}`); return; }
     await rememberSession(s.key, got === 'browser' ? 'browser' : dir);
+    unpacked = true;
+    if (own) return;
     pushUndo();
     await enterRecording(r, file.name, s.recording);
     toast(`Record mode: ${file.name}, with ${takes}` + (got === 'browser' ? '' : `, kept in ${dir.name}`));
@@ -7856,6 +7865,15 @@ async function openSessionPackage(file) {
     if (r.video && r.drive && !ready) noteRecordingVideo(r);
     else if (r.media && !ready) reopenVideo(r.media, { ask: true });
   }, 'Open a recording session');
+  if (!own || !unpacked) return;
+  // Its project open: on into Record mode with the takes. Else they wait for it, found again
+  // where they were put once it's open and Record is picked.
+  const where = got === 'browser' ? 'kept in this browser' : `in ${dir.name}`;
+  if (S.ownRec?.id === r.project) {
+    if (recOwn) await endOwn('write');
+    await recordOwn();
+    toast(`Record mode: your own script, with the ${takes} from ${file.name}, ${where}`);
+  } else toast(`The ${takes} of your own script are ${where}. Open its project, then pick Record to carry on`);
 }
 // The script stays locked: it closes with the recording, and neither undo nor a reload
 // brings it back to edit. The video stays open.
@@ -7918,7 +7936,7 @@ async function recordOwn() {
   save(); // the project as it is now, for Leave to bring back
   const { start, grace } = own;
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
-  const raw = toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: own.id, version: own.version, sent: own.before, zones: S.zones });
+  const raw = toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: own.id, version: own.version, sent: own.before, zones: S.zones, own: true });
   ownUndo = { undo: undoStack.slice(), redo: redoStack.slice() };
   const first = !modeSetUp('record');
   await enterRecording(fromRecordingFile(raw), S.subName, raw, true);

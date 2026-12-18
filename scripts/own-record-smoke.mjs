@@ -3,7 +3,9 @@
 // then opens the project in Record mode without a recording file; a take is kept; Write brings the project back as it was; a reworded block comes back as
 // a pickup with the take of block 1 still there; a reload stays in Record mode and leaving it
 // still brings the project back; and the project file keeps the recording apart from the
-// recording files sent to narrators; and the start timecode and grace change while recording.
+// recording files sent to narrators; the start timecode and grace change while recording; and
+// a session package moves the takes to another computer (here, the same browser wiped clean),
+// waiting for the project if it isn't open, and going straight into Record mode if it is.
 // Usage: node scripts/own-record-smoke.mjs <devtools port> <site url> <video path on the site> [screenshot.png]
 // Chrome needs --use-fake-device-for-media-stream --use-fake-ui-for-media-stream.
 import assert from 'node:assert/strict';
@@ -135,6 +137,53 @@ try {
  await wait(`document.body.classList.contains('rec-own')`);
  assert.equal((await draft()).ownRecording.version,2);
  await wait(`/0 of 1 pickups recorded/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+
+ // ---- Another computer, by session package.
+ await mode('record');
+ await wait(`document.body.classList.contains('rec-own')`);
+ await wait(`/1 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await js(`window.showSaveFilePicker=undefined;window.__pkg=null;const c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(/\.scribesession$/.test(this.download)){window.__pkg=this.href;return;}return c.apply(this,arguments)};true`);
+ await js(`document.querySelector('[data-act=exportDialog]').click();true`);await sleep(400);
+ await js(`document.querySelector('input[name=expPick][value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ await sleep(600);
+ await js(`document.getElementById('recPackDlg')?.open&&document.querySelector('#recPackDlg [data-choice=all]').click();true`);
+ await wait(`!!window.__pkg`);
+ await wait(`/Copy the project file with it/.test(document.getElementById('toast')?.textContent||'')`);
+ const pkg=await js(`fetch(window.__pkg).then(r=>r.arrayBuffer()).then(b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)})`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+ const project=await js(`localStorage.getItem('scribecue.v1')`);
+ assert.ok(JSON.parse(project).ownRecording.id,'the project carries its recording');
+ // Wiped clean: no project, no takes, no remembered folder.
+ const settings=`for(const [k,v] of Object.entries({welcome:'1',seenVersion:'999.0.0',updates:'0',mode:'write',setupModes:'{"write":true,"transcribe":true,"qc":true,"record":true}',loops:'{"write":true,"transcribe":true,"record":true}'}))localStorage.setItem('scribecue.'+k,v);`;
+ const wipeTakes=`for(const n of ['scribecue-takes','scribecue'])await new Promise(r=>{const q=indexedDB.deleteDatabase(n);q.onsuccess=q.onerror=q.onblocked=()=>r()});await navigator.storage.getDirectory().then(r=>r.removeEntry('sessions',{recursive:true})).catch(()=>{});`;
+ long.push(...await js(`__long`));
+ await js(`(async()=>{localStorage.clear();${settings}${wipeTakes}location.reload();return 1})()`);
+ await sleep(2500);
+ await js(`window.showDirectoryPicker=undefined;${watch}`);
+ const drop=(name,b64)=>js(`(()=>{const b=Uint8Array.from(atob(${JSON.stringify(b64)}),c=>c.charCodeAt(0));const dt=new DataTransfer();dt.items.add(new File([b],${JSON.stringify(name)}));window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return 1})()`);
+ // The package with no project open: the takes wait, and nothing opens in Record mode.
+ await drop('Pilot.scribesession',pkg);
+ await wait(`/of your own script are kept in this browser\. Open its project, then pick Record/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.equal(await js(`document.body.classList.contains('mode-record')`),false,'no narrator Record mode');
+ // The project opened: Record finds the takes.
+ await js(`localStorage.setItem('scribecue.v1',${JSON.stringify(project)});location.reload();1`);await sleep(2500);
+ await js(`window.showDirectoryPicker=undefined;${watch}`);
+ await wait(`document.querySelectorAll('#list .row').length===4`);
+ await mode('record');
+ await wait(`document.body.classList.contains('rec-own')`);
+ assert.equal(await js(`document.getElementById('ownRecDlg').open`),false,'the timecode came with the project');
+ await wait(`/1 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+ // Wiped of takes again, with the project open: the package goes straight into Record mode.
+ await js(`(async()=>{${wipeTakes}return 1})()`);
+ await drop('Pilot.scribesession',pkg);
+ await wait(`document.body.classList.contains('rec-own')`);
+ await wait(`/your own script, with the 1 take from Pilot\.scribesession/.test(document.getElementById('toast')?.textContent||'')`);
+ await wait(`/1 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
 

@@ -66,6 +66,13 @@ Writing and narrating it yourself? You don't need a recording file.
   **Start timecode and grace…**.
 - **Not in QC packages or shared projects.** Record doesn't show on the switch there.
 
+To move to another computer, take the project file and the video, and your takes:
+
+- **Takes in a folder:** copy the folder too. Pick **Record**, then choose that folder.
+- **Takes in the browser:** choose **Export → Session package** and take it too. Open it,
+  then open the project and pick **Record**.
+- **Save the project first.** The takes belong to it.
+
 ## Making the recording file
 
 1. Open the script and its video in Write mode.
@@ -495,7 +502,8 @@ takes uses about 8.6 MB.
 2. Choose **Every take**, or **Chosen takes only** for a smaller file. That keeps the takes
    in the export, and the take each pickup replaced.
 3. Open it in Scribecue on the other computer.
-4. Choose a folder for the takes.
+4. Choose a folder for the takes. Recording your own script? Open the project too, and pick
+   **Record**.
 5. Sent the video through Google Drive? Click **Download the video**. Otherwise, open your
    copy.
 

@@ -1112,6 +1112,18 @@ test('your own recording keeps its start timecode and grace from version to vers
   assert.equal(b.grace, 1);
 });
 
+test('your own recording says so in its file, which its session package carries', () => {
+  const own = nextOwn(null, blocks);
+  const f = JSON.parse(JSON.stringify(toRecordingFile({ blocks, project: own.id, version: own.version, own: true })));
+  assert.equal(f.own, true);
+  assert.equal(fromRecordingFile(f).own, true);
+  // The flag isn't part of the script, so the fingerprint is the same either way.
+  assert.equal(fromRecordingFile(f).edited, false);
+  // A narrator's file never has it, and without a project it means nothing.
+  assert.equal(fromRecordingFile(JSON.parse(JSON.stringify(toRecordingFile({ blocks, project: own.id, version: 1 })))).own, undefined);
+  assert.equal(fromRecordingFile({ ...JSON.parse(JSON.stringify(toRecordingFile({ blocks }))), own: true }).own, undefined);
+});
+
 test('your own recording keeps its takes apart from the recording files', () => {
   const own = nextOwn(null, blocks), file = nextRecording(null);
   assert.notEqual(takesKey({ project: own.id }), takesKey({ project: file.id }));
