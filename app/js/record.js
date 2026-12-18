@@ -1214,16 +1214,26 @@ export function initRecord(h) {
   };
   const mb = (list) => `${Math.max(1, Math.round(list.reduce((n, t) => n + (t.size || 0), 0) / 1e6))} MB`;
   const takesText = (n) => `${n} take${n === 1 ? '' : 's'}`;
-  // A writer's own takes in a folder: copying it with the project does the same, more simply.
+  // Takes in a folder: copying it, with the project or the recording file, does the same more
+  // simply. A narrator has nothing to save first: their alt wording is kept in the folder.
   const packNote = $('recPackFolderDlg');
+  const folderSteps = (name) => h.own?.() ? [
+    ...(h.projectUnsaved?.() ? ['Pick Write and save the project.'] : []),
+    `Copy the project file, the video and the ${name} folder.`,
+    'Open the project there, and pick Record.',
+    'When asked where to keep the takes, choose the copied folder.',
+  ] : [
+    `Copy the recording file, the video and the ${name} folder.`,
+    'Open the recording file there.',
+    'When asked where to keep the takes, choose the copied folder.',
+  ];
   function exportSession() {
     if (!rec || state !== 'idle') return;
     if (!currentSession()) return h.toast(keep === 'ready' ? 'This browser keeps takes where they can’t be packaged. Use Chrome or Edge, or Firefox' : 'Choose where to keep the takes first');
-    if (h.own?.() && where === 'folder') {
+    if (where === 'folder') {
       const name = currentSession().name || 'takes';
       $('recPackFolderName').textContent = name;
-      for (const e of packNote.querySelectorAll('.recPackFolderName')) e.textContent = name;
-      $('recPackFolderSave').hidden = !h.projectUnsaved?.();
+      $('recPackFolderSteps').replaceChildren(...folderSteps(name).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
       packNote.showModal();
       $('recPackFolderOk').focus();
       return;

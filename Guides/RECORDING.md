@@ -499,6 +499,11 @@ takes uses about 8.6 MB.
 
 ### Moving to another computer
 
+**Takes in a folder:** copy the recording file, the video and the takes folder. Open the
+recording file on the other computer, and choose the copied folder.
+
+**Takes in the browser:** use a session package.
+
 1. Choose **Export → Session package**. It's one file with the script and the takes.
 2. Choose **Every take**, or **Chosen takes only** for a smaller file. That keeps the takes
    in the export, and the take each pickup replaced.
@@ -507,9 +512,6 @@ takes uses about 8.6 MB.
    **Record**.
 5. Sent the video through Google Drive? Click **Download the video**. Otherwise, open your
    copy.
-
-Or copy the folder. Then open the recording file on the other computer, and choose the
-copied folder.
 
 ### Deleting takes
 

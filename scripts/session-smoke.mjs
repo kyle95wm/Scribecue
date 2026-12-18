@@ -1,7 +1,8 @@
 // Recording session checks in headless, muted Chrome at 6× CPU slowdown, with Chrome's fake
 // microphone. Folders are stood in for by folders in the browser's own storage. The narrator
 // opens a recording with a take kept from before sessions, chooses a folder, which the take
-// moves into, records, reloads, and exports a session package; then the package opens again
+// moves into, records, reloads, and exports a session package, after a note that copying the
+// folder does the same; then the package opens again
 // on "another computer". Last, a large session is packaged, to check it stays responsive.
 // Usage: node scripts/session-smoke.mjs <devtools port> <site url> <video path on the site> [minutes of takes]
 // Chrome needs --use-fake-device-for-media-stream --use-fake-ui-for-media-stream.
@@ -80,6 +81,16 @@ try {
 
  // The session package.
  await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ // Takes in a folder: first, that copying it does the same. OK makes no package.
+ await wait(`document.getElementById('recPackFolderDlg').open`);
+ assert.equal(await text('recPackFolderName'),'picked-1');
+ assert.deepEqual(await js(`[...document.querySelectorAll('#recPackFolderSteps li')].map(l=>l.textContent)`),
+  ['Copy the recording file, the video and the picked-1 folder.','Open the recording file there.','When asked where to keep the takes, choose the copied folder.']);
+ await js(`document.getElementById('recPackFolderOk').click();true`);await sleep(300);
+ assert.equal(await js(`document.getElementById('recPackDlg').open`),false);
+ await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ await wait(`document.getElementById('recPackFolderDlg').open`);
+ await js(`document.getElementById('recPackAnyway').click();true`);
  await wait(`/Saved out\\.scribecuesession: 2 takes/.test(document.getElementById('toast').textContent)`);
  const pkg=await js(`(async()=>{const Z=await import('./js/zip.js');const f=await (await (await navigator.storage.getDirectory()).getFileHandle('out.scribecuesession')).getFile();return (await Z.readZip(f)).map(x=>x.name.replace(/[0-9a-f-]{36}/,'ID'))})()`);
  assert.deepEqual(pkg,['session.json','takes/ID.wav','takes/ID.wav']);
@@ -107,6 +118,8 @@ try {
  await wait(`document.querySelector('video').currentTime>6.5`,400);
  await key('r','KeyR');await wait(`/Saved take 2/.test(document.getElementById('recStatus').textContent)`);
  await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ await wait(`document.getElementById('recPackFolderDlg').open`);
+ await js(`document.getElementById('recPackAnyway').click();true`);
  await wait(`document.getElementById('recPackDlg').open`);
  assert.match(await text('recPackAll'),/^3 takes, \d+ MB/);
  assert.match(await text('recPackChosen'),/^2 takes, \d+ MB/);
