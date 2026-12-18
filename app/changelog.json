@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.150.5",
+    "date": "2026-12-17",
+    "notes": "## Shared projects\n\n- Everyone now reads a shared project at the owner's base speed, and with their choice to read notes in [square brackets] or not. Before, only the voice was shared, so readings could run longer or shorter than the owner's.\n- Only the owner changes them. Others see them in Settings, locked.\n- Owners need this version to share them."
+  },
+  {
     "version": "0.150.4",
     "date": "2026-12-17",
     "notes": "## Fixes\n\n- In a shared project, QC now gets each block's reading ready before the playhead reaches it. Before, the first time a reviewer heard a block, its first words were cut off."
