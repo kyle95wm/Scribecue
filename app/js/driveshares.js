@@ -28,8 +28,11 @@ export function combineShares(_name, here, there) {
   // The newer list is "theirs", and what the other did goes on top.
   const [mine, theirs, theirsText] = (a.n || 0) > (b.n || 0) ? [b, a, here] : [a, b, there];
   const { record, changed } = mergeApart(mine, theirs);
-  if (!changed) return theirsText;
+  // Where the owner's video is doesn't count as a change to the links: the last one noted is kept.
+  const video = (mine.driveVideoAt || 0) > (theirs.driveVideoAt || 0);
+  if (!changed && !video) return theirsText;
   const out = { ...record, created: !!(a.created || b.created) };
   if (typeof a.title === 'string' && a.title) out.title = a.title;
+  if (video) { out.driveVideo = mine.driveVideo; out.driveVideoAt = mine.driveVideoAt; }
   return shareText(JSON.stringify(out));
 }

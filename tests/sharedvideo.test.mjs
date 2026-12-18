@@ -173,3 +173,15 @@ test('the video sent is found for the owner too, not only for those it’s share
   assert.equal(videoStep({ info, owner: true, open: other, changed: true }), 'leave', 'the owner sent it, so isn’t told');
   assert.equal(videoStep({ info, owner: false, open: other }), 'leave');
 });
+
+test('the Share window uses the project’s own video in Drive, and says it stays there', () => {
+  const ready = { name: 'Pilot.mp4', size: 2_400_000_000 };
+  const none = videoText({ available: true, drive: true, open: null, ready });
+  assert.match(none.info, /Send Pilot\.mp4 \(2\.4 GB\).+already, so nothing is uploaded/, 'with no video open too');
+  assert.equal(none.toggle, true);
+  assert.match(videoText({ available: true, drive: true, open: null, ready: { ...ready, source: { name: 'Pilot.mov', size: 9 } } }).info, /smaller copy of Pilot\.mov/);
+  const sent = videoInfo({ id: 'abcdefghijkl', key: newKey(), name: 'a.mp4', size: 5 });
+  assert.ok(readVideoInfo(sent));
+  assert.equal(readVideoInfo({ ...sent, kept: true })?.kept, true);
+  assert.equal('kept' in (readVideoInfo({ ...sent, kept: 'yes' })), false);
+});

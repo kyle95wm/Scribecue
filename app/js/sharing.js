@@ -137,8 +137,10 @@ export function sharesHere(storage = globalThis.localStorage) {
 }
 
 // What this browser notes about a shared project for its list: `title`, the project's name,
-// and `opened`, when it was last opened here. Kept with its keys; never sent anywhere.
-const LABELS = ['title', 'opened'];
+// `opened`, when it was last opened here, and `driveVideo`, where the owner's own video is in
+// their Google Drive ('' for none), with when that was noted. Kept with its keys; never sent
+// to the relay or to others.
+const LABELS = ['title', 'opened', 'driveVideo', 'driveVideoAt'];
 export function noteShare(project, fields, storage = globalThis.localStorage) {
   const r = getShare(project, storage);
   if (!r) return false;
