@@ -314,9 +314,10 @@ export function driveHandle(ref) {
 // `sealedSize`: the file's size. `count`: how many upload requests. `send(n, to)` sends
 // request n's bytes to `to` = { session, token } from elsewhere (a worker, so the page never
 // copies them), and resolves to { status, id, error }. `progress(sent)`. Resolves to the new
-// file's id. A full Drive fails with the code 'full'.
-export async function uploadVideo({ name, sealedSize, count, send, progress = () => {}, signal, sizes }) {
-  const meta = { name, parents: [await folderId()], mimeType: 'application/octet-stream', appProperties: { [MARK.key]: 'video' } };
+// file's id. A full Drive fails with the code 'full'. own: a project's own video
+// (projectvideo.js), which stays private to this Google account.
+export async function uploadVideo({ name, sealedSize, count, send, progress = () => {}, signal, sizes, own = false }) {
+  const meta = { name, parents: [await folderId()], mimeType: 'application/octet-stream', appProperties: { [MARK.key]: own ? 'project-video' : 'video' } };
   const r = await drive(`${UPLOAD}?uploadType=resumable&fields=id`, {
     method: 'POST', signal, body: JSON.stringify(meta),
     headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': 'application/octet-stream', 'x-upload-content-length': String(sealedSize) },
@@ -345,7 +346,7 @@ export async function uploadVideo({ name, sealedSize, count, send, progress = ()
     progress(end + 1);
   }
   if (!id) throw new SyncError('drive', 'Google Drive didn’t finish the upload');
-  await anyoneMayRead(id, signal);
+  if (!own) await anyoneMayRead(id, signal);
   return id;
 }
 // Lets anyone with a file's id read it. A refusal deletes the file: it's no use unshared.
@@ -400,6 +401,14 @@ export async function deleteVideo(id) {
 // Where anyone may download a shared video from, without signing in to Google.
 export const canShareVideo = () => !!GOOGLE_API_KEY;
 export const videoUrl = (id) => `${API}/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(GOOGLE_API_KEY)}`;
+
+// Where a project's own video is downloaded from, with a pass from videoToken: it isn't
+// shared. fresh: Google refused the last pass. Resolves to '' when there's none to have.
+export const ownVideoUrl = (id) => `${API}/${encodeURIComponent(id)}?alt=media`;
+export async function videoToken(fresh = false) {
+  if (fresh) access = null;
+  try { return await token(); } catch { return ''; }
+}
 
 // ---- syncing
 

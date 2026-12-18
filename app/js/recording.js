@@ -68,11 +68,12 @@ export function nextOwn(own, blocks) {
 // folder's; own: a writer recording their own script; inDrive: their project is in Google
 // Drive, which it opens from, and saves to once they leave Record; unsaved: it has changes
 // not saved yet; driveVideo: a narrator's video came through Drive, kept in the browser, so
-// it's downloaded again rather than copied.
+// it's downloaded again rather than copied, or a writer's is in their own Drive.
 export function movingSteps({ name, own = false, inDrive = false, unsaved = false, driveVideo = false }) {
   const ask = 'When asked where to keep the takes, choose the copied folder.';
   if (own && inDrive) return [...(unsaved ? ['Pick Write, so the project saves to Google Drive.'] : []),
-    `Copy the video and the ${name} folder.`, 'Open the project from Google Drive there, and pick Record.', ask];
+    ...(driveVideo ? [`Copy the ${name} folder.`, 'Open the project from Google Drive there, click Download the video, and pick Record.']
+      : [`Copy the video and the ${name} folder.`, 'Open the project from Google Drive there, and pick Record.']), ask];
   if (own) return [...(unsaved ? ['Pick Write and save the project.'] : []),
     `Copy the project file, the video and the ${name} folder.`, 'Open the project there, and pick Record.', ask];
   if (driveVideo) return [`Copy the recording file and the ${name} folder.`, 'Open the recording file there.', ask, 'Click Download the video.'];

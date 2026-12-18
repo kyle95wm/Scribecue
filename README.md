@@ -70,7 +70,7 @@ The guides also open inside Scribecue: press `?` and click **Guides**.
 ## Privacy
 
 - **Your files stay on your computer.** Video, audio and scripts are opened from your disk
-  and never uploaded. A script you share goes to the sharing service encrypted.
+  and never uploaded, unless you add them to Google Drive. A script you share goes to the sharing service encrypted.
 - **Nothing else is contacted unless you turn it on.** A strict security policy blocks the
   page from reaching other sites, except for things you choose to use:
   - the [update check](#updating) in the Docker version, if you agree to it;

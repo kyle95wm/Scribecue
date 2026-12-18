@@ -71,6 +71,7 @@
           <button role="menuitem" data-tip="Blocks, settings and where you were" data-act="saveProject"><span>Save</span><kbd><span class="mod"></span>S</kbd></button>
           <button role="menuitem" data-tip="The project as a new file" data-act="saveProjectAs"><span>Save as…</span><kbd><span class="mod"></span>⇧S</kbd></button>
           <button role="menuitem" data-tip="Keep the project in your Drive, to open on any computer" data-act="saveDrive" id="saveDriveItem" class="not-record" hidden><span>Save to Google Drive</span><span data-keys="saveDrive"><kbd>⌥⇧U</kbd></span></button>
+          <button role="menuitem" data-tip="Add the project’s video to your Drive, so it opens on any computer too, or delete it there" data-act="driveVideo" id="driveVideoItem" class="not-record" hidden><span>Video in Google Drive…</span><span data-keys="driveVideo"><kbd>⌥⇧Y</kbd></span></button>
           <hr class="menusep">
           <button role="menuitem" data-tip="A file to hand on: a package, audio, the script or a video" data-act="exportDialog" class="export-item"><span>Export…</span><span data-keys="exportDialog"><kbd>⌥⇧E</kbd></span></button>
           <button role="menuitem" data-tip="The project and the video, for different work" data-act="closeProject"><span>Close</span><span data-keys="closeProject"><kbd>⌥⇧W</kbd></span></button>
@@ -985,11 +986,29 @@ docker compose up -d --build</code></pre>
   </dialog>
   <dialog id="driveDlg" class="updbox recentsdlg" aria-labelledby="driveTitle">
     <h2 id="driveTitle">Open from Google Drive</h2>
-    <p id="driveIntro" class="dim small">Projects you saved to the Scribecue folder in your Google Drive, from any computer. Choose one to open it. Its video stays on each computer: open it here if it doesn’t reopen.</p>
+    <p id="driveIntro" class="dim small">Projects you saved to the Scribecue folder in your Google Drive, from any computer. Choose one to open it. If its video isn’t in Drive too, open it here from this computer.</p>
     <input id="driveFind" type="search" placeholder="Search by name" spellcheck="false" autocomplete="off" aria-label="Search projects in Google Drive">
     <div id="driveList" class="sharedlist recentslist"></div>
     <p id="driveEmpty" class="dim small" role="status" hidden></p>
     <div class="updbtns"><button id="driveClose">Close</button></div>
+  </dialog>
+  <dialog id="driveVideoDlg" class="updbox wizard" aria-labelledby="driveVideoTitle">
+    <h2 id="driveVideoTitle">Video in Google Drive</h2>
+    <p>Keep the project's video in your Google Drive, and it opens with the project on any computer you connect.</p>
+    <p id="driveVidNow" role="status"></p>
+    <div id="driveVidSmallRow" hidden>
+      <h3 id="driveVidSmallTitle">Size</h3>
+      <p class="lookrow" role="group" aria-labelledby="driveVidSmallTitle"><button type="button" id="driveVidAsIs" aria-pressed="true" data-tip="The video as you have it, with all its audio tracks and subtitles">As it is</button><button type="button" id="driveVidSmall" aria-pressed="false" data-tip="A 720p copy, quicker to send and to download. It has the audio track you’re listening to, in stereo, and no subtitles">Smaller (720p)</button></p>
+      <p class="dim small" id="driveVidSmallNote"></p>
+      <div id="driveVidSmallCmds" class="ffcmds" hidden>
+        <p><span id="driveVidNoFf">This copy of Scribecue has no ffmpeg to make it. Run this</span> with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a> in the video's folder, then choose the copy it makes:</p>
+        <p class="ffcmdhead">Smaller copy <button id="driveVidCmdCopy">Copy</button></p>
+        <pre id="driveVidCmd"></pre>
+        <p><button id="driveVidChoose">Choose the smaller copy…</button></p>
+      </div>
+    </div>
+    <p class="dim small">It's encrypted first, and only your Google account can download it. It uses your Drive space. To send it to other people, use Share or a recording file.</p>
+    <div class="updbtns"><button id="driveVidDelete" class="danger" hidden data-tip="Only the video goes. The project and its script stay in Google Drive">Delete the video from Drive</button><button id="driveVidClose">Close</button><button id="driveVidGo" class="hl" hidden>Add the video</button></div>
   </dialog>
   <dialog id="newerDlg" class="updbox" aria-labelledby="newerTitle">
     <h2 id="newerTitle">Changed on another computer</h2>
@@ -1003,7 +1022,7 @@ docker compose up -d --build</code></pre>
   <dialog id="firstSaveDlg" class="updbox" aria-labelledby="firstSaveTitle">
     <h2 id="firstSaveTitle">Save the project</h2>
     <p id="firstSaveNameRow" class="updstatus"><label for="firstSaveName">Name</label> <input id="firstSaveName" autocomplete="off" spellcheck="false" maxlength="120"></p>
-    <p id="firstSaveWhere" class="dim small">In Google Drive, it opens on any computer and saves as you work. The video stays on this computer.</p>
+    <p id="firstSaveWhere" class="dim small">In Google Drive, it opens on any computer and saves as you work. You can add its video after.</p>
     <p id="firstSaveAlwaysRow" class="updstatus"><button id="firstSaveAlways" aria-pressed="false">Always save new projects there</button></p>
     <p id="firstSaveAlwaysNote" class="dim small">You can change this in Settings, under Google Drive.</p>
     <div class="updbtns"><button id="firstSaveDrive">Save to Google Drive</button><button id="firstSaveLocal">Save on this computer</button><button id="firstSaveCancel">Cancel</button></div>
@@ -1846,8 +1865,8 @@ docker compose up -d --build</code></pre>
         <p class="updstatus"><button id="gdSync">Sync now</button> <button id="gdDisconnect">Disconnect</button></p>
         <h3>Projects</h3>
         <p class="small">File → Save to Google Drive keeps a project in a Scribecue folder in your Drive, to open on
-          any computer with File → Open from Google Drive. Changes save there as you work. Videos and recordings stay
-          on each computer.</p>
+          any computer with File → Open from Google Drive. Changes save there as you work. File → Video in
+          Google Drive adds its video too. Recordings stay on each computer.</p>
         <p id="gdSaveNewRow" class="updstatus" hidden><label for="gdSaveNew" class="small">Save new projects</label>
           <select id="gdSaveNew"><option value="ask">Ask each time</option><option value="drive">In Google Drive</option><option value="local">On this computer</option></select></p>
         <p id="gdSaveNewNote" class="dim small" hidden>Where <kbd><span class="mod"></span>S</kbd> saves a project that hasn’t been saved yet.</p>
@@ -2076,6 +2095,7 @@ docker compose up -d --build</code></pre>
             <dt data-keys="recents"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>R</kbd></dt><dd>Recents: files opened or saved lately</dd>
             <dt data-keys="openDrive"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>G</kbd></dt><dd>Open a project from Google Drive</dd>
             <dt class="save-key" data-keys="saveDrive"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>U</kbd></dt><dd class="save-key">Save the project to Google Drive</dd>
+            <dt class="save-key" data-keys="driveVideo"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Y</kbd></dt><dd class="save-key">Add the project’s video to Google Drive, or delete it there</dd>
             <dt class="export-key" data-keys="exportDialog"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd></dt><dd class="export-key">Export…</dd>
             <dt class="export-key"><kbd><span class="mod"></span>E</kbd> <kbd><span class="mod"></span>⇧E</kbd></dt><dd class="export-key">Export SRT · export VTT</dd>
             <dt data-keys="closeProject"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>W</kbd></dt><dd>Close the project</dd>

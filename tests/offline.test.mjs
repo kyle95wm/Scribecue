@@ -104,5 +104,6 @@ test('downloaded videos get a row, and each says what it’s for', () => {
   assert.deepEqual(videoText({ name: 'Film.mp4', size: 1.2e9, use: 'recording', opened: 1 }, date),
     { title: 'Film.mp4', detail: '1200 MB. For a recording file, last opened 3 Dec 2026.' });
   assert.equal(videoText({ name: 'Ep 2.mp4', size: 5e8, use: 'shared', open: true }, date).detail, '500 MB. For a shared project. Open now, so it can’t be deleted.');
+  assert.equal(videoText({ name: 'Ep 3.mp4', size: 5e8, use: 'project' }, date).detail, '500 MB. For a project in Google Drive.');
   assert.equal(videoText({ name: 'x', size: 1, use: null }, date).detail, 'less than 1 MB. Not used by any project.');
 });

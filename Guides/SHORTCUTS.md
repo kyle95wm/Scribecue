@@ -66,6 +66,7 @@ takes them to another browser with your other settings.
 | `Alt+Shift+M` | [Add a script](GETTING-STARTED.md#adding-scripts-to-a-project): episodes or other scripts, each where it starts. Not in QC or Record mode |
 | `Alt+Shift+R` | Recents: files you opened or saved lately |
 | `Alt+Shift+G` / `Alt+Shift+U` | Open a project from Google Drive / save the project to Google Drive. Saving is only for the owner, in a shared project |
+| `Alt+Shift+Y` | Add the project's video to Google Drive, or delete it there |
 | `Alt+Shift+E` | Export: every file you can make. Not with a QC package open in QC |
 | `Ctrl/Cmd+E` / `Ctrl/Cmd+Shift+E` | Export SRT / WebVTT. Not with a QC package open in QC. Only the owner, in a shared project |
 | `Ctrl/Cmd+O` / `Ctrl/Cmd+Shift+O` | Open a project or script / open a video or audio file |

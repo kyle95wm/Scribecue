@@ -157,7 +157,7 @@ test('people who joined a shared project see no File menu items that save it', a
   const css = await readFile(new URL('../app/css/style.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../app/index.html', import.meta.url), 'utf8');
   const hidden = css.split('\n').find((l) => l.startsWith('.no-files ')) || '';
-  for (const act of ['saveProject', 'saveProjectAs', 'saveDrive']) {
+  for (const act of ['saveProject', 'saveProjectAs', 'saveDrive', 'driveVideo']) {
     assert.ok(html.includes(`data-act="${act}"`), `${act} is in the File menu`);
     assert.ok(hidden.includes(`.no-files [data-act="${act}"]`), `${act} is hidden for people who joined`);
   }

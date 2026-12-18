@@ -1220,7 +1220,7 @@ export function initRecord(h) {
   // Takes in a folder: copying it, with the project or the recording file, does the same more
   // simply. A narrator has nothing to save first: their alt wording is kept in the folder.
   const packNote = $('recPackFolderDlg');
-  const folderSteps = (name) => movingSteps({ name, own: !!h.own?.(), inDrive: !!h.ownInDrive?.(), unsaved: !!h.projectUnsaved?.(), driveVideo: !!(rec?.drive && rec?.video) });
+  const folderSteps = (name) => movingSteps({ name, own: !!h.own?.(), inDrive: !!h.ownInDrive?.(), unsaved: !!h.projectUnsaved?.(), driveVideo: h.own?.() ? !!h.ownVideoInDrive?.() : !!(rec?.drive && rec?.video) });
   function exportSession() {
     if (!rec || state !== 'idle') return;
     if (!currentSession()) return h.toast(keep === 'ready' ? 'This browser keeps takes where they can’t be packaged. Use Chrome or Edge, or Firefox' : 'Choose where to keep the takes first');

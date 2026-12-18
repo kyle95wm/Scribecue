@@ -5,6 +5,7 @@ import { cleanEdited } from './edits.js';
 import { GRACES, readDrive, readSentVideo, cleanFix } from './recording.js';
 import { cleanScenes } from './aiscript.js';
 import { cleanLaneEdits } from './dialogue.js';
+import { cleanProjectVideo } from './projectvideo.js';
 
 // Scribecue project files (.scribecue): a whole piece of work in one JSON file, so you
 // can keep several projects and pick up where you left off. SRT and VTT exports are for
@@ -66,7 +67,7 @@ export const cleanSay = (say) => (Array.isArray(say) ? say : [])
 
 // state: { blocks, media, settings, view, app, notes }. Returns the object to save as JSON.
 // notes: what the writer tells AI help about the programme (characters, setting, style).
-export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, ownRecording = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
+export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, ownRecording = null, driveVideo = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
   return {
     scribecue: PROJECT_FORMAT,
     ...(validIdentity(projectId) ? { projectId } : {}),
@@ -85,6 +86,8 @@ export function toProject({ blocks, media = null, settings = {}, view = {}, app 
     media: media && media.name ? { name: media.name, size: media.size ?? null, duration: num(media.duration) ? media.duration : null } : null,
     ...(cleanRecording(recording) ? { recording: cleanRecording(recording) } : {}),
     ...(cleanOwnRecording(ownRecording) ? { ownRecording: cleanOwnRecording(ownRecording) } : {}),
+    // Where the video is in the writer's own Google Drive (projectvideo.js).
+    ...(cleanProjectVideo(driveVideo) ? { driveVideo: cleanProjectVideo(driveVideo) } : {}),
     settings,
     view,
     blocks: blocks.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, ownSecs, notes, edited, ai, heard }) => ({
@@ -166,6 +169,7 @@ export function fromProject(json) {
     ...(json.reviewAudio != null ? { reviewAudio: cleanReviewAudio(json.reviewAudio) } : {}),
     recording: cleanRecording(json.recording),
     ownRecording: cleanOwnRecording(json.ownRecording),
+    driveVideo: cleanProjectVideo(json.driveVideo),
     comments: cleanComments(json.comments, true),
     bookmarks: cleanBookmarks(json.bookmarks),
     zones: cleanZones(json.zones),

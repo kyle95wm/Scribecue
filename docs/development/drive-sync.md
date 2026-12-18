@@ -14,6 +14,8 @@ same Google account, and keeps projects in Drive to open on any computer.
 | `relay/src/google.js` | Swaps the code and renews passes. Tested in `tests/relay-google.test.mjs`. |
 | `app/js/driveshares.js` | Shared projects changed in two browsers: which to keep. Tested in `tests/driveshares.test.mjs`. |
 | `app/js/driveprojects.js` | Projects: copy names, the list, kept references. Tested in `tests/driveprojects.test.mjs`. |
+| `app/js/projectvideo.js` | A project's own video: what the project keeps about it. Tested in `tests/projectvideo.test.mjs`. |
+| `scripts/project-video-smoke.mjs` | A project's own video on two computers, with Google faked. |
 | `scripts/drive-sync-smoke.mjs`, `scripts/drive-projects-smoke.mjs` | Settings and projects in Chrome, with Google faked. |
 
 ## Signing in
@@ -80,6 +82,29 @@ same Google account, and keeps projects in Drive to open on any computer.
   and the copy names. A rename doesn't change `headRevisionId` (true of the fake; not
   checked against real Drive).
 - QC packages, recording files and session packages stay as files: they can carry audio.
+
+## A project's own video
+
+**File → Video in Google Drive…** keeps a project's video beside it. Kyle's picks,
+2026-12-18: private to the account, encrypted, offered after saving rather than automatic,
+with a smaller copy as a choice, and deletable without the project.
+
+- **Sealed and uploaded as shared videos are** (below), but never opened to anyone
+  (`own` in `uploadVideo`). Marked `scribecue=project-video`.
+- **`driveVideo` in the project file** holds the Drive id and key. They're no use without the
+  Google account, so a project or QC package sent to someone else gives nothing away.
+- **Downloading** is signed. The worker asks the page for a pass before each request, so a long
+  download, or one carried on later, outlives a pass.
+- **Offered only if Drive says it's there** (`projectInfo`), so others aren't offered a video
+  they can't reach.
+- **A smaller copy** keeps `source`, the full video's name, size and length. `mediaNow` saves
+  the project with the full one, so it reopens on the computer that has it.
+- **Kept in OPFS** with the shared videos. `scribecue.projectVideos` maps Drive ids to projects.
+- **Shared projects** send their video from Share instead, so there's no second copy. One added
+  before sharing can still be deleted.
+- **Left in Drive** when the project's file is deleted there: Scribecue isn't told.
+- **Not checked against real Drive:** signed downloads with ranges. The smoke script checks the
+  rest with Drive stood in for.
 
 ## Limits
 
