@@ -43,6 +43,7 @@
       <button role="radio" data-mode="transcribe" data-tip="Transcribe existing audio description at its original timing, with hold-to-mark (H)">Transcribe</button>
       <button role="radio" data-mode="write" data-tip="Write new audio description, with text to speech, reading times and block speeds">Write</button>
       <button role="radio" data-mode="qc" data-tip="Review with fixed script and timings, original audio and comments">QC</button>
+      <button role="radio" data-mode="record" class="own-rec" data-tip="Narrate your own script, block by block, against the video. For another narrator, export a recording file instead (File → Export…)">Record</button>
     </div>
     <div class="recbadge record-only">
       <strong>Record mode</strong>
@@ -718,7 +719,7 @@ docker compose up -d --build</code></pre>
       <label class="wzcard"><input type="radio" name="wzMode" value="qc">
         <span><strong>QC review</strong><span class="dim">Listen and leave comments. The package creator decides whether corrections are allowed. Google, Amazon Polly and Kokoro readings work without a key or Docker. Piper blocks need their voice.</span></span></label>
       <p class="dim small">Use the mode switch at the top to change tasks at any time.</p>
-      <p class="dim small">Recording narration? Open the recording file the writer sent you. Setup for recording starts then.</p>
+      <p class="dim small">Recording narration? Open the recording file the writer sent you. Narrating your own script? Pick Record at the top once it’s written. Setup for recording starts then.</p>
     </section>
     <section data-step="qc" hidden>
       <h2>Review in QC</h2>

@@ -136,7 +136,7 @@ export function initRecord(h) {
       b.setAttribute('aria-checked', String(on));
       b.disabled = busy;
     }
-    $('recLinkRow').hidden = !rec?.project;
+    $('recLinkRow').hidden = !rec?.project || !!h.own?.(); // a writer's own takes were never in an older file
     $('recMoveRow').hidden = !rec || keep !== 'ready' || currentSession()?.where !== 'browser' || !canUseFolders();
     $('recMove').disabled = busy;
     $('recCleanRow').hidden = !rec || keep !== 'ready';
@@ -185,7 +185,7 @@ export function initRecord(h) {
     if (busy && cap?.block === i && cap.slot.hold) note(`Recording ${what} ${list.length + 1} of block ${i + 1}. Read it when the video stops, then press Enter.`);
     else if (busy && cap?.block === i) note(cap.punch ? `Punching in: ${what} ${list.length + 1} of block ${i + 1}, from ${what} ${list.findIndex((t) => t.id === cap.punch.base.id) + 1}.` : `Recording ${what} ${list.length + 1} of block ${i + 1}.`);
     else if (!list.length && side) note(`Block ${i + 1} has no alt yet. Type your wording in the block and press Enter, then Enter or R to record it. Press A to go back to the original.`);
-    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length ? ' Takes from an older recording file can be brought in, under Microphone, lead-in and sync.' : ''));
+    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length && !h.own?.() ? ' Takes from an older recording file can be brought in, under Microphone, lead-in and sync.' : ''));
     list.forEach((t, k) => {
       const li = document.createElement('li');
       const j = judgePeak(t.peak), pt = placed(t), over = overrun(pt, slot, zones());
@@ -1551,7 +1551,7 @@ export function initRecord(h) {
   async function exportWav(only = false) {
     if (!rec) return;
     const blocks = h.blocks();
-    if (only && !pickups().length) return h.toast('This recording file asks for no pickups');
+    if (only && !pickups().length) return h.toast('No blocks are asked for as pickups');
     await reload();
     const all = blocks.map((_, i) => chosenFor(i)), altTakes = only ? [] : blocks.map((_, i) => chosenFor(i, true));
     const pack = altTakes.some(Boolean);
@@ -1637,7 +1637,7 @@ export function initRecord(h) {
   // ---- pickups: the next block asked for again, after the selected one
   function nextPickup() {
     const pk = pickups();
-    if (!pk.length) return h.toast('This recording file asks for no pickups');
+    if (!pk.length) return h.toast('No blocks are asked for as pickups');
     const i = pk.find((k) => k > h.selIdx()) ?? pk[0];
     h.select(i);
     h.seek(h.blocks()[i].start);

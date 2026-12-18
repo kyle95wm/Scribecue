@@ -1,7 +1,8 @@
 # Recording narration
 
-A narrator can record your script in Scribecue, block by block, against the video. The
-mixer gets one WAV file that lands at the right timecode by itself.
+A narrator can record your script in Scribecue, block by block, against the video. So can
+you, if you narrate your own. The mixer gets one WAV file that lands at the right timecode by
+itself.
 
 The narrator can't change the script or the timings. Nothing is processed: the takes are
 raw, for the mixer to work with.
@@ -9,6 +10,7 @@ raw, for the mixer to work with.
 ## Contents
 
 - [How it works](#how-it-works)
+- [Recording your own script](#recording-your-own-script)
 - [Making the recording file](#making-the-recording-file)
   - [Sending through Google Drive](#sending-through-google-drive)
 - [Recording](#recording)
@@ -42,6 +44,25 @@ raw, for the mixer to work with.
 6. **You** can open the WAV or zip in Scribecue to [check it](#checking-the-narration).
 7. **For a fix,** you export a new version of the recording file, and the narrator records
    only the [pickups](#pickups). Through Google Drive, it reaches them by itself.
+
+## Recording your own script
+
+Writing and narrating it yourself? You don't need a recording file.
+
+1. Open the project and its video.
+2. Pick **Record** on the mode switch.
+3. Record each block, as in [Recording](#recording).
+4. To change the script, pick **Write**. Pick **Record** again to carry on.
+
+- **It's for writers who narrate their own scripts.** Send any other narrator a
+  [recording file](#making-the-recording-file), so they can't change the script.
+- **The script is locked while you record.** Your project comes back when you switch mode.
+- **Your takes stay with the project.** They're kept apart from any recording files you send.
+- **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled
+  **original**.
+- **The start timecode and grace** are the last ones used in the Recording file window. At
+  first, they're `00:00:00:00` and 0.5 s.
+- **Not in QC packages or shared projects.** Record doesn't show on the switch there.
 
 ## Making the recording file
 
@@ -99,14 +120,14 @@ recording file, once. The video and every later version reach them through your 
 - **Choose where to keep the takes.** Scribecue asks the first time. See
   [Where takes are kept](#where-takes-are-kept).
 - **Leave** closes the recording, and the script with it. Your takes are kept: open the
-  recording file again to carry on.
+  recording file again to carry on. Recording your own script, pick another mode instead.
 - **Use wired headphones.** Not Bluetooth.
 - **To hear yourself,** plug your headphones into your audio interface, or into your USB
   microphone if it has a headphone socket. Scribecue doesn't play your voice back.
 - **No socket?** Slide one side of the headphones off your ear, so you hear your own voice.
 - **Set the video's sound** with **Video** under the video, from 0 dB (as it is) down to
   −30 dB. It starts at −30 dB. Double-click it to go back there.
-- **Follow the setup.** The first time you open a recording file, it helps you pick your
+- **Follow the setup.** The first time you use Record mode, it helps you pick your
   microphone, set your [level](#levels) and choose a lead-in: how many seconds of video
   play before each block, from 1 to 5. It starts at 3.
 - **Change them later** under **Microphone, lead-in and sync**.

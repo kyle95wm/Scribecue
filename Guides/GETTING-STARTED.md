@@ -11,6 +11,7 @@ The switch next to Scribecue’s name chooses what you’re doing.
 | **Transcribe** | Time existing narration with H. Whisper can type it for you. |
 | **Write** | Write descriptions and hear them with text to speech. |
 | **QC** | Review scripts; the package creator decides whether edits are allowed. Listen to original readings or programme sound, and leave comments. |
+| **Record** | Narrate your own script against the video. Another narrator gets a [recording file](RECORDING.md#making-the-recording-file) instead. |
 
 Switching keeps your work. QC follows the package’s saved editing permission. Comments work in Write and QC.
 
@@ -130,8 +131,8 @@ for you, so step 3 is just checking it. [Transcribing](TRANSCRIBING.md) has the 
 
 ### The recording loop
 
-In **Record** mode, for a narrator. Open the recording file and the video together, then
-select the first block and repeat. A file sent through Google Drive brings its own video.
+In **Record** mode. A narrator opens the recording file and the video together. Narrating
+your own script, pick **Record** on the mode switch. Then select the first block and repeat.
 
 1. **Record it.** Press `Enter` or `R`. The video plays from a few seconds before the
    block. Read when the picture reaches the line, then press `Enter` or `Space` to stop.
@@ -433,7 +434,8 @@ Your project is your master copy, so keep it. The other files are made for one p
 - **Send the video too.** Reviewers and narrators need their own copy. A
   [shared project](SHARING.md#the-video) can carry it, and so can a recording file
   [sent through Google Drive](RECORDING.md#sending-through-google-drive).
-- **Narrating your own script?** Export a recording file, then open it. Record mode opens from that file.
+- **Narrating your own script?** You don't need a recording file. Pick **Record** on the mode switch.
+  See [Recording your own script](RECORDING.md#recording-your-own-script).
 
 ## See the dialogue on the timeline
 

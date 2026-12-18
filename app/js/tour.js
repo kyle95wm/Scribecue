@@ -60,7 +60,7 @@ export const STEPS = [
   {
     target: '.modesw',
     title: 'Choose your mode',
-    text: () => 'Transcribe is for timing a narration that’s already recorded: hold H while the narrator speaks to mark each line. Write is for writing new descriptions, with text to speech to hear whether they fit. QC is for listening and comments, with editing permission chosen when the package is made. Switch at any time.',
+    text: () => 'Transcribe is for timing a narration that’s already recorded: hold H while the narrator speaks to mark each line. Write is for writing new descriptions, with text to speech to hear whether they fit. QC is for listening and comments, with editing permission chosen when the package is made. Record is for narrating your own script, against the video; another narrator gets a recording file instead, so the script stays locked for them. Switch at any time.',
   },
   {
     target: '#stage',
@@ -70,7 +70,7 @@ export const STEPS = [
   {
     target: '#tl',
     title: 'The timeline',
-    text: (mode) => mode === 'record' ? `Each box is a block, locked as the writer sent it. Your takes show under them, as clips: drag one to move it, or drag its ends to trim it. Each block’s slot is shaded green, and any part of a take past it is red. Any no-go zones show hatched: takes can’t go there, and one that runs in stops the export. ${keyFor('recZoom')} zooms in on the block’s take. Drag the bar above the timeline to make it taller or shorter.`
+    text: (mode) => mode === 'record' ? `Each box is a block, locked while you record. Your takes show under them, as clips: drag one to move it, or drag its ends to trim it. Each block’s slot is shaded green, and any part of a take past it is red. Any no-go zones show hatched: takes can’t go there, and one that runs in stops the export. ${keyFor('recZoom')} zooms in on the block’s take. Drag the bar above the timeline to make it taller or shorter.`
       : mode === 'qc' ? 'Each box is a block. Click one to inspect it. Click the ruler to seek, or right-click it to comment at a time. If the package allows edits, move or resize blocks; reading lengths never change timings automatically. Any no-go zones show hatched: blocks can’t go there. Drag the bar above the timeline to make it taller or shorter.' : `Each box is a block: one description. Drag a block to move it, or drag across the empty lane to draw one. Shift+drag across blocks ticks them, and dragging a ticked one moves them all; Settings → Editing can swap the two drags. Alt+drag draws a no-go zone, where blocks can’t go, such as an ad break. Or press ${keyFor('zoneMark')} where one starts and again where it ends. ${mode === 'write' ? 'Enter makes a block at the playhead, ready to type. With text to speech on, a block ends where its reading does: change its speed to make it longer or shorter.' : 'Drag its edges to resize it. Holding H marks a block from when you press to when you let go.'} Drag the bar above the timeline to make it taller or shorter.`,
   },
   {

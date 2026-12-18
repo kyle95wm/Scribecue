@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, readDrive, readSentVideo, RECORDING_FORMAT, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT } from '../app/js/recording.js';
+import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, readDrive, readSentVideo, RECORDING_FORMAT, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT, nextOwn } from '../app/js/recording.js';
 import { buildBwf, wav24, to24, from24, readNote, fadeEnds24 } from '../app/js/bwf.js';
 
 const blocks = [
@@ -1067,4 +1067,44 @@ test('the narrator’s takes of a fixed block’s old wording stay with it', () 
   assert.equal(relink(takes, r.blocks.map(({ fixed: _, ...b }) => b))[0].block, -1);
   // Reworded again since: the file no longer carries it.
   assert.equal(toRecordingFile({ blocks: [{ ...now[0], text: 'John storms in.' }], sent }).blocks[0].fixed, undefined);
+});
+
+// Recording your own script: Record mode on the project, without a recording file.
+test('your own recording starts at version 1, against no earlier lines', () => {
+  const own = nextOwn(null, [...blocks, { start: 30, end: 31, text: ' ' }]);
+  assert.match(own.id, /^[a-z0-9]{16}$/);
+  assert.equal(own.version, 1);
+  assert.equal(own.before, null);
+  assert.deepEqual(own.sent.map((l) => l.text), ['One.', 'Two.', 'Three.'], 'empty blocks are left out');
+});
+
+test('your own recording keeps its version while the script is the same', () => {
+  const own = nextOwn(null, blocks);
+  assert.equal(nextOwn(own, blocks.map((b) => ({ ...b, speed: 2, voice: 'other' }))), own, 'voices and speeds are not the script');
+  assert.equal(nextOwn(own, [...blocks, { start: 40, end: 41, text: '' }]), own, 'nor are empty blocks');
+});
+
+test('your own recording moves on a version when the script changes, asking against the last', () => {
+  const a = nextOwn(null, blocks.map((b, i) => ({ ...b, uid: `u${i}` })));
+  const changed = blocks.map((b, i) => ({ ...b, uid: `u${i}`, ...(i === 1 ? { text: 'Two, reworded.' } : {}) }));
+  const b = nextOwn(a, changed);
+  assert.equal(b.id, a.id);
+  assert.equal(b.version, 2);
+  assert.deepEqual(b.before, a.sent);
+  // The pickup is asked against what was recorded before, in the file Record mode opens.
+  const r = fromRecordingFile(JSON.parse(JSON.stringify(toRecordingFile({ blocks: changed, project: b.id, version: b.version, sent: b.before }))));
+  assert.deepEqual(r.blocks.map((x) => x.pickup ?? null), [null, { was: 'Two.' }, null]);
+  // Going back in without changes keeps it.
+  assert.equal(nextOwn(b, changed), b);
+  // A block moved in time is a new version, but asks for nothing.
+  const moved = changed.map((x, i) => (i === 2 ? { ...x, start: 21, end: 23 } : x));
+  const c = nextOwn(b, moved);
+  assert.equal(c.version, 3);
+  const r2 = fromRecordingFile(JSON.parse(JSON.stringify(toRecordingFile({ blocks: moved, project: c.id, version: c.version, sent: c.before }))));
+  assert.deepEqual(r2.blocks.map((x) => x.pickup ?? null), [null, null, null]);
+});
+
+test('your own recording keeps its takes apart from the recording files', () => {
+  const own = nextOwn(null, blocks), file = nextRecording(null);
+  assert.notEqual(takesKey({ project: own.id }), takesKey({ project: file.id }));
 });

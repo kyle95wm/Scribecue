@@ -66,7 +66,7 @@ export const cleanSay = (say) => (Array.isArray(say) ? say : [])
 
 // state: { blocks, media, settings, view, app, notes }. Returns the object to save as JSON.
 // notes: what the writer tells AI help about the programme (characters, setting, style).
-export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
+export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, ownRecording = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
   return {
     scribecue: PROJECT_FORMAT,
     ...(validIdentity(projectId) ? { projectId } : {}),
@@ -84,6 +84,7 @@ export function toProject({ blocks, media = null, settings = {}, view = {}, app 
     ...(Object.keys(cleanLaneEdits(dialogueEdits)).length ? { dialogueEdits: cleanLaneEdits(dialogueEdits) } : {}),
     media: media && media.name ? { name: media.name, size: media.size ?? null, duration: num(media.duration) ? media.duration : null } : null,
     ...(cleanRecording(recording) ? { recording: cleanRecording(recording) } : {}),
+    ...(cleanOwnRecording(ownRecording) ? { ownRecording: cleanOwnRecording(ownRecording) } : {}),
     settings,
     view,
     blocks: blocks.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, ownSecs, notes, edited, ai, heard }) => ({
@@ -164,6 +165,7 @@ export function fromProject(json) {
     ...(json.reviewHistory != null ? { reviewHistory: cleanReviewHistory(json.reviewHistory) } : {}),
     ...(json.reviewAudio != null ? { reviewAudio: cleanReviewAudio(json.reviewAudio) } : {}),
     recording: cleanRecording(json.recording),
+    ownRecording: cleanOwnRecording(json.ownRecording),
     comments: cleanComments(json.comments, true),
     bookmarks: cleanBookmarks(json.bookmarks),
     zones: cleanZones(json.zones),
@@ -229,6 +231,16 @@ export function cleanRecording(r) {
     ...(video ? { video } : {}),
     ...(source ? { source } : {}),
   };
+}
+
+// The writer's own recording of the project, in Record mode without a recording file:
+// { id, version, sent, before } (see nextOwn in recording.js), or null.
+const cleanLines = (a) => (Array.isArray(a) ? a.filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string')
+  .map(({ start, end, text, uid }) => ({ start, end, text, ...(validIdentity(uid) ? { uid } : {}) })) : []);
+export function cleanOwnRecording(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[a-z0-9]{16}$/.test(r.id)) return null;
+  const before = cleanLines(r.before);
+  return { id: r.id, version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1, sent: cleanLines(r.sent), before: before.length ? before : null };
 }
 
 // The video saved with a project matches the one opened when name and size agree.

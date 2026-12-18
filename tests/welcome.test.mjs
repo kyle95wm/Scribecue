@@ -20,11 +20,14 @@ test('before this was kept, the mode in use and any whose loop was seen count as
   assert.deepEqual(modesSetUp(null, { welcomed: true, current: 'write', recorded: true }), { write: true, record: true });
 });
 
-test('setup offers the modes in the mode switch, and Record mode only with a recording file', () => {
+// Record is on the switch for writers narrating their own script, once it's written, so setup
+// doesn't offer it: a narrator's setup comes with their recording file.
+test('setup offers the modes in the mode switch, except Record', () => {
   const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
   const choices = [...html.matchAll(/name="wzMode" value="(\w+)"/g)].map((m) => m[1]);
   const modes = [...html.matchAll(/data-mode="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(choices, modes);
+  assert.deepEqual(choices, modes.filter((m) => m !== 'record'));
+  assert.ok(modes.includes('record'));
   assert.ok(!choices.includes('record'));
 });
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProject, fromProject, sameMedia, PROJECT_FORMAT, rowNotes } from '../app/js/project.js';
+import { toProject, fromProject, sameMedia, PROJECT_FORMAT, rowNotes, cleanOwnRecording } from '../app/js/project.js';
 
 const state = {
   app: '0.10.0',
@@ -240,4 +240,19 @@ test('a project keeps its blocks’ script fixes', () => {
   const fix = { from: ['Jon walks in.'], to: 'John walks in.' };
   const p = fromProject(JSON.parse(JSON.stringify(toProject({ blocks: [{ start: 1, end: 2, text: 'John walks in.', fix }, { start: 3, end: 4, text: 'B.', fix: { from: 'x' } }] }))));
   assert.deepEqual(p.blocks.map((b) => b.fix || null), [fix, null]);
+});
+
+test('a project keeps your own recording of it, apart from its recording files', () => {
+  const ownRecording = { id: 'abcdefghij012345', version: 2, sent: [{ start: 1, end: 2, text: 'New.', uid: '00000000-0000-4000-8000-000000000001' }], before: [{ start: 1, end: 2, text: 'Old.' }] };
+  const p = fromProject(JSON.parse(JSON.stringify(toProject({ ...state, ownRecording }))));
+  assert.deepEqual(p.ownRecording, ownRecording);
+  assert.equal(p.recording, null);
+  assert.equal(fromProject(JSON.parse(JSON.stringify(toProject(state)))).ownRecording, null);
+});
+
+test('your own recording is checked when read', () => {
+  assert.equal(cleanOwnRecording({ id: 'short', version: 1 }), null);
+  assert.equal(cleanOwnRecording('x'), null);
+  assert.deepEqual(cleanOwnRecording({ id: 'abcdefghij012345', version: -3, sent: [{ start: 'x' }, { start: 0, end: 1, text: 'A.', uid: 'bad' }], before: [] }),
+    { id: 'abcdefghij012345', version: 1, sent: [{ start: 0, end: 1, text: 'A.' }], before: null });
 });
