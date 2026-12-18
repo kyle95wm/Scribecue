@@ -1,7 +1,7 @@
 import './syncstart.js'; // first: uses settings that came from Google Drive, before anything reads them
 import { startNewProject } from './newproject.js';
 import { createQcPlayer } from './qcplayer.js';
-import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectVoice, reviewAudioKey } from './qc.js';
+import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectVoice, qcReadsAhead, reviewAudioKey } from './qc.js';
 import { reviewedRewrite, speechKey, rereads, canReread, bundledFor, keyName } from './qcspeech.js';
 import { offerLiveVoices, initQc, refreshQc, openQcPlayback, openQcExport } from './qcdrawer.js';
 import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
@@ -5519,8 +5519,11 @@ function liveSpeech(prevT, t, started) {
 const AHEAD_SECS = 15, AHEAD_BLOCKS = 2;
 let aheadOf = '';
 function readAheadAt(t) {
-  if (!qc()) readAheadOf(t);
-  else if (S.qcSource === 'package' && S.review?.live) readAheadOf(t, liveRead);
+  if (!qc()) return readAheadOf(t);
+  const how = qcReadsAhead(S.qcSource, { live: !!S.review?.live, shared: sharedQc() });
+  if (how === 'package') readAheadOf(t, liveRead, liveVoiceOf);
+  else if (how === 'shared') readAheadOf(t, () => true, liveVoiceOf);
+  else if (how === 'preview' && S.qcPreviewVoice) readAheadOf(t, () => true, () => S.qcPreviewVoice);
 }
 // Paused, only once the playhead has stayed put for a moment, so dragging it doesn't
 // queue readings for every place it passes.
@@ -5532,14 +5535,14 @@ function readAheadPaused(t) {
   clearTimeout(restTimer);
   restTimer = setTimeout(() => { if (!isPlaying() && now() === t) readAheadAt(t); }, AHEAD_REST_MS);
 }
-// only: in QC, just the blocks this computer reads, with each one's voice from the project.
-function readAheadOf(t, only = null) {
+// only: in QC, just the blocks this computer reads, each with the voice QC reads it with (voiceIn).
+function readAheadOf(t, only = null, voiceIn = null) {
   if (!only && (!ttsOn() || !tts.live)) return;
-  const voiceOf = (c) => (only ? liveVoiceOf(c) : c.voice);
+  const voiceOf = (c) => (voiceIn ? voiceIn(c) : c.voice);
   const next = blocksToReadAhead(S.cues, t, { secs: AHEAD_SECS, count: AHEAD_BLOCKS,
     wanted: (c) => spoken(c.text) && usingAudioVoice(voiceOf(c)) && (!only || only(c)) });
   // Only when the blocks ahead, or what they say, change: this runs on every frame.
-  const key = `${chosenVoice()}|${tts.base}|` + next.map((c) => `${c.id}|${c.speed}|${c.voice}|${said(c)}`).join('\n');
+  const key = `${chosenVoice()}|${tts.base}|` + next.map((c) => `${c.id}|${c.speed}|${voiceOf(c)}|${said(c)}`).join('\n');
   if (key === aheadOf) return;
   aheadOf = key;
   for (const c of next) readAhead(said(c), c.speed, voiceOf(c));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, withProjectVoice, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
+import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, withProjectVoice, qcReadsAhead, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
 import { toProject, fromProject } from '../app/js/project.js';
 const block = { start: 3, end: 6, text: 'Mara arrives.', speed: 1, say: [['Mara', 'Mah-ra']] };
 const project = () => toProject({ blocks: [block, { start: 10, end: 12, text: 'Another block.', voice: 'kokoro:af_heart' }], settings: { mode: 'qc', ttsBase: 1, ttsVoice: 'kokoro:bf_emma', ttsSkipNotes: true } });
@@ -199,4 +199,12 @@ test('QC follows a shared project’s voice once it arrives', () => {
   assert.equal(withProjectVoice({ ttsVoice: 'google:en-US-Standard-C' }, 'google:en-US-Standard-C'), null, 'already reading with it');
   assert.equal(withProjectVoice(null, 'google:en-US-Standard-C'), null, 'not in QC');
   assert.equal(withProjectVoice(saved, ''), null, 'no voice from the owner yet');
+});
+
+test('QC reads ahead whatever it reads here, so readings start on time', () => {
+  assert.equal(qcReadsAhead('preview', { shared: true }), 'shared', 'a shared project’s live readings');
+  assert.equal(qcReadsAhead('preview'), 'preview', 'the preview voice');
+  assert.equal(qcReadsAhead('package', { live: true }), 'package');
+  assert.equal(qcReadsAhead('package'), null, 'a package’s own readings are already made');
+  assert.equal(qcReadsAhead('video'), null, 'programme sound reads nothing');
 });

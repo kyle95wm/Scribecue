@@ -50,6 +50,14 @@ export function withProjectVoice(settings, uri) {
   if (!settings || !uri || settings.ttsVoice === uri) return null;
   return { ...settings, ttsVoice: uri };
 }
+// Which readings QC makes ahead of the playhead, so they start on time: a live package's
+// ('package'), a shared project's, read here with its own voices ('shared'), or the preview
+// voice's ('preview'). null when QC plays readings it already has, or none.
+export function qcReadsAhead(source, { live = false, shared = false } = {}) {
+  if (source === 'package') return live ? 'package' : null;
+  if (source === 'preview') return shared ? 'shared' : 'preview';
+  return null;
+}
 // Early packages included timeline times in the key. Audio can move independently.
 const audioKey = (key) => {
   try { const parts = JSON.parse(key); return Array.isArray(parts) && parts.length === 8 ? JSON.stringify(parts.slice(2)) : key; }
