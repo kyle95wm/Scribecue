@@ -47,10 +47,12 @@ export function nextRecording(last, fresh = false) {
 }
 // Recording your own script: a writer who narrates their own project records it in Record
 // mode straight from the project, with no recording file. The project keeps
-// own: { id, version, sent, before }, apart from its recording files for other narrators,
-// so their versions and pickups never move. sent: the lines last recorded against; before:
-// the lines of the version before that, which pickups are asked against. The version moves
-// on only when the script changed, so going in and out of Record mode keeps the pickups.
+// own: { id, version, sent, before, start?, grace? }, apart from its recording files for other
+// narrators, so their versions and pickups never move. sent: the lines last recorded against;
+// before: the lines of the version before that, which pickups are asked against. start and
+// grace: the programme's start timecode in seconds, and the grace, asked for the first time.
+// The version moves on only when the script changed, so going in and out of Record mode keeps
+// the pickups.
 const lineOf = ({ start, end, text, uid }) => ({ start, end, text, ...(uid ? { uid } : {}) });
 const sameLines = (a, z) => a.length === z.length
   && a.every((x, i) => x.start === z[i].start && x.end === z[i].end && x.text === z[i].text && (x.uid || '') === (z[i].uid || ''));
@@ -58,7 +60,7 @@ export function nextOwn(own, blocks) {
   const lines = blocks.filter((b) => b.text.trim()).map(lineOf);
   if (!own?.id) return { id: newProjectId(), version: 1, sent: lines, before: null };
   if (sameLines(lines, own.sent || [])) return own;
-  return { id: own.id, version: (own.version || 0) + 1, sent: lines, before: own.sent?.length ? own.sent : null };
+  return { ...own, version: (own.version || 0) + 1, sent: lines, before: own.sent?.length ? own.sent : null };
 }
 // Where a recording's takes are kept: under its project, or for a recording file from before
 // projects, under its script (recordingId). Shaped like the latter, so a store takes both.

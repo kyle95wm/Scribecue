@@ -527,6 +527,9 @@ try {
     // whole script.
     await step('Record your own script, from the mode switch', async () => {
       await js(`document.querySelector('#modeSw [data-mode=record]').click(); 1`);
+      // The first time, it asks for the start timecode and grace.
+      await until(`document.getElementById('ownRecDlg').open`, 30);
+      await click('#ownRecGo');
       await until(`document.body.classList.contains('rec-own')`, 60);
       await sleep(800); await closeDialogs();
       return js(`document.querySelectorAll('#list .row').length + ' blocks'`);

@@ -276,6 +276,9 @@
             <button id="recTest">Sync test</button>
             <span id="recFlash" class="recflash" hidden></span>
           </div>
+          <div class="recrow own-only">
+            <button id="ownTiming" data-tip="The timecode at the video’s first frame, for the mixer, and how far a take may run past its block">Start timecode and grace…</button>
+          </div>
           <div class="recrow" id="recMoveRow" hidden>
             <button id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too">Move takes to a folder…</button>
           </div>
@@ -512,6 +515,18 @@ docker compose up -d --build</code></pre>
       </div>
     </div>
     <div class="updbtns"><button id="recFileCancel">Cancel</button><button id="recFileGo" class="hl">Save the file</button></div>
+  </dialog>
+
+  <dialog id="ownRecDlg" class="updbox wizard" aria-labelledby="ownRecTitle">
+    <h2 id="ownRecTitle">Record your own script</h2>
+    <p id="ownRecIntro">Record mode locks the script while you record. Pick Write to change it. Another narrator gets a recording file instead.</p>
+    <label class="recfield">Programme starts at
+      <input id="ownRecStart" value="00:00:00:00" spellcheck="false" autocomplete="off" aria-describedby="ownRecNote"></label>
+    <p class="dim small" id="ownRecNote">Timecode at the video's first frame, at <span id="ownRecFps"></span> fps. The mixer's software uses it to place the narration.</p>
+    <label class="recfield">Grace after each block
+      <select id="ownRecGrace" aria-describedby="ownRecGraceNote"><option value="0">None</option><option value="0.25">0.25 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option></select></label>
+    <p class="dim small" id="ownRecGraceNote">How far a take may run past its block before it's marked to fix. It never runs into the next block.</p>
+    <div class="updbtns"><button id="ownRecCancel">Cancel</button><button id="ownRecGo" class="hl">Record</button></div>
   </dialog>
 
   <dialog id="recFreshDlg" class="updbox" aria-labelledby="recFreshTitle" aria-describedby="recFreshWhat">

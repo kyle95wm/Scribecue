@@ -1,9 +1,9 @@
 // Recording your own script, in headless, muted Chrome at 6× CPU slowdown, with Chrome's fake
-// microphone: Record on the mode switch opens the project in Record mode without a recording
-// file; a take is kept; Write brings the project back as it was; a reworded block comes back as
+// microphone: Record on the mode switch asks for the start timecode and grace the first time,
+// then opens the project in Record mode without a recording file; a take is kept; Write brings the project back as it was; a reworded block comes back as
 // a pickup with the take of block 1 still there; a reload stays in Record mode and leaving it
 // still brings the project back; and the project file keeps the recording apart from the
-// recording files sent to narrators.
+// recording files sent to narrators; and the start timecode and grace change while recording.
 // Usage: node scripts/own-record-smoke.mjs <devtools port> <site url> <video path on the site> [screenshot.png]
 // Chrome needs --use-fake-device-for-media-stream --use-fake-ui-for-media-stream.
 import assert from 'node:assert/strict';
@@ -48,6 +48,17 @@ try {
  // Record, on the mode switch: the project's blocks with words, locked, and the switch stays.
  assert.equal(await js(`document.querySelector('#modeSw [data-mode=record]').checkVisibility()`),true);
  await mode('record');
+ // The first time: the start timecode and grace. Cancel stays in Write.
+ await wait(`document.getElementById('ownRecDlg').open`);
+ assert.equal(await text('ownRecTitle'),'Record your own script');
+ assert.equal(await js(`document.getElementById('ownRecStart').value`),'00:00:00:00','no timecode typed before');
+ assert.equal(await js(`document.getElementById('ownRecGrace').value`),'0.5');
+ assert.match(await text('ownRecIntro'),/Another narrator gets a recording file instead/);
+ await js(`document.getElementById('ownRecCancel').click();true`);await sleep(400);
+ assert.equal(await js(`document.body.classList.contains('mode-write')`),true,'cancelled: still in Write');
+ await mode('record');
+ await wait(`document.getElementById('ownRecDlg').open`);
+ await js(`document.getElementById('ownRecStart').value='01:00:00:00';document.getElementById('ownRecGrace').value='1';document.getElementById('ownRecGo').click();true`);
  await wait(`document.body.classList.contains('mode-record')&&document.body.classList.contains('rec-own')`);
  await wait(`/recording your own script/.test(document.getElementById('toast')?.textContent||'')`);
  assert.equal(await js(`document.getElementById('modeSw').checkVisibility()`),true,'the mode switch shows');
@@ -57,6 +68,8 @@ try {
  assert.equal(await js(`localStorage.getItem('scribecue.recOpen')!==null`),true);
  const own1=(await draft()).ownRecording;
  assert.equal(own1.version,1);
+ assert.equal(own1.start,3600);
+ assert.equal(own1.grace,1);
  assert.equal((await draft()).cues.length,4,'the project’s autosave is left as it was');
 
  // A take of block 1.
@@ -86,7 +99,22 @@ try {
  const own2=(await draft()).ownRecording;
  assert.equal(own2.id,own1.id,'the same recording');
  assert.equal(own2.version,2);
+ assert.equal(await js(`document.getElementById('ownRecDlg').open`),false,'asked only the first time');
+ assert.equal(own2.start,3600,'the start timecode stays');
  await wait(`/1 of 3 blocks have a take · 0 of 1 pickups recorded/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+
+ // Changed while recording: kept in the project, and in the recording open now.
+ await js(`document.querySelector('.recopts').open=true;document.getElementById('ownTiming').click();true`);
+ await wait(`document.getElementById('ownRecDlg').open`);
+ assert.equal(await text('ownRecTitle'),'Start timecode and grace');
+ assert.equal(await js(`document.getElementById('ownRecStart').value`),'01:00:00:00');
+ assert.equal(await js(`document.getElementById('ownRecGrace').value`),'1');
+ await js(`document.getElementById('ownRecStart').value='10:00:00:00';document.getElementById('ownRecGrace').value='0.5';document.getElementById('ownRecGo').click();true`);
+ await wait(`/starts at 10:00:00:00, with 0.5 s grace/.test(document.getElementById('toast')?.textContent||'')`);
+ assert.equal((await draft()).ownRecording.start,36000);
+ assert.equal((await draft()).ownRecording.grace,0.5);
+ assert.equal((await draft()).ownRecording.version,2,'the version stays');
+ await shoot('timing');
 
  // A reload stays in Record mode, and leaving still brings the project back.
  long.push(...await js(`__long`));
@@ -100,6 +128,7 @@ try {
  const back=await draft();
  assert.deepEqual(back.cues.map(c=>c.text),['A door opens.','Sam steps into the hall.','','Rain on the glass.']);
  assert.equal(back.recording??null,null,'no recording file was made');
+ assert.equal(back.ownRecording.start,36000,'the new start timecode came back with the project');
 
  // Again with nothing changed: the same version, so the pickup is still asked for.
  await mode('record');

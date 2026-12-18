@@ -51,8 +51,10 @@ Writing and narrating it yourself? You don't need a recording file.
 
 1. Open the project and its video.
 2. Pick **Record** on the mode switch.
-3. Record each block, as in [Recording](#recording).
-4. To change the script, pick **Write**. Pick **Record** again to carry on.
+3. The first time, type the timecode of the video's first frame, and pick the
+   [grace](#recording). Click **Record**.
+4. Record each block, as in [Recording](#recording).
+5. To change the script, pick **Write**. Pick **Record** again to carry on.
 
 - **It's for writers who narrate their own scripts.** Send any other narrator a
   [recording file](#making-the-recording-file), so they can't change the script.
@@ -60,8 +62,8 @@ Writing and narrating it yourself? You don't need a recording file.
 - **Your takes stay with the project.** They're kept apart from any recording files you send.
 - **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled
   **original**.
-- **The start timecode and grace** are the last ones used in the Recording file window. At
-  first, they're `00:00:00:00` and 0.5 s.
+- **To change the timecode or grace,** open **Microphone, lead-in and sync** and click
+  **Start timecode and grace…**.
 - **Not in QC packages or shared projects.** Record doesn't show on the switch there.
 
 ## Making the recording file

@@ -1745,6 +1745,15 @@ export function initRecord(h) {
       status(''); devices();
       await attach();
     },
+    // A writer recording their own script changed its start timecode or grace: the slots and
+    // the export follow, and the session keeps them for a session package.
+    async setTiming({ start, grace }) {
+      if (!rec) return;
+      rec = { ...rec, start, grace };
+      raw = { ...raw, start, grace };
+      await currentSession()?.setRecording(raw).catch(() => {});
+      render(); h.redraw();
+    },
     // After Settings deleted the takes kept in the browser: a session there starts again.
     async refreshSession() {
       if (rec && currentSession()?.where === 'browser') await attach(); else await reload();

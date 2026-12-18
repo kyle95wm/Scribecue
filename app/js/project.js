@@ -234,13 +234,17 @@ export function cleanRecording(r) {
 }
 
 // The writer's own recording of the project, in Record mode without a recording file:
-// { id, version, sent, before } (see nextOwn in recording.js), or null.
+// { id, version, sent, before, start?, grace? } (see nextOwn in recording.js), or null.
 const cleanLines = (a) => (Array.isArray(a) ? a.filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string')
   .map(({ start, end, text, uid }) => ({ start, end, text, ...(validIdentity(uid) ? { uid } : {}) })) : []);
 export function cleanOwnRecording(r) {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[a-z0-9]{16}$/.test(r.id)) return null;
   const before = cleanLines(r.before);
-  return { id: r.id, version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1, sent: cleanLines(r.sent), before: before.length ? before : null };
+  return {
+    id: r.id, version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1, sent: cleanLines(r.sent), before: before.length ? before : null,
+    ...(num(r.start) && r.start >= 0 ? { start: r.start } : {}),
+    ...(GRACES.includes(r.grace) ? { grace: r.grace } : {}),
+  };
 }
 
 // The video saved with a project matches the one opened when name and size agree.

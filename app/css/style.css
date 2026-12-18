@@ -115,6 +115,8 @@ kbd + kbd { margin-left: 2px; }
 .no-own-rec .modesw .own-rec { display: none; }
 .mode-record.rec-own #modeSw { display: inline-grid; }
 .mode-record.rec-own .recbadge { display: none; }
+.own-only { display: none; }
+.mode-record.rec-own .recrow.own-only { display: flex; }
 .mode-record .modesw::before { transform: translateX(300%); }
 .mode-write .transcribe-only, .mode-transcribe .write-only { display: none; }
 .record-only { display: none; }

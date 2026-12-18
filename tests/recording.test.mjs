@@ -1104,6 +1104,14 @@ test('your own recording moves on a version when the script changes, asking agai
   assert.deepEqual(r2.blocks.map((x) => x.pickup ?? null), [null, null, null]);
 });
 
+test('your own recording keeps its start timecode and grace from version to version', () => {
+  const a = { ...nextOwn(null, blocks), start: 3600, grace: 1 };
+  const b = nextOwn(a, blocks.map((x, i) => (i === 0 ? { ...x, text: 'One, reworded.' } : x)));
+  assert.equal(b.version, 2);
+  assert.equal(b.start, 3600);
+  assert.equal(b.grace, 1);
+});
+
 test('your own recording keeps its takes apart from the recording files', () => {
   const own = nextOwn(null, blocks), file = nextRecording(null);
   assert.notEqual(takesKey({ project: own.id }), takesKey({ project: file.id }));

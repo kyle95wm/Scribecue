@@ -7904,14 +7904,19 @@ async function recordOwn() {
   const blocks = narratorBlocks();
   if (!blocks.some((b) => b.text.trim())) return toast('Write a block first, then record it in Record mode');
   act('Record your own script');
-  await stopJob();
   if (edit) edText.blur();
-  const own = nextOwn(S.ownRec, blocks);
+  let own = nextOwn(S.ownRec, blocks);
+  // The first time for this project, its start timecode and grace, which it keeps.
+  if (own.start == null || own.grace == null) {
+    const timing = await askOwnTiming(ownTimingNow(own), true);
+    if (!timing) return;
+    own = { ...own, ...timing };
+  }
+  await stopJob();
+  if (S.mode === 'record') return; // something else opened Record mode meanwhile
   if (own !== S.ownRec) { S.ownRec = own; S.dirty = true; scheduleAutosave(); }
   save(); // the project as it is now, for Leave to bring back
-  let start = 0, grace = S.recording?.grace;
-  try { start = readTime(localStorage.getItem('scribecue.recStart') || '') ?? 0; } catch { /* ignore */ }
-  if (grace == null) try { grace = readGrace(Number(localStorage.getItem('scribecue.recGrace') ?? GRACE)); } catch { grace = GRACE; }
+  const { start, grace } = own;
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
   const raw = toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: own.id, version: own.version, sent: own.before, zones: S.zones });
   ownUndo = { undo: undoStack.slice(), redo: redoStack.slice() };
@@ -7920,6 +7925,66 @@ async function recordOwn() {
   const n = recorder.pickups, picks = n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : '';
   if (!first) toast(`Record mode: you’re recording your own script${picks}. For another narrator, export a recording file instead`);
 }
+// The start timecode and grace to offer: the project's own, or else the last ones used in the
+// Recording file window.
+function ownTimingNow(own = S.ownRec) {
+  let start = own?.start, grace = own?.grace ?? S.recording?.grace;
+  if (start == null) {
+    try { start = readTime(localStorage.getItem('scribecue.recStart') || '00:00:00:00'); } catch { /* ignore */ }
+    if (!(start >= 0)) start = 0; // nothing typed before, or something that isn't a timecode
+  }
+  if (grace == null) try { grace = readGrace(Number(localStorage.getItem('scribecue.recGrace') ?? GRACE)); } catch { grace = GRACE; }
+  return { start, grace };
+}
+// Asks for the start timecode and grace. first: on the way into Record mode, which it says
+// what it's for. Resolves to { start, grace }, or null if cancelled.
+const ownRecDlg = $('ownRecDlg');
+let ownRecAnswer = null;
+function askOwnTiming({ start, grace }, first = false) {
+  ownRecAnswer?.(null);
+  $('ownRecTitle').textContent = first ? 'Record your own script' : 'Start timecode and grace';
+  $('ownRecIntro').hidden = !first;
+  $('ownRecGo').textContent = first ? 'Record' : 'Save';
+  $('ownRecStart').value = tc(start);
+  $('ownRecGrace').value = String(readGrace(grace));
+  $('ownRecFps').textContent = String(S.fps);
+  ownRecDlg.showModal();
+  $('ownRecStart').focus(); $('ownRecStart').select();
+  return new Promise((done) => { ownRecAnswer = done; });
+}
+function answerOwnTiming(ok) {
+  if (ok) {
+    const start = readTime($('ownRecStart').value.trim());
+    if (start == null || !(start >= 0)) { $('ownRecStart').focus(); return toast('That isn’t a timecode. Type it like 00:00:00:00'); }
+    const grace = readGrace(Number($('ownRecGrace').value));
+    try { localStorage.setItem('scribecue.recStart', $('ownRecStart').value.trim()); localStorage.setItem('scribecue.recGrace', String(grace)); } catch { /* ignore */ }
+    const done = ownRecAnswer; ownRecAnswer = null; ownRecDlg.close(); done?.({ start, grace });
+    return;
+  }
+  ownRecDlg.close();
+}
+$('ownRecGo').addEventListener('click', () => answerOwnTiming(true));
+$('ownRecCancel').addEventListener('click', () => answerOwnTiming(false));
+$('ownRecStart').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); answerOwnTiming(true); } });
+ownRecDlg.addEventListener('close', () => { const done = ownRecAnswer; ownRecAnswer = null; done?.(null); });
+// Changed while recording: the project's autosave is left alone then (see save), so the new
+// values go straight into it, and into the recording open now.
+$('ownTiming').addEventListener('click', async () => {
+  if (!recOwn) return;
+  const timing = await askOwnTiming(ownTimingNow());
+  if (!timing || !recOwn) return;
+  const same = timing.start === S.ownRec?.start && timing.grace === S.ownRec?.grace;
+  if (same) return;
+  S.ownRec = { ...S.ownRec, ...timing };
+  try {
+    const o = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (o) localStorage.setItem(STORE_KEY, JSON.stringify({ ...o, ownRecording: S.ownRec, dirty: true }));
+    const r = JSON.parse(localStorage.getItem(REC_OPEN));
+    if (r) localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, ...timing, raw: r.raw && { ...r.raw, ...timing } }));
+  } catch { /* storage full or blocked */ }
+  await recorder.setTiming(timing);
+  toast(`The narration starts at ${tc(timing.start)}, with ${timing.grace ? `${timing.grace} s` : 'no'} grace after each block`);
+});
 // Back to the project, in mode `to`, as it was before Record mode. quiet: no toast for the mode.
 async function endOwn(to = 'write', quiet = true) {
   act('Leave Record mode');

@@ -252,6 +252,10 @@ test('a project keeps your own recording of it, apart from its recording files',
 
 test('your own recording is checked when read', () => {
   assert.equal(cleanOwnRecording({ id: 'short', version: 1 }), null);
+  assert.deepEqual(cleanOwnRecording({ id: 'abcdefghij012345', version: 1, sent: [], start: 3600, grace: 1 }),
+    { id: 'abcdefghij012345', version: 1, sent: [], before: null, start: 3600, grace: 1 });
+  assert.deepEqual(cleanOwnRecording({ id: 'abcdefghij012345', version: 1, sent: [], start: -1, grace: 0.7 }),
+    { id: 'abcdefghij012345', version: 1, sent: [], before: null }, 'a start or grace that can’t be right is asked again');
   assert.equal(cleanOwnRecording('x'), null);
   assert.deepEqual(cleanOwnRecording({ id: 'abcdefghij012345', version: -3, sent: [{ start: 'x' }, { start: 0, end: 1, text: 'A.', uid: 'bad' }], before: [] }),
     { id: 'abcdefghij012345', version: 1, sent: [{ start: 0, end: 1, text: 'A.' }], before: null });
