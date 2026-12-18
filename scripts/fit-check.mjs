@@ -4,17 +4,13 @@
 // video must keep some room, and at 720 × 600 nothing may be cut off.
 // See "Short windows" in AGENTS.md.
 // Usage: node scripts/fit-check.mjs   (CHROME=/path/to/chrome to choose the browser)
-import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
+import { findChrome, startChrome } from './chrome.mjs';
 
 const APP = new URL('../app/', import.meta.url).pathname;
-const which = (c) => { try { return execFileSync('which', [c], { encoding: 'utf8' }).trim(); } catch { return ''; } };
-const chrome = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'].find(existsSync) ||
-  ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].map(which).find(Boolean);
+const chrome = findChrome();
 if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME to its path.'); process.exit(1); }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -198,19 +194,12 @@ const AUDIT_MORE = `(async () => {
   return out;
 })()`;
 
-const profile = await mkdtemp(join(tmpdir(), 'scribecue-fit-'));
-const sandbox = process.env.CI ? ['--no-sandbox'] : [];
-const browser = spawn(chrome, ['--headless=new', '--mute-audio', '--no-first-run', ...sandbox, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let browser;
 let failed = false;
 const report = (ok, what) => { if (!ok) failed = true; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 try {
-  const wsUrl = await new Promise((ok, no) => {
-    let err = '';
-    browser.stderr.on('data', (d) => { err += d; const m = /DevTools listening on (ws:\S+)/.exec(err); if (m) ok(m[1]); });
-    browser.on('exit', () => no(Error(`Chrome exited: ${err.slice(-400)}`)));
-    setTimeout(() => no(Error('Chrome didn’t start')), 20e3);
-  });
-  const ws = new WebSocket(wsUrl);
+  browser = await startChrome(chrome);
+  const ws = new WebSocket(browser.wsUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let id = 0; const pending = new Map();
   ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); } });
@@ -266,8 +255,7 @@ try {
   failed = true;
   console.error(e.message);
 } finally {
-  browser.kill();
+  await browser?.stop();
   server.close();
-  await rm(profile, { recursive: true, force: true }).catch(() => {});
 }
 process.exit(failed ? 1 : 0);
