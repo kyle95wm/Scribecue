@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.151.1",
+    "date": "2026-12-18",
+    "notes": "## Record your own script\n\n- Recorded some of it through the project's recording file? In Record, open **Microphone, lead-in and sync** and click **Bring in takes from your recording file…**.\n- Your takes are copied in and matched to blocks by their words. The recording file keeps its own.\n- Lines you've reworded since need recording again."
+  },
+  {
     "version": "0.151.0",
     "date": "2026-12-17",
     "notes": "## Record your own script\n\n- Writing and narrating it yourself? Pick **Record** on the mode switch. You don't need a recording file.\n- The first time, type the timecode of the video's first frame, and pick the grace.\n- The script is locked while you record. Pick **Write** to change it, then **Record** to carry on.\n- Blocks you reword are asked for as pickups. Your takes stay with the project.\n- Someone else narrating? Send them a recording file, not the project. The first Record window has a button for it.\n\n## Moving to another computer\n\n- Takes in a folder? Copy it with the recording file or project, and the video. Choose the copied folder on the other computer.\n- Exporting a session package now says so first, when your takes are in a folder.\n- A session package is for takes kept in the browser. Recording your own script, take the project file with it."
