@@ -51,9 +51,10 @@ import { initReminder } from './reminder.js';
 import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, leavesDrawer, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
-import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, newRecordingFile, writeRecordingFile } from './googledrive.js';
+import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
 import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY, driveAnswer, tidyStep, tidyDue, KEEP_DAYS, DAY } from './recdrive.js';
+import { cleanProjectVideo, projectVideo, inDriveAlready, isCopy, mediaFor, smallName, windowText } from './projectvideo.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -249,6 +250,7 @@ const S = {
   dirty: false, // changed since the project was last saved or opened
   handle: null, // where the project saves to, when the browser allows saving in place
   projectMedia: null, // { name, size } of the video the open project belongs to
+  driveVideo: null, // where the project's video is in the writer's Google Drive (projectvideo.js)
   recVideo: null, // in Record mode, the copy of the video sent through Drive (recording.js, readSentVideo)
   pendingPlayhead: null, // where to put the playhead once that video is open
   previousAudio: null, review: null, reviewId: '', qcSource: 'video', qcPreviewVoice: '', qcSettings: null, loadingProject: false, makingReview: false,
@@ -267,6 +269,7 @@ const S = {
 let recOwn = false;
 let ownFrom = null; // recording your own script: the takes key of the recording file the project sent
 let ownInDrive = false; // recording your own script: the project is saved in Google Drive
+let ownVideoInDrive = false; // and its video is there too
 
 // Times show as SMPTE timecode at the video's frame rate, and typed times can be timecode
 // or seconds. A frame step is one of the video's frames.
@@ -1083,6 +1086,7 @@ async function openShared(record, id, keep = false) {
   S.subName = UNTITLED; // the header shows the shared project's name, not the last project's
   sharedLib.setShare(S.projectId, record);
   S.reviewHistory = null; S.cues = []; S.comments = []; S.bookmarks = []; S.zones = []; S.laneEdits = {}; applyLaneEdits(); S.handle = null; handleStore.set(null);
+  S.driveVideo = null; showOwnOffer(null);
   clearReview(); // a QC package open here isn't the shared project's
   changed();
   select(null);
@@ -1515,7 +1519,8 @@ function save() {
       subName: S.subName,
       dirty: S.dirty,
       // The open video, so it can be reopened after a reload, or else the project's.
-      projectMedia: S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size } : S.projectMedia,
+      projectMedia: mediaNow(),
+      driveVideo: S.driveVideo,
       notes: S.notes,
       scenes: S.scenes,
       words: S.words,
@@ -1547,6 +1552,7 @@ function loadSaved() {
       S.subName = o.subName || S.subName;
       S.savedDirty = o.dirty !== false;
       S.projectMedia = o.projectMedia || null;
+      S.driveVideo = cleanProjectVideo(o.driveVideo);
       S.notes = typeof o.notes === 'string' ? o.notes : '';
       S.scenes = cleanScenes(o.scenes);
       S.extendedAll = o.extendedAll === true;
@@ -6092,7 +6098,8 @@ async function reopenOnce(media, { ask = false } = {}) {
 // The button in the empty video area that reopens the project's video with one click.
 function offerReopen(media) {
   const b = $('reopenVideo');
-  if (!media && (b.dataset.shared || b.dataset.rec) && !S.videoFile) return; // offering the shared video instead
+  if (!media && (b.dataset.shared || b.dataset.rec || b.dataset.own) && !S.videoFile) return; // offering the shared video instead
+  delete b.dataset.own;
   delete b.dataset.shared;
   delete b.dataset.rec;
   b.hidden = !media || !!S.videoFile;
@@ -6101,6 +6108,7 @@ function offerReopen(media) {
 $('reopenVideo').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (e.currentTarget.dataset.rec) { getSharedVideo(JSON.parse(e.currentTarget.dataset.rec), recWatch); return; }
+  if (e.currentTarget.dataset.own) { getProjectVideo(); return; }
   if (e.currentTarget.dataset.shared) { getSharedVideo(sharedVideo()); return; }
   reopenVideo(JSON.parse(e.currentTarget.dataset.media || 'null'), { ask: true });
 });
@@ -6171,6 +6179,7 @@ async function openKept(info, h) {
 // The button in the empty video area that downloads the video the owner sent.
 function showSharedOffer(info, owner = false) {
   const b = $('reopenVideo');
+  if (info) delete b.dataset.own;
   if (!info) { if (b.dataset.shared) { delete b.dataset.shared; b.hidden = true; } return; }
   b.dataset.shared = '1';
   b.textContent = `Download the video, ${info.name} (${sv.sizeText(info.size)})`;
@@ -6235,17 +6244,17 @@ async function removeRecVideo(id, why = null) {
   return true;
 }
 // Every video downloaded into this browser, for Settings → Storage: { id, name, size, use,
-// opened, open }. use: 'recording', 'shared', or null for one nothing uses.
+// opened, open }. use: 'recording', 'project', 'shared', or null for one nothing uses.
 async function downloadedVideos() {
-  const dir = await videoFolder(), rec = recVideos(), shared = keptVideos(), list = [];
+  const dir = await videoFolder(), rec = recVideos(), shared = keptVideos(), own = ownVideos(), list = [];
   if (!dir) return list;
   try {
     for await (const [id, h] of dir.entries()) {
       if (h.kind !== 'directory') continue;
       let name = '', size = 0;
       for await (const [n, f] of h.entries()) if (f.kind === 'file' && n !== sv.DONE) { name = n; size += (await f.getFile()).size; }
-      const e = rec[id] && !rec[id].removed ? rec[id] : null;
-      list.push({ id, name: e?.name || name || 'Unfinished download', size, use: e ? 'recording' : shared[id] ? 'shared' : null, opened: e?.opened || 0, open: openKeptId === id || (!!e && recVideoOpen(id, e)) });
+      const e = rec[id] && !rec[id].removed ? rec[id] : own[id] || null;
+      list.push({ id, name: e?.name || name || 'Unfinished download', size, use: own[id] ? 'project' : e ? 'recording' : shared[id] ? 'shared' : null, opened: e?.opened || 0, open: openKeptId === id || (!!e && !own[id] && recVideoOpen(id, e)) });
     }
   } catch { /* storage blocked */ }
   return list.sort((a, b) => b.size - a.size);
@@ -6254,6 +6263,7 @@ async function deleteVideos(ids) {
   for (const id of ids) {
     if (openKeptId === id) continue;
     noteKept(id, null);
+    noteOwnVideo(id, null);
     await removeRecVideo(id);
   }
 }
@@ -6306,6 +6316,7 @@ function showRecOffer(info) {
   const b = $('reopenVideo');
   if (!info) { if (b.dataset.rec) { delete b.dataset.rec; b.hidden = true; } return; }
   delete b.dataset.shared;
+  delete b.dataset.own;
   b.dataset.rec = JSON.stringify(info);
   b.textContent = `Download the video, ${info.name} (${sv.sizeText(info.size)})`;
   b.dataset.tip = 'The writer sent the video with the recording file. It downloads once, into this browser';
@@ -6412,9 +6423,14 @@ const FETCH_FAILED = {
   refused: 'Google Drive didn’t let the video download. Try again later. If it keeps happening, ask the owner to send it again',
   damaged: 'The video that downloaded doesn’t match the project. Ask the owner to send it again',
 };
+const OWN_FAILED = {
+  gone: 'The video is no longer in your Google Drive. Open your own copy',
+  refused: 'Google Drive didn’t let the video download. Try again later',
+  damaged: 'The video that downloaded doesn’t match the project. Add it to Google Drive again from a computer that has it',
+};
 // rec: a recording file's video, sent through Drive (see recVideos), rather than a shared
-// project's.
-async function getSharedVideo(info, rec = null) {
+// project's. own: the project's own, in this Google account (projectvideo.js).
+async function getSharedVideo(info, rec = null, own = false) {
   if (!info) return;
   if (!navigator.storage?.getDirectory) {
     toast('This browser can’t keep the video. Update it, or use Chrome, Edge, Firefox or Safari');
@@ -6425,8 +6441,9 @@ async function getSharedVideo(info, rec = null) {
     return;
   }
   navigator.storage.persist?.().catch(() => {});
-  const copy = shared;
-  if (rec) noteRecVideo(info, rec); else noteKept(info.id, S.projectId);
+  const copy = shared, project = S.projectId;
+  if (own) noteOwnVideo(info.id, { project, name: info.name, size: info.size, opened: Date.now() });
+  else if (rec) noteRecVideo(info, rec); else noteKept(info.id, S.projectId);
   const ok = await asJob(() => new Promise((resolve) => {
     const w = new Worker(new URL('./sharedvideo-worker.js', import.meta.url), { type: 'module' });
     const total = sv.sizeText(info.size);
@@ -6436,22 +6453,24 @@ async function getSharedVideo(info, rec = null) {
     show(0);
     w.onmessage = ({ data: m }) => {
       if (m.op === 'progress') show(m.done);
+      else if (m.op === 'token') videoToken(m.fresh).then((token) => w.postMessage({ op: 'token', token }));
       else if (m.op === 'fetched') end(true);
       else if (m.op === 'stopped') end(false, 'Download stopped. It carries on from there next time');
       else {
         if (m.code === 'damaged') dropKeptVideo(info.id);
-        const why = FETCH_FAILED[m.code];
+        const why = (own && OWN_FAILED[m.code]) || FETCH_FAILED[m.code];
         end(false, why && rec ? why.replace(/the owner/g, 'the writer').replace(/the project/g, 'the recording file') : why || 'Couldn’t download the video: the connection dropped. Click Download to carry on');
       }
     };
     w.onerror = () => end(false, 'Couldn’t download the video. Try again');
-    w.postMessage({ op: 'fetch', url: videoUrl(info.id), key: info.key, info });
-  }), rec ? 'Download the recording’s video' : 'Download the shared video');
-  if (!ok || shared !== copy || rec && (S.mode !== 'record' || recWatch && recWatch.project !== rec.project)) return;
+    w.postMessage({ op: 'fetch', url: own ? ownVideoUrl(info.id) : videoUrl(info.id), key: info.key, info, signed: own });
+  }), own ? 'Download the project’s video' : rec ? 'Download the recording’s video' : 'Download the shared video');
+  if (!ok || shared !== copy || own && (S.projectId !== project || S.driveVideo?.id !== info.id) || rec && (S.mode !== 'record' || recWatch && recWatch.project !== rec.project)) return;
   const h = await keptVideo(info);
   if (!h) return toast('Couldn’t download the video. Try again');
   if (!S.videoFile || !sv.isShared(info, S.videoFile)) await openKept(info, h);
   if (rec) await dropReplaced(rec.project, info.id);
+  if (own) for (const [id, e] of Object.entries(ownVideos())) if (id !== info.id && e.project === project) await deleteVideos([id]);
   toast(`Downloaded ${info.name}. It stays in this browser for next time`);
 }
 
@@ -6486,7 +6505,8 @@ async function sendSharedVideo() {
 }
 // Seals a video and sends it to the Scribecue folder in Google Drive, with progress and Stop
 // in the job box. Run inside asJob. Resolves to { id, key }, or null after saying why not.
-async function sealAndSend(file) {
+// own: the project's own video, which stays private to this account.
+async function sealAndSend(file, own = false) {
   const key = sv.newKey(), size = file.size, sealedSize = sv.sealedSize(size), count = sv.uploadCount(size);
   // Room in the owner's Drive, before uploading anything. Not known: try, and Drive says.
   const room = sv.driveRoom(sealedSize, await driveSpace().catch(() => null));
@@ -6501,7 +6521,7 @@ async function sealAndSend(file) {
   const show = (sent) => { jobBar.value = sent / sealedSize; jobText.textContent = `Sending the video: ${Math.floor((100 * sent) / sealedSize)}% of ${total}`; jobBox.hidden = false; };
   show(0);
   try {
-    return { id: await uploadVideo({ name: sv.cleanName(file.name) + sv.EXT, sealedSize, count, send, sizes: (n) => sv.uploadPieces(n, size), progress: show, signal: ctl.signal }), key };
+    return { id: await uploadVideo({ name: sv.cleanName(file.name) + sv.EXT, sealedSize, count, send, sizes: (n) => sv.uploadPieces(n, size), progress: show, signal: ctl.signal, own }), key };
   } catch (e) {
     toast(e.name === 'AbortError' ? 'Stopped sending the video'
       : e.code === 'unreadable' ? `Couldn’t read ${file.name}. Open it again, then try again`
@@ -6525,6 +6545,141 @@ function ownerVideoChanged(file) {
   if (!info || myShare?.link !== 'owner' || sv.isShared(info, file)) return;
   toast(`Others still get ${info.name}. Click to send them this video instead`, () => shareUi?.open());
 }
+
+// ---- the project's own video in Google Drive (projectvideo.js)
+//
+// The writer can keep the video beside a project saved to Drive. It's encrypted here, and
+// stays private to their Google account. On another computer it downloads once, with a click,
+// into the browser's own storage, and opens with the project from then on.
+const OWN_VIDEOS = 'scribecue.projectVideos'; // Drive id → { project, name, size, opened }, for each copy kept here
+function ownVideos() { try { return JSON.parse(localStorage.getItem(OWN_VIDEOS)) || {}; } catch { return {}; } }
+function noteOwnVideo(id, entry) {
+  const k = ownVideos();
+  if (entry) k[id] = entry; else if (id in k) delete k[id]; else return;
+  try { localStorage.setItem(OWN_VIDEOS, JSON.stringify(k)); } catch { /* blocked */ }
+}
+// The button in the empty video area that downloads the project's video.
+function showOwnOffer(info) {
+  const b = $('reopenVideo');
+  if (!info) { if (b.dataset.own) { delete b.dataset.own; b.hidden = true; } return; }
+  delete b.dataset.shared;
+  delete b.dataset.rec;
+  b.dataset.own = '1';
+  b.textContent = `Download the video, ${info.name} (${sv.sizeText(info.size)})`;
+  b.dataset.tip = 'The project’s video, from your Google Drive. It downloads once, into this browser';
+  b.hidden = !!S.videoFile;
+}
+const getProjectVideo = () => (S.driveVideo ? getSharedVideo(S.driveVideo, null, true) : undefined);
+// Opens the copy of the project's video kept here, or offers to download it. Not when this
+// browser knows the writer's own file, which it offers to reopen instead. said: how the toast
+// starts, such as what was just opened; without it, only the button shows.
+async function noteProjectVideo(said = '') {
+  const info = S.driveVideo, id = S.projectId, media = S.projectMedia;
+  const still = () => S.driveVideo === info && S.projectId === id && !shared && S.mode !== 'record' && !(S.videoFile && isProjectVideo(media, S.videoFile));
+  if (!info || !still()) return;
+  if (media && await handleStore.get(mediaKey(media))) return;
+  const h = await keptVideo(info);
+  if (!still()) return;
+  if (h && !S.videoFile) {
+    await openKept(info, h);
+    noteOwnVideo(info.id, { project: id, name: info.name, size: info.size, opened: Date.now() });
+    if (said) toast(`${said} and its video, ${info.name}`);
+    return;
+  }
+  if (!canProjects()) return;
+  // Only offered when this Google account has it: a project or QC package from someone else
+  // may name a video that only they can reach. Offline, it's offered anyway.
+  const there = await projectInfo(info).catch(() => undefined);
+  if (!still()) return;
+  if (there === null || there?.trashed) {
+    if (said && media) toast(`${said}. Its video isn’t in the Google Drive connected here. Open your own copy with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}`);
+    return;
+  }
+  if (S.videoFile) { toast(`${said || 'This project’s video'}${said ? '. Its video, ' : ', '}${info.name}, is in your Google Drive. Click to ${h ? 'open' : 'download'} it`, () => (h ? openKept(info, h) : getProjectVideo())); return; }
+  showOwnOffer(info);
+  if (said) toast(`${said}. Download its video, ${info.name}, from the video area`);
+}
+
+const driveVideoDlg = $('driveVideoDlg');
+// File → Video in Google Drive…: add the project's video, swap it, or delete it.
+async function openDriveVideo() {
+  act('Video in Google Drive');
+  closeMenus();
+  const no = driveNotReady();
+  if (no) return toast(no);
+  if (S.reviewId) return toast('A QC package’s video stays with the writer’s project');
+  if (S.mode === 'record') return toast('Pick Write first. The video is kept with the project');
+  if (shared && !S.driveVideo) return toast('This project is shared, so send its video from Share. Click to open it', () => shareUi?.open());
+  if (!inDrive() && !S.driveVideo) return toast('Save the project to Google Drive first. Click to save it there', () => saveToDrive());
+  if (!(await driveForProjects())) return;
+  setSmall(false, 'driveVid');
+  chosenCopy = null;
+  recFfmpeg = undefined;
+  ffmpegNarrator().then((can) => { recFfmpeg = can; if (driveVideoDlg.open) showDriveVideo(); });
+  showDriveVideo();
+  if (!driveVideoDlg.open) driveVideoDlg.showModal();
+}
+function showDriveVideo() {
+  const t = windowText({ video: S.driveVideo, open: S.videoFile, openKeys: IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O' });
+  $('driveVidNow').textContent = t.now;
+  $('driveVidGo').hidden = !t.go;
+  $('driveVidGo').textContent = t.go;
+  $('driveVidDelete').hidden = !t.remove;
+  paintSmall('driveVid', t.go ? offerFor() : null, (n) => smallName(n, SMALL_HEIGHT));
+}
+$('driveVidSmall').addEventListener('click', () => { setSmall(true, 'driveVid'); showDriveVideo(); });
+$('driveVidAsIs').addEventListener('click', () => { setSmall(false, 'driveVid'); showDriveVideo(); });
+$('driveVidClose').addEventListener('click', () => driveVideoDlg.close());
+driveVideoDlg.addEventListener('click', (e) => { if (e.target === driveVideoDlg) driveVideoDlg.close(); });
+$('driveVidGo').addEventListener('click', async () => {
+  const file = S.videoFile, id = S.projectId, old = S.driveVideo;
+  if (!file) return showDriveVideo();
+  const secs = S.hasVideo ? duration() : null, small = !!offerFor() && pressed('driveVidSmall');
+  if (small && recFfmpeg === undefined) recFfmpeg = await ffmpegNarrator();
+  const chosen = chosenCopy;
+  if (small && recFfmpeg !== true && !chosen) return toast('Make the smaller copy with the command, then choose it. Or choose As it is');
+  driveVideoDlg.close();
+  const made = await asJob(async () => {
+    const copy = !small ? null : recFfmpeg === true ? await makeNarratorCopy(file, true) : chosen;
+    if (small && !copy) return null;
+    const out = copy?.file || file;
+    try {
+      const up = await sealAndSend(out, true);
+      return up && projectVideo({ ...up, file: out, duration: copy ? copy.duration : secs, source: copy ? { name: file.name, size: file.size, duration: secs } : null });
+    } finally { copy?.remove?.(); }
+  }, 'Add the project’s video to Google Drive');
+  if (!made) return;
+  // Another project opened meanwhile: it belongs to neither now.
+  if (S.projectId !== id) {
+    deleteVideo(made.id).catch(() => {});
+    toast('Another project was opened while the video was being added, so it wasn’t kept. Open the project again, then try again');
+    return;
+  }
+  S.driveVideo = made;
+  changed();
+  if (old) deleteVideo(old.id).catch(() => {});
+  toast(`Added ${made.name} to your Google Drive. It opens with the project on any computer you connect`);
+});
+// Deletes only the video. The project says so straight away, so nothing offers it again.
+$('driveVidDelete').addEventListener('click', async () => {
+  const info = S.driveVideo, id = S.projectId;
+  if (!info) return;
+  if (!confirm(`Delete ${info.name} from your Google Drive? This can’t be undone. The project and its script stay. Other computers will need their own copy of the video.`)) return;
+  $('driveVidDelete').disabled = true;
+  try { await deleteVideo(info.id); } catch (e) {
+    toast(`Couldn’t delete the video: ${e.message}. It’s still in your Google Drive`);
+    return;
+  } finally { $('driveVidDelete').disabled = false; }
+  if (S.projectId === id && S.driveVideo?.id === info.id) {
+    const media = mediaNow();
+    S.driveVideo = null;
+    S.projectMedia = media;
+    showOwnOffer(null);
+    changed();
+  }
+  driveVideoDlg.close();
+  toast(`Deleted ${info.name} from your Google Drive. The project is still there`);
+});
 
 // ---- projects in Google Drive (googledrive.js)
 //
@@ -6572,7 +6727,9 @@ async function saveToDrive(typed = '') {
     Object.assign(AUTO, { permission: 'granted', error: '' });
     projectSaved(h.name);
     showAutosave();
-    toast(`Saved ${h.name} to Google Drive. Changes save there as you work`);
+    // Its video can go there too, to open on another computer: offered, never sent unasked.
+    if (S.videoFile && !shared && !inDriveAlready(S.driveVideo, S.videoFile)) toast(`Saved ${h.name} to Google Drive. Changes save there as you work. Click to add its video too`, () => openDriveVideo());
+    else toast(`Saved ${h.name} to Google Drive. Changes save there as you work`);
   } catch (e) {
     notice('Project not saved', `Couldn’t save the project to Google Drive: ${e.message}.`);
   }
@@ -6707,7 +6864,7 @@ document.addEventListener('keydown', (e) => {
 // Taking one off the list leaves the file alone.
 const RECENTS_OK = typeof window.showOpenFilePicker === 'function' && 'FileSystemFileHandle' in window;
 $('recentsItem').hidden = !RECENTS_OK;
-$('openDriveItem').hidden = $('saveDriveItem').hidden = !canDrive();
+$('openDriveItem').hidden = $('saveDriveItem').hidden = $('driveVideoItem').hidden = !canDrive();
 let recentsQueue = Promise.resolve();
 const recentsList = async () => (await handleStore.get('recents')) || [];
 const changeRecents = (fn) => (recentsQueue = recentsQueue.then(async () => {
@@ -6821,8 +6978,14 @@ function readingSettings() {
 function reviewSettings() { return qc() && S.qcSettings ? S.qcSettings : readingSettings(); }
 function projectFileData() { const p = projectData(); return S.reviewId ? resaveReview(S.review, p, { includeReviewKey: true }) : JSON.stringify(p, null, 1); }
 function clearReview() { endPending(); stopPreviousReading(); S.review = null; S.reviewId = ''; S.reviewAudio = null; S.qcSource = 'video'; storedReview(null); syncQcPermission(); }
+// The video the project is saved with: the one open, or the full one when that's its smaller
+// copy from Google Drive, or else the one it was saved with before.
+function mediaNow() {
+  return S.videoFile ? mediaFor(S.driveVideo, S.videoFile, S.hasVideo ? duration() : null) : S.projectMedia;
+}
+// Whether this file is the project's video: the one it was saved with, or its copy in Drive.
+const isProjectVideo = (media, file) => sameMedia(media, file) || (isCopy(S.driveVideo, file) && sameMedia(media, S.driveVideo.source));
 function projectData() {
-  const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
   return toProject({
     app: VERSION,
     projectId: S.projectId, reviewHistory: S.reviewHistory, reviewAudio: S.reviewId ? null : S.reviewAudio,
@@ -6836,7 +6999,8 @@ function projectData() {
     dialogueEdits: S.laneEdits,
     recording: S.recording,
     ownRecording: S.ownRec,
-    media: m,
+    driveVideo: S.driveVideo,
+    media: mediaNow(),
     settings: { mode: S.mode, offset: S.offset, ...reviewSettings(),
       ttsDuck: tts.duck, ttsDipDb: tts.dipDb, ttsDipFade: tts.dipFade, ttsMix: tts.mix, extendedAll: S.extendedAll, ttsOff: S.ttsOff },
     view: { playhead: now(), ...(selIdx() >= 0 ? { selected: selIdx() } : {}) },
@@ -7112,6 +7276,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
       if (myShare && S.projectId === p.projectId) { toast('That’s the shared project open now. It stays as it is'); return; }
       if (!(await sharingTools.reopen({ record: sharedHere, project: p.projectId }))) return;
       // The owner's file keeps up with the shared project, as autosave writes to it.
+      if (sharedHere.link === 'owner') { S.driveVideo = p.driveVideo; save(); }
       if (sharedHere.link === 'owner' && handle) { S.handle = handle; handleStore.set(handle); if (canAuto()) handle.requestPermission({ mode: 'readwrite' }).catch(() => 'prompt').then(checkWrite); }
       toast(`Opened the shared project as it is now, not the copy in ${file.name}`);
       return;
@@ -7151,6 +7316,8 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   if (handle && (AUTO.can || handle.kind === 'drive')) handle.requestPermission({ mode: 'readwrite' }).catch(() => 'prompt').then(checkWrite);
   else showAutosave();
   S.projectMedia = p.media;
+  S.driveVideo = p.driveVideo;
+  showOwnOffer(null);
   S.comments = p.comments;
   S.bookmarks = p.bookmarks;
   S.zones = p.zones || [];
@@ -7186,7 +7353,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   changed();
   select(S.cues[p.view.selected]?.id ?? S.cues[0]?.id ?? null, { seek: false });
   S.pendingPlayhead = p.view.playhead ?? null;
-  const ready = S.videoFile && sameMedia(p.media, S.videoFile);
+  const ready = S.videoFile && isProjectVideo(p.media, S.videoFile);
   if (ready && S.pendingPlayhead != null) { seek(S.pendingPlayhead); S.pendingPlayhead = null; }
   projectSaved(file.name);
   if (review?.live) offerLiveVoices();
@@ -7195,11 +7362,15 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
     if (attachedAudio) await restoring;
   }
   if (opening === 'qc' && missing && !review && !S.reviewAudio) openQcPlayback();
-  toast(`Opened ${file.name} (${plural(S.cues.length)})` + (apart ? ', on its own: it doesn’t change the shared project' : '') + (p.media && !ready
+  toast(`Opened ${file.name} (${plural(S.cues.length)})` + (apart ? ', on its own: it doesn’t change the shared project' : '') + (p.media && !ready && !(p.driveVideo && canProjects())
     ? `. Now open its video, ${p.media.name}, with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}` : ''));
   // A different video is open: this project's one replaces it, if it's remembered.
-  if (p.media && !ready && S.videoFile && await handleStore.get(mediaKey(p.media))) closeVideo();
-  if (p.media && !ready) reopenVideo(p.media, { ask: true }).then((ok) => { if (ok) toast(`Opened ${file.name} and its video, ${p.media.name}`); });
+  if (p.media && !ready && S.videoFile && (await handleStore.get(mediaKey(p.media)) || p.driveVideo && await keptVideo(p.driveVideo))) closeVideo();
+  const id = S.projectId;
+  if (p.media && !ready) reopenVideo(p.media, { ask: true }).then((ok) => {
+    if (ok) toast(`Opened ${file.name} and its video, ${p.media.name}`);
+    else if (S.projectId === id) noteProjectVideo(`Opened ${file.name}`);
+  });
   return true;
 }
 
@@ -7249,7 +7420,8 @@ function showRecordingVersion() {
   showDriveNote();
 }
 const pressed = (id) => $(id).getAttribute('aria-pressed') === 'true';
-const openVideo = () => (S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size } : null);
+// The video open, as its recording files know it: the full one, when its smaller copy from Drive is open.
+const openVideo = () => { if (!S.videoFile) return null; const { name, size } = mediaFor(S.driveVideo, S.videoFile); return { name, size }; };
 // What sending through Drive will do this time, under its button.
 function showDriveNote() {
   const note = $('recFileDriveNote'), last = S.recording;
@@ -7272,9 +7444,10 @@ function showDriveNote() {
 let recFfmpeg;
 let chosenCopy = null; // { file, duration }: a copy made with ffmpeg of the writer's own, checked
 const offerFor = () => (S.videoFile && S.hasVideo ? smallerOffer({ height: video.videoHeight, size: S.videoFile.size, duration: duration() }) : null);
-function setSmall(on) {
-  $('recFileSmall').setAttribute('aria-pressed', String(on));
-  $('recFileAsIs').setAttribute('aria-pressed', String(!on));
+// p: the window's ids start with it: recFile, or driveVid for the project's own video in Drive.
+function setSmall(on, p = 'recFile') {
+  $(`${p}Small`).setAttribute('aria-pressed', String(on));
+  $(`${p}AsIs`).setAttribute('aria-pressed', String(!on));
 }
 // What will be sent, when a video is: the smaller copy is offered only when it's worth it.
 // Returns null (as it is), 'docker' (ffmpeg in Docker makes it) or 'chosen' (made by hand).
@@ -7286,36 +7459,42 @@ function smallWanted() {
 function showSmall() {
   const plan = sendPlan({ last: S.recording, fresh: pressed('recFileFresh'), open: openVideo() });
   const offer = !plan.error && plan.video === 'send' && pressed('recFileDrive') && !$('recFileDriveRow').hidden ? offerFor() : null;
-  $('recFileSmallRow').hidden = !offer;
+  paintSmall('recFile', offer, copyName);
+}
+// nameFor: what the copy is called, from the video's name.
+function paintSmall(p, offer, nameFor) {
+  $(`${p}SmallRow`).hidden = !offer;
   if (!offer) return;
-  const size = sv.sizeText(S.videoFile.size), small = pressed('recFileSmall');
+  const size = sv.sizeText(S.videoFile.size), small = pressed(`${p}Small`);
   const about = offer.estimate ? `About ${sv.sizeText(offer.estimate)} instead of ${size}.` : `Smaller than ${size}.`;
   const how = recFfmpeg === true ? ' ffmpeg in Docker makes it first, which can take a while for a long film.' : '';
-  $('recFileSmallNote').textContent = !small ? `${size}.`
+  $(`${p}SmallNote`).textContent = !small ? `${size}.`
     : chosenCopy ? `Sends ${chosenCopy.file.name}, ${sv.sizeText(chosenCopy.file.size)}. It’s as long as the video.` : about + how;
   const cmds = small && (recFfmpeg === false || recFfmpeg === 'old');
-  $('recFileSmallCmds').hidden = !cmds;
-  $('recFileNoFf').textContent = recFfmpeg === 'old' ? 'The ffmpeg in Docker is too old to make it. Update Scribecue’s Docker containers, or run this'
+  $(`${p}SmallCmds`).hidden = !cmds;
+  $(`${p}NoFf`).textContent = recFfmpeg === 'old' ? 'The ffmpeg in Docker is too old to make it. Update Scribecue’s Docker containers, or run this'
     : 'This copy of Scribecue has no ffmpeg to make it. Run this';
-  if (cmds) $('recFileCmd').textContent = burnCommand({ video: S.videoFile.name, out: copyName(S.videoFile.name), opts: narratorJob(SMALL_HEIGHT), rate: ffRate(S.fps), track: S.track || 0 });
+  if (cmds) $(`${p}Cmd`).textContent = burnCommand({ video: S.videoFile.name, out: nameFor(S.videoFile.name), opts: narratorJob(SMALL_HEIGHT), rate: ffRate(S.fps), track: S.track || 0 });
 }
 $('recFileSmall').addEventListener('click', () => { setSmall(true); showSmall(); });
 $('recFileAsIs').addEventListener('click', () => { setSmall(false); showSmall(); });
-$('recFileCmdCopy').addEventListener('click', async () => toast(await copyText($('recFileCmd').textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
-$('recFileChoose').addEventListener('click', () => {
-  const pick = document.createElement('input');
-  pick.type = 'file';
-  pick.accept = 'video/*,.mp4,.mov,.mkv,.webm,.m4v';
-  pick.addEventListener('change', async () => {
-    const f = pick.files?.[0];
-    if (!f) return;
-    const d = await fileDuration(f);
-    if (!sameLength(d, duration())) return toast(`${f.name} is a different length from the video, so the narration would be out of sync. Make the copy again, or send the video as it is`);
-    chosenCopy = { file: f, duration: d };
-    showSmall();
+for (const [p, paint] of [['recFile', showSmall], ['driveVid', () => showDriveVideo()]]) {
+  $(`${p}CmdCopy`).addEventListener('click', async () => toast(await copyText($(`${p}Cmd`).textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
+  $(`${p}Choose`).addEventListener('click', () => {
+    const pick = document.createElement('input');
+    pick.type = 'file';
+    pick.accept = 'video/*,.mp4,.mov,.mkv,.webm,.m4v';
+    pick.addEventListener('change', async () => {
+      const f = pick.files?.[0];
+      if (!f) return;
+      const d = await fileDuration(f);
+      if (!sameLength(d, duration())) return toast(`${f.name} is a different length from the video, so ${p === 'recFile' ? 'the narration' : 'the blocks'} would be out of sync. Make the copy again, or send the video as it is`);
+      chosenCopy = { file: f, duration: d };
+      paint();
+    });
+    pick.click();
   });
-  pick.click();
-});
+}
 // How long a video file is, from its details, without opening it in the player. NaN if the
 // browser can't tell.
 function fileDuration(f) {
@@ -7333,11 +7512,12 @@ function fileDuration(f) {
 // ffmpeg in Docker makes the narrator's copy, which is kept in the browser's own storage until
 // it's sent. Run inside a job. Resolves to { file, duration, remove }, or null after saying why.
 const COPIES = 'narrator-copies';
-async function makeNarratorCopy(file) {
+// own: for the project's own video in Drive, with the wording and name to match.
+async function makeNarratorCopy(file, own = false) {
   const ext = file.name.split('.').pop().toLowerCase();
   if (!FF_VIDEOS.includes(ext)) { toast(`ffmpeg can make a smaller copy of an MP4, MOV, MKV or WebM video, not a .${ext} file. Choose As it is`); return null; }
   let stopped = false, dir = null;
-  const name = copyName(file.name), gb = sv.sizeText;
+  const name = own ? smallName(file.name, SMALL_HEIGHT) : copyName(file.name), gb = sv.sizeText;
   const show = (f, text) => { if (stopped) throw stopped$(); jobBar.value = f; jobText.textContent = text; jobBox.hidden = false; };
   const stopped$ = () => Object.assign(new Error('stopped'), { stopped: true });
   videoRun = { abort: () => { stopped = true; ffXhr?.abort(); if (ffJob) fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); } };
@@ -7370,7 +7550,7 @@ async function makeNarratorCopy(file) {
     const remove = () => root.removeEntry(COPIES, { recursive: true }).catch(() => {});
     if (!sameLength(d, duration())) {
       await remove();
-      toast('The smaller copy came out a different length from the video, so the narration would be out of sync. Nothing was sent. Choose As it is');
+      toast(`The smaller copy came out a different length from the video, so the ${own ? 'blocks' : 'narration'} would be out of sync. Nothing was sent. Choose As it is`);
       return null;
     }
     return { file: copy, duration: d, remove };
@@ -7432,6 +7612,7 @@ async function sendRecordingVersion({ project, fresh, make, small = null, chosen
         if (!up) return null;
         video = sentVideo({ ...up, file: out, duration: copy ? copy.duration : S.videoFile === file && S.hasVideo ? duration() : null });
         if (copy) source = { name: file.name, size: file.size };
+        else if (isCopy(S.driveVideo, file)) source = { name: S.driveVideo.source.name, size: S.driveVideo.source.size };
         made.push(video.id);
       }
       jobText.textContent = 'Sending the recording file'; jobBar.value = 1; jobBox.hidden = false;
@@ -7483,7 +7664,7 @@ async function saveRecordingFile(sure = false) {
   try { localStorage.setItem('scribecue.recStart', $('recFileStart').value.trim()); } catch { /* ignore */ }
   const grace = readGrace(Number($('recFileGrace').value));
   try { localStorage.setItem('scribecue.recGrace', String(grace)); } catch { /* ignore */ }
-  const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
+  const m = mediaNow();
   const fresh = pressed('recFileFresh'), last = S.recording, pid = S.projectId, blocks = narratorBlocks();
   const sentIds = blocks.filter((b) => b.text.trim()).map((b) => b.uid); // in the file's order: see toRecordingFile
   const { id: rid, version, sent } = nextRecording(last, fresh);
@@ -7542,7 +7723,7 @@ $('recFreshGo').addEventListener('click', () => {
 // Keys stay in these windows, away from the app's shortcuts. Stopped here, before they reach
 // a field, so a field's own keys are handled here too: Enter in the timecode saves.
 document.addEventListener('keydown', (e) => {
-  if (!(recFileDlg.open || $('recFreshDlg').open || $('recExportDlg').open || $('narrDlg').open || $('recSessionDlg').open || $('recPackDlg').open || $('recPackFolderDlg').open || $('cleanDlg').open)) return;
+  if (!(recFileDlg.open || $('recFreshDlg').open || $('recExportDlg').open || $('narrDlg').open || $('recSessionDlg').open || $('recPackDlg').open || $('recPackFolderDlg').open || $('cleanDlg').open || $('driveVideoDlg').open)) return;
   e.stopPropagation();
   if (e.key === 'Enter' && !e.isComposing && e.target === $('recFileStart')) { e.preventDefault(); saveRecordingFile(); }
 }, true);
@@ -7740,6 +7921,7 @@ recorder = initRecord({
   own: () => recOwn, // a writer recording their own script, without a recording file
   ownFrom: () => ownFrom, // the takes key of the recording file their project sent, if any
   ownInDrive: () => ownInDrive, // their project is saved in Google Drive
+  ownVideoInDrive: () => ownVideoInDrive, // and its video
   projectUnsaved: () => recOwn && S.dirty, // the project's own changes: see enterRecording
   video, toast, notice,
   announce: (text) => announce(text, IS_MAC),
@@ -7789,6 +7971,7 @@ async function enterRecording(r, name, raw = null, own = false) {
   recOwn = own;
   ownFrom = own ? r.from || null : null;
   ownInDrive = own && r.inDrive === true;
+  ownVideoInDrive = ownInDrive && r.videoInDrive === true;
   document.body.classList.toggle('rec-own', own);
   try { localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, name, raw, ...(own ? { own: true } : {}) })); } catch { /* storage full or blocked */ }
   const dirty = S.dirty;
@@ -7799,7 +7982,8 @@ async function enterRecording(r, name, raw = null, own = false) {
   S.cues = r.blocks.map((b) => Object.assign(revive(b), b.pickup ? { pickup: b.pickup } : {}, b.fixed ? { fixed: b.fixed } : {}));
   S.extendedAll = false; // each block says, in a recording file
   S.handle = null;
-  if (!own) handleStore.set(null);
+  if (!own) { handleStore.set(null); S.driveVideo = null; }
+  showOwnOffer(null);
   showAutosave();
   S.projectMedia = r.media;
   S.recVideo = r.video || null; // the copy sent through Drive, which matches too
@@ -7900,6 +8084,7 @@ async function endRecording() {
   S.extendedAll = false;
   S.subName = 'untitled.srt';
   S.projectMedia = null;
+  S.driveVideo = null;
   S.recVideo = null;
   setMode('write', true);
   changed();
@@ -7948,7 +8133,7 @@ async function recordOwn() {
   // The recording file this project sent, if any: its takes can be brought in (see record.js).
   const r = fromRecordingFile(raw);
   if (S.recording?.id) r.from = takesKey({ project: S.recording.id });
-  if (S.handle?.kind === 'drive') r.inDrive = true; // for how to carry on on another computer
+  if (S.handle?.kind === 'drive') { r.inDrive = true; r.videoInDrive = !!S.driveVideo; } // for how to carry on on another computer
   await enterRecording(r, S.subName, raw, true);
   const n = recorder.pickups, picks = n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : '';
   if (!first) toast(`Record mode: you’re recording your own script${picks}. For another narrator, export a recording file instead`);
@@ -8217,6 +8402,8 @@ function newProject(ask = true, keepReading = false) {
   handleStore.set(null);
   showAutosave();
   S.projectMedia = null;
+  S.driveVideo = null;
+  showOwnOffer(null);
   S.pendingPlayhead = null;
   clearReview();
   S.qcSettings = null;
@@ -8466,6 +8653,8 @@ async function loadSubsFile(file) {
   handleStore.set(null);
   showAutosave();
   S.projectMedia = null;
+  S.driveVideo = null;
+  showOwnOffer(null);
   changed();
   S.dirty = true;
   showDocName();
@@ -9779,10 +9968,10 @@ video.addEventListener('loadedmetadata', () => {
   const f = S.videoFile;
   if (f && S.mode === 'record' && S.projectMedia && !sameVideo(S.projectMedia, { name: f.name, duration: video.duration }, S.recVideo)) {
     toast(`This recording was timed to ${S.projectMedia.name}${S.projectMedia.duration ? `, ${tc(S.projectMedia.duration)} long` : ''}. ${f.name} may be a different copy: check with whoever sent it`);
-  } else if (f && S.projectMedia && !sameMedia(S.projectMedia, f)) {
+  } else if (f && S.projectMedia && !isProjectVideo(S.projectMedia, f)) {
     toast(`Loaded ${f.name}, but this project was saved with ${S.projectMedia.name}. Check it's the right video`);
   } else toast(`Loaded ${f?.name || 'media'}`);
-  if (f && S.pendingPlayhead != null && sameMedia(S.projectMedia, f)) { seek(S.pendingPlayhead); S.pendingPlayhead = null; }
+  if (f && S.pendingPlayhead != null && isProjectVideo(S.projectMedia, f)) { seek(S.pendingPlayhead); S.pendingPlayhead = null; }
 });
 video.addEventListener('error', () => { if (S.videoFile && video.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) showCodecAlert(S.videoFile, []); else toast('This file couldn’t be played'); });
 video.addEventListener('play', updateInd);
@@ -9883,6 +10072,7 @@ const actions = {
   recents: () => openRecents(),
   openDrive: () => openFromDrive(),
   saveDrive: () => saveToDrive(),
+  driveVideo: () => openDriveVideo(),
   fileMenu: () => toggleMenu($('fileMenu')),
   saveProjectAs: () => saveProject(true),
   help: () => toggleHelp(),
@@ -10520,6 +10710,7 @@ const RUN = {
   importZones: () => openZones(),
   openDrive: () => openFromDrive(),
   saveDrive: () => saveToDrive(),
+  driveVideo: () => openDriveVideo(),
   closeProject: () => closeProject(),
   zoomIn: () => zoom(1.5),
   zoomOut: () => zoom(1 / 1.5),
@@ -10618,7 +10809,7 @@ if (reRec) {
   select(S.cues[0]?.id ?? null, { seek: false });
   toast(`Restored ${plural(restored)} from autosave`);
   // Its video too, straight away if the browser still allows it, or with one click.
-  if (S.projectMedia) reopenVideo(S.projectMedia).then((ok) => { if (ok) toast(`Restored ${restored} cues, and reopened ${S.projectMedia.name}`); });
+  if (S.projectMedia) reopenVideo(S.projectMedia).then((ok) => { if (ok) toast(`Restored ${restored} cues, and reopened ${S.projectMedia.name}`); else noteProjectVideo(); });
 } else {
   toast('Ready. Press ? for keyboard shortcuts.');
 }

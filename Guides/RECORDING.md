@@ -77,7 +77,9 @@ To move to another computer, take the project file and the video, and your takes
   then open the project and pick **Record**.
 - **Save the project first.** The takes belong to it.
 - **Project in Google Drive?** Don't copy it. Pick **Write** so it saves there, then open it
-  from Google Drive on the other computer.
+  from Google Drive on the other computer. Is its
+  [video there too](GETTING-STARTED.md#the-video-in-google-drive)? Click **Download the
+  video**.
 
 ## Making the recording file
 

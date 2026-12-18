@@ -243,7 +243,8 @@ programme. `Ctrl/Cmd+O` opens it again.
   stay where they are.
 - **Keep a project in Google Drive** to open it on any computer: **File, Save to Google
   Drive** (`Alt+Shift+U`). From then on, saving and autosave go there. Open it with **File,
-  Open from Google Drive** (`Alt+Shift+G`). The video stays on each computer.
+  Open from Google Drive** (`Alt+Shift+G`). Its video can go too: see
+  [The video in Google Drive](#the-video-in-google-drive).
 - **A new project, with Drive connected:** the first `Ctrl/Cmd+S` asks for a name and where
   to save it. Press **Always save new projects there** to stop being asked. Change it in
   Settings, under **Google Drive**, with **Save new projects**.
@@ -260,6 +261,31 @@ programme. `Ctrl/Cmd+O` opens it again.
 Saving to a file on this computer, autosave, Recents and reopening the video need Chrome or
 Edge. Other browsers download a copy each time you save, and you open the video yourself. In
 any browser, a project in Google Drive saves and autosaves there.
+
+### The video in Google Drive
+
+Add the video to a project in Google Drive, and you don't need to carry it to your other
+computers.
+
+1. Save the project to Google Drive, with its video open.
+2. Click the message that offers to add the video, or choose **File, Video in Google
+   Drive…** (`Alt+Shift+Y`).
+3. For a large video, choose **As it is** or **Smaller (720p)**.
+4. Click **Add the video**. Keep Scribecue open until it's done.
+
+On the other computer, open the project from Google Drive, then click **Download the
+video**. It downloads once, into that browser.
+
+- **Only you can get it.** It's encrypted first, and needs your Google account. To send it
+  to others, see [The video](SHARING.md#the-video) or
+  [Sending through Google Drive](RECORDING.md#sending-through-google-drive).
+- **A smaller copy** is quicker to move and takes less space. It has only the audio track
+  you're listening to, and no subtitles. Export videos from the computer with the full one.
+- **Changed the video?** Open the new one, then choose **Use this video instead**.
+- **To delete only the video,** choose **Delete the video from Drive** in the same window.
+  The project and its script stay.
+- **Deleting a project in Drive** doesn't delete its video. Delete the video first.
+- **Copies of the project** share the one video, so deleting it takes it from them all.
 
 ## Comments
 

@@ -245,7 +245,8 @@ async function deleteChosen() {
 // What each video in the window for deleting downloaded videos says: { title, detail }.
 export function videoText(v, date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) {
   const use = v.use === 'recording' ? `For a recording file${v.opened ? `, last opened ${date(v.opened)}` : ''}`
-    : v.use === 'shared' ? 'For a shared project' : 'Not used by any project';
+    : v.use === 'project' ? `For a project in Google Drive${v.opened ? `, last opened ${date(v.opened)}` : ''}`
+      : v.use === 'shared' ? 'For a shared project' : 'Not used by any project';
   return { title: v.name, detail: `${mb(v.size)}. ${use}.${v.open ? ' Open now, so it can’t be deleted.' : ''}` };
 }
 

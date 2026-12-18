@@ -109,6 +109,19 @@ const AUDIT_MORE = `(async () => {
     check(d, 'the recording file window, sent through Google Drive');
     d.close();
   }
+  // The window for the project's video in Google Drive, with every optional row and long names.
+  {
+    const d = document.getElementById('driveVideoDlg');
+    d.showModal();
+    for (const el of d.querySelectorAll('[hidden]')) el.hidden = false;
+    document.getElementById('driveVidNow').textContent = 'A rather long film title, director’s cut, final mix v2 - 720p.mp4, 1.1 GB, is in your Google Drive. It’s a smaller copy of A rather long film title, director’s cut, final mix v2.mov. The video open now is A rather long film title, director’s cut, final mix v3.mov, 12.4 GB.';
+    document.getElementById('driveVidGo').textContent = 'Use this video instead';
+    document.getElementById('driveVidSmallNote').textContent = 'About 1.1 GB instead of 12.4 GB. ffmpeg in Docker makes it first, which can take a while for a long film.';
+    document.getElementById('driveVidCmd').textContent = document.getElementById('recFileCmd').textContent;
+    await wait(50);
+    check(d, 'the window for the video in Google Drive');
+    d.close();
+  }
   // Settings → Storage → Downloaded videos, with many long names.
   {
     const d = document.getElementById('videosDlg');

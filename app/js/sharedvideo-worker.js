@@ -3,10 +3,12 @@
 // - { op: 'put', file, key, n, session, token }: seals upload request n's pieces of `file`
 //   and sends them to Drive's upload session. Answers { op: 'put', n, status, id, error, reason }.
 //   Sending from here means the page never copies the bytes.
-// - { op: 'fetch', url, key, info }: downloads the sealed video into the browser's own
+// - { op: 'fetch', url, key, info, signed }: downloads the sealed video into the browser's own
 //   storage, opening each piece as it comes, carrying on from what's already there. Answers
 //   { op: 'progress', done, size } now and then, and { op: 'fetched' }, or { op: 'failed',
-//   code, status }.
+//   code, status }. signed: only the Google account it belongs to may read it, so it asks the
+//   page for a pass before each request, with { op: 'token', fresh }, answered by
+//   { op: 'token', token }. fresh: Google refused the last one.
 // - { op: 'stop' }: stops a download. What's in stays, for next time.
 //
 // Only one piece of the video is held at a time, so a long film never has to fit in memory.
@@ -14,10 +16,12 @@ import { PLAIN, SEALED, DIR, DONE, piece, pieceCount, sealedSize, uploadPieces, 
 
 const keys = new Map();
 const keyFor = async (text) => { if (!keys.has(text)) keys.set(text, await importKey(text)); return keys.get(text); };
-let stopper = null;
+let stopper = null, passed = null;
+const askToken = (fresh) => new Promise((ok) => { passed = ok; postMessage({ op: 'token', fresh }); });
 
 self.onmessage = async ({ data: m }) => {
   if (m.op === 'stop') { stopper?.abort(); return; }
+  if (m.op === 'token') { passed?.(m.token || ''); passed = null; return; }
   if (m.op === 'put') {
     let bytes;
     try { bytes = await sealed(m.file, m.key, m.n); }
@@ -61,7 +65,7 @@ async function folder(id, create) {
   return all.getDirectoryHandle(id, { create });
 }
 
-async function fetchVideo({ url, key: keyText, info }, signal) {
+async function fetchVideo({ url, key: keyText, info, signed = false }, signal) {
   const key = await keyFor(keyText), size = info.size, count = pieceCount(size);
   const dir = await folder(info.id, true);
   const fh = await dir.getFileHandle(info.name, { create: true });
@@ -89,7 +93,14 @@ async function fetchVideo({ url, key: keyText, info }, signal) {
     out.truncate(size);
     out.flush();
     async function download(from) {
-      const r = await fetch(url, { headers: from ? { Range: `bytes=${from * SEALED}-` } : {}, signal });
+      const get = async (fresh) => {
+        const token = signed ? await askToken(fresh) : '';
+        if (signed && !token) throw new Error('no pass'); // offline: tried again, as a dropped download is
+        if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+        return fetch(url, { headers: { ...(from ? { Range: `bytes=${from * SEALED}-` } : {}), ...(signed ? { authorization: `Bearer ${token}` } : {}) }, signal });
+      };
+      let r = await get(false);
+      if (r.status === 401 && signed) r = await get(true); // the pass ran out
       if (r.status === 403 || r.status === 404 || r.status === 401 || r.status === 400) throw new Failed(r.status === 404 ? 'gone' : 'refused', r.status);
       if (!r.ok) throw new Error(`Google Drive said ${r.status}`);
       let skip = from && r.status !== 206 ? from * SEALED : 0; // a whole file, where a range was asked for

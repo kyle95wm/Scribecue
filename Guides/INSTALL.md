@@ -394,7 +394,8 @@ files.
 **In the new copy:**
 
 1. **Settings → Storage → Import settings…**, and choose the file.
-2. Open each project. On another computer, copy the videos across first.
+2. Open each project. On another computer, copy the videos across first, unless they're
+   [in Google Drive](GETTING-STARTED.md#the-video-in-google-drive).
 3. Open each session package, and choose a folder for its takes.
 4. Open each shared project's link once. With Google Drive, they're already there.
 
@@ -433,7 +434,8 @@ in a hidden Scribecue folder in your Drive. Scribecue can't see your other files
   recovery link.
 - **Projects** can live in Google Drive too: **File → Save to Google Drive**. See
   [Saving](GETTING-STARTED.md#saving).
-- **Videos and recordings** don't sync. Move them as above.
+- **Videos** only go to Drive if you [add them](GETTING-STARTED.md#the-video-in-google-drive).
+- **Recordings** don't sync. Move them as above.
 
 It works in the web version, and in Docker at `http://localhost:8484/` and
 `http://localhost:9484/`. At another address, Google refuses to connect.
