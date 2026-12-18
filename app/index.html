@@ -556,6 +556,18 @@ docker compose up -d --build</code></pre>
     <div class="updbtns"><button id="recSessionBrowser" data-tip="Only this browser has them then. Export a session package to move them">Keep in this browser</button><button id="recSessionPick" class="hl">Choose folder…</button></div>
   </dialog>
 
+  <dialog id="recPackFolderDlg" class="updbox" aria-labelledby="recPackFolderTitle">
+    <h2 id="recPackFolderTitle">You may not need a session package</h2>
+    <p>Your takes are already in a folder, <strong id="recPackFolderName"></strong>. To carry on on another computer:</p>
+    <ol>
+      <li id="recPackFolderSave">Pick Write and save the project.</li>
+      <li>Copy the project file, the video and the <span class="recPackFolderName"></span> folder.</li>
+      <li>Open the project there, and pick Record.</li>
+      <li>When asked where to keep the takes, choose the copied folder.</li>
+    </ol>
+    <div class="updbtns"><button id="recPackAnyway">Make a package anyway</button><button id="recPackFolderOk" class="hl">OK</button></div>
+  </dialog>
+
   <dialog id="recPackDlg" class="updbox wizard" aria-labelledby="recPackTitle">
     <h2 id="recPackTitle">Session package</h2>
     <p>One file with the script and its takes, to carry on on another computer.</p>
