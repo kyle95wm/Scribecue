@@ -57,7 +57,8 @@ Writing and narrating it yourself? You don't need a recording file.
 5. To change the script, pick **Write**. Pick **Record** again to carry on.
 
 - **It's for writers who narrate their own scripts.** Send any other narrator a
-  [recording file](#making-the-recording-file), so they can't change the script.
+  [recording file](#making-the-recording-file), not the project. A project lets them
+  change the script.
 - **The script is locked while you record.** Your project comes back when you switch mode.
 - **Your takes stay with the project.** They're kept apart from any recording files you send.
 - **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled

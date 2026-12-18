@@ -55,7 +55,14 @@ try {
  assert.equal(await text('ownRecTitle'),'Record your own script');
  assert.equal(await js(`document.getElementById('ownRecStart').value`),'00:00:00:00','no timecode typed before');
  assert.equal(await js(`document.getElementById('ownRecGrace').value`),'0.5');
- assert.match(await text('ownRecIntro'),/Another narrator gets a recording file instead/);
+ assert.match(await text('ownRecIntro'),/Someone else narrating\? Send them a recording file.*Don't send them this project/s);
+ // Someone else narrating: the button opens the recording file export, and leaves you in Write.
+ await js(`document.getElementById('ownRecFile').click();true`);
+ await wait(`document.getElementById('recFileDlg').open`);
+ assert.equal(await js(`document.getElementById('ownRecDlg').open || document.body.classList.contains('mode-record')`),false);
+ await js(`document.getElementById('recFileCancel').click();true`);
+ await mode('record');
+ await wait(`document.getElementById('ownRecDlg').open`);
  await js(`document.getElementById('ownRecCancel').click();true`);await sleep(400);
  assert.equal(await js(`document.body.classList.contains('mode-write')`),true,'cancelled: still in Write');
  await mode('record');

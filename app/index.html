@@ -519,7 +519,11 @@ docker compose up -d --build</code></pre>
 
   <dialog id="ownRecDlg" class="updbox wizard" aria-labelledby="ownRecTitle">
     <h2 id="ownRecTitle">Record your own script</h2>
-    <p id="ownRecIntro">Record mode locks the script while you record. Pick Write to change it. Another narrator gets a recording file instead.</p>
+    <div id="ownRecIntro">
+      <p>This is for narrating your own script. Record mode locks it while you record; pick Write to change it.</p>
+      <p><strong>Someone else narrating?</strong> Send them a recording file. Don't send them this project: it would let them change the script.</p>
+      <p><button id="ownRecFile" data-tip="Make a recording file for another narrator instead. You stay in Write">Export a recording file…</button></p>
+    </div>
     <label class="recfield">Programme starts at
       <input id="ownRecStart" value="00:00:00:00" spellcheck="false" autocomplete="off" aria-describedby="ownRecNote"></label>
     <p class="dim small" id="ownRecNote">Timecode at the video's first frame, at <span id="ownRecFps"></span> fps. The mixer's software uses it to place the narration.</p>
@@ -547,7 +551,7 @@ docker compose up -d --build</code></pre>
   <dialog id="recSessionDlg" class="updbox wizard" aria-labelledby="recSessionTitle">
     <h2 id="recSessionTitle">Where to keep the takes</h2>
     <p id="recSessionIntro"></p>
-    <p class="dim small">To carry on on another computer, copy the folder, or export a session package.</p>
+    <p class="dim small" id="recSessionMove"></p>
     <p id="recSessionOld" hidden></p>
     <div class="updbtns"><button id="recSessionBrowser" data-tip="Only this browser has them then. Export a session package to move them">Keep in this browser</button><button id="recSessionPick" class="hl">Choose folder…</button></div>
   </dialog>
