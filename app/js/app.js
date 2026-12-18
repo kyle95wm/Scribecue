@@ -7843,7 +7843,7 @@ async function openSessionPackage(file) {
   }
   const n = s.takes.length, takes = `${n} take${n === 1 ? '' : 's'}`;
   const got = canUseFolders()
-    ? await recorder.chooseWhere({ intro: `Choose a folder for the ${takes} in ${file.name}. They’re copied there, and new takes are saved there too.`,
+    ? await recorder.chooseWhere({ own, intro: `Choose a folder for the ${takes} in ${file.name}. They’re copied there, and new takes are saved there too.`,
       sub: file.name.replace(/\.[^.]+$/, '') })
     : 'browser';
   if (!got) return;
@@ -7983,6 +7983,8 @@ function answerOwnTiming(ok) {
 }
 $('ownRecGo').addEventListener('click', () => answerOwnTiming(true));
 $('ownRecCancel').addEventListener('click', () => answerOwnTiming(false));
+// Someone else narrating: no Record mode, but the recording file they get instead.
+$('ownRecFile').addEventListener('click', () => { answerOwnTiming(false); checkFirst(askRecordingFile); });
 $('ownRecStart').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); answerOwnTiming(true); } });
 ownRecDlg.addEventListener('close', () => { const done = ownRecAnswer; ownRecAnswer = null; done?.(null); });
 // Changed while recording: the project's autosave is left alone then (see save), so the new

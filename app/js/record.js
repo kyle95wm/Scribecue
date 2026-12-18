@@ -1083,13 +1083,18 @@ export function initRecord(h) {
   // ---- where the takes are kept: the recording's session (see session.js). Chrome and Edge
   // keep it in a folder the narrator chooses; other browsers in their own storage.
   let draftTimer = 0;
-  const sd = { dlg: $('recSessionDlg'), intro: $('recSessionIntro'), old: $('recSessionOld') };
+  const sd = { dlg: $('recSessionDlg'), intro: $('recSessionIntro'), move: $('recSessionMove'), old: $('recSessionOld') };
   let answer = null; // resolves the dialog: a folder, 'browser', or null
   let sub = '';      // the name of a new folder for the session, inside one with other files
   // Asks where to keep a session: resolves to { dir, where }, or null if cancelled. old: how
   // many takes kept before sessions will move in. intro: the dialog's first line.
-  function chooseWhere({ old = 0, intro = 'Choose a folder for this recording. Each take is saved there as you record it.', sub: name = '' } = {}) {
-    sd.intro.textContent = intro;
+  // A writer's own takes belong to their project, which has to go along with them.
+  function chooseWhere({ old = 0, intro, sub: name = '', own = h.own?.() } = {}) {
+    sd.intro.textContent = intro || (own ? 'Choose a folder for your takes. Each take is saved there as you record it.'
+      : 'Choose a folder for this recording. Each take is saved there as you record it.');
+    sd.move.textContent = own
+      ? 'To carry on on another computer, take the project file with the folder, or with a session package.'
+      : 'To carry on on another computer, copy the folder, or export a session package.';
     sub = `${name || h.baseName() || 'Recording'} session`;
     sd.old.hidden = !old;
     sd.old.textContent = `The ${old} take${old === 1 ? '' : 's'} kept in this browser for this recording will move there.`;
