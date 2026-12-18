@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, readDrive, readSentVideo, RECORDING_FORMAT, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT, nextOwn } from '../app/js/recording.js';
+import { narrationTimeline, prevEnd, scriptPrint, RECORDING_EXT, isRecordingFile, punchIn, PUNCH_FADE, pieces, placed, fullEdit, clampEdit, splitAt, cutPart, silenceEnds, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, peakTrail, clipAt, pickupsFor, relink, moveSide, allToOriginal, pickedUp, originalTake, unusedTakes, recLead, REC_LEAD, checkPickups, checkAlts, isAlt, markerLabel, takesKey, newProjectId, nextRecording, START_OVER, typedStartOver, EDIT_MIN, takeAt, nextTake, toRecordingFile, fromRecordingFile, asRecordingFile, readDrive, readSentVideo, RECORDING_FORMAT, narrationNote, compareScript, sameVideo, slots, GRACE, GRACES, readGrace, peakDb, judgePeak, checkExport, exportReport, recordingId, placeTake, looksBluetooth, runsOver, videoDb, videoDbText, VIDEO_DB_MIN, leadInParts, partEnds, stepEnd, EDGE_FADE, cueTimes, dueCues, CUE_COUNT, nextOwn, movingSteps } from '../app/js/recording.js';
 import { buildBwf, wav24, to24, from24, readNote, fadeEnds24 } from '../app/js/bwf.js';
 
 const blocks = [
@@ -1127,4 +1127,19 @@ test('your own recording says so in its file, which its session package carries'
 test('your own recording keeps its takes apart from the recording files', () => {
   const own = nextOwn(null, blocks), file = nextRecording(null);
   assert.notEqual(takesKey({ project: own.id }), takesKey({ project: file.id }));
+});
+
+test('moving to another computer: the steps fit the project, and where the video came from', () => {
+  const ask = 'When asked where to keep the takes, choose the copied folder.';
+  assert.deepEqual(movingSteps({ name: 'door session' }),
+    ['Copy the recording file, the video and the door session folder.', 'Open the recording file there.', ask]);
+  // A video sent through Drive is kept in the browser: downloaded again, not copied.
+  assert.deepEqual(movingSteps({ name: 'door session', driveVideo: true }),
+    ['Copy the recording file and the door session folder.', 'Open the recording file there.', ask, 'Click Download the video.']);
+  assert.deepEqual(movingSteps({ name: 'Pilot session', own: true, unsaved: true }),
+    ['Pick Write and save the project.', 'Copy the project file, the video and the Pilot session folder.', 'Open the project there, and pick Record.', ask]);
+  // A project in Drive isn't copied: it opens from Drive, once Write has saved it there.
+  assert.deepEqual(movingSteps({ name: 'Pilot session', own: true, inDrive: true, unsaved: true }),
+    ['Pick Write, so the project saves to Google Drive.', 'Copy the video and the Pilot session folder.', 'Open the project from Google Drive there, and pick Record.', ask]);
+  assert.equal(movingSteps({ name: 'x', own: true, inDrive: true }).length, 3, 'saved already: no first step');
 });

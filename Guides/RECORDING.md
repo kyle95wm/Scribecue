@@ -76,6 +76,8 @@ To move to another computer, take the project file and the video, and your takes
 - **Takes in the browser:** choose **Export → Session package** and take it too. Open it,
   then open the project and pick **Record**.
 - **Save the project first.** The takes belong to it.
+- **Project in Google Drive?** Don't copy it. Pick **Write** so it saves there, then open it
+  from Google Drive on the other computer.
 
 ## Making the recording file
 
@@ -503,7 +505,8 @@ takes uses about 8.6 MB.
 ### Moving to another computer
 
 **Takes in a folder:** copy the recording file, the video and the takes folder. Open the
-recording file on the other computer, and choose the copied folder.
+recording file on the other computer, and choose the copied folder. Video sent through
+Google Drive? Click **Download the video** there instead of copying it.
 
 **Takes in the browser:** use a session package.
 

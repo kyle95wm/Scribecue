@@ -3,7 +3,7 @@
 // that); this file does the recording. The guide is Guides/RECORDING.md.
 
 import { drawLevel, sizeMeter, showLoudest } from './levelmeter.js';
-import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, overrun, OVERRUN, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, allToOriginal, unusedTakes, recLead, REC_LEAD, markerLabel, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
+import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, overrun, OVERRUN, checkExport, exportReport, recordingId, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, allToOriginal, unusedTakes, recLead, REC_LEAD, markerLabel, movingSteps, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
 import { storeZip } from './zip.js';
 import { blockToHold, stillHeard, pauseList } from './extended.js';
 import { fmtTime } from './formats.js';
@@ -1094,8 +1094,9 @@ export function initRecord(h) {
   function chooseWhere({ old = 0, intro, sub: name = '', own = h.own?.() } = {}) {
     sd.intro.textContent = intro || (own ? 'Choose a folder for your takes. Each take is saved there as you record it.'
       : 'Choose a folder for this recording. Each take is saved there as you record it.');
-    sd.move.textContent = own
-      ? 'To carry on on another computer, take the project file with the folder, or with a session package if your takes are kept in this browser.'
+    sd.move.textContent = own && h.own?.() && h.ownInDrive?.()
+      ? 'To carry on on another computer, open the project from Google Drive there. Take the folder with you, or a session package if your takes are kept in this browser.'
+      : own ? 'To carry on on another computer, take the project file with the folder, or with a session package if your takes are kept in this browser.'
       : 'To carry on on another computer, copy the folder, or export a session package.';
     sub = `${name || h.baseName() || 'Recording'} session`;
     sd.old.hidden = !old;
@@ -1219,16 +1220,7 @@ export function initRecord(h) {
   // Takes in a folder: copying it, with the project or the recording file, does the same more
   // simply. A narrator has nothing to save first: their alt wording is kept in the folder.
   const packNote = $('recPackFolderDlg');
-  const folderSteps = (name) => h.own?.() ? [
-    ...(h.projectUnsaved?.() ? ['Pick Write and save the project.'] : []),
-    `Copy the project file, the video and the ${name} folder.`,
-    'Open the project there, and pick Record.',
-    'When asked where to keep the takes, choose the copied folder.',
-  ] : [
-    `Copy the recording file, the video and the ${name} folder.`,
-    'Open the recording file there.',
-    'When asked where to keep the takes, choose the copied folder.',
-  ];
+  const folderSteps = (name) => movingSteps({ name, own: !!h.own?.(), inDrive: !!h.ownInDrive?.(), unsaved: !!h.projectUnsaved?.(), driveVideo: !!(rec?.drive && rec?.video) });
   function exportSession() {
     if (!rec || state !== 'idle') return;
     if (!currentSession()) return h.toast(keep === 'ready' ? 'This browser keeps takes where they can’t be packaged. Use Chrome or Edge, or Firefox' : 'Choose where to keep the takes first');
@@ -1288,7 +1280,8 @@ export function initRecord(h) {
       const n = files.length - 1;
       const saved = `Saved ${fh?.name || name}: ${n} take${n === 1 ? '' : 's'}, ${Math.max(1, Math.round(zip.size / 1e6))} MB.`;
       // A writer's own takes belong to the project, so it has to go along too.
-      if (h.own?.()) h.toast(`${saved} Copy the project file with it` + (h.projectUnsaved?.() ? '. It has unsaved changes: pick Write and save it first' : ''));
+      if (h.own?.() && h.ownInDrive?.()) h.toast(`${saved} Open the project from Google Drive with it` + (h.projectUnsaved?.() ? '. Pick Write first, so it saves there' : ''));
+      else if (h.own?.()) h.toast(`${saved} Copy the project file with it` + (h.projectUnsaved?.() ? '. It has unsaved changes: pick Write and save it first' : ''));
       else h.toast(`${saved} Open it in Scribecue to carry on, on any computer`);
     } catch (e) { h.toast(`Couldn’t package the session: ${e.message}`); }
     finally { status(''); state = 'idle'; render(); }

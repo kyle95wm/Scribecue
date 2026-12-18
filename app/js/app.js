@@ -266,6 +266,7 @@ const S = {
 // file. The project waits in its autosave, which save() leaves alone meanwhile.
 let recOwn = false;
 let ownFrom = null; // recording your own script: the takes key of the recording file the project sent
+let ownInDrive = false; // recording your own script: the project is saved in Google Drive
 
 // Times show as SMPTE timecode at the video's frame rate, and typed times can be timecode
 // or seconds. A frame step is one of the video's frames.
@@ -7738,6 +7739,7 @@ function showAlts(note, same) {
 recorder = initRecord({
   own: () => recOwn, // a writer recording their own script, without a recording file
   ownFrom: () => ownFrom, // the takes key of the recording file their project sent, if any
+  ownInDrive: () => ownInDrive, // their project is saved in Google Drive
   projectUnsaved: () => recOwn && S.dirty, // the project's own changes: see enterRecording
   video, toast, notice,
   announce: (text) => announce(text, IS_MAC),
@@ -7786,6 +7788,7 @@ const REC_OPEN = 'scribecue.recOpen';
 async function enterRecording(r, name, raw = null, own = false) {
   recOwn = own;
   ownFrom = own ? r.from || null : null;
+  ownInDrive = own && r.inDrive === true;
   document.body.classList.toggle('rec-own', own);
   try { localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, name, raw, ...(own ? { own: true } : {}) })); } catch { /* storage full or blocked */ }
   const dirty = S.dirty;
@@ -7945,6 +7948,7 @@ async function recordOwn() {
   // The recording file this project sent, if any: its takes can be brought in (see record.js).
   const r = fromRecordingFile(raw);
   if (S.recording?.id) r.from = takesKey({ project: S.recording.id });
+  if (S.handle?.kind === 'drive') r.inDrive = true; // for how to carry on on another computer
   await enterRecording(r, S.subName, raw, true);
   const n = recorder.pickups, picks = n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : '';
   if (!first) toast(`Record mode: you’re recording your own script${picks}. For another narrator, export a recording file instead`);
