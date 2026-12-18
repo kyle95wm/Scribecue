@@ -1214,9 +1214,25 @@ export function initRecord(h) {
   };
   const mb = (list) => `${Math.max(1, Math.round(list.reduce((n, t) => n + (t.size || 0), 0) / 1e6))} MB`;
   const takesText = (n) => `${n} take${n === 1 ? '' : 's'}`;
+  // A writer's own takes in a folder: copying it with the project does the same, more simply.
+  const packNote = $('recPackFolderDlg');
   function exportSession() {
     if (!rec || state !== 'idle') return;
     if (!currentSession()) return h.toast(keep === 'ready' ? 'This browser keeps takes where they can’t be packaged. Use Chrome or Edge, or Firefox' : 'Choose where to keep the takes first');
+    if (h.own?.() && where === 'folder') {
+      const name = currentSession().name || 'takes';
+      $('recPackFolderName').textContent = name;
+      for (const e of packNote.querySelectorAll('.recPackFolderName')) e.textContent = name;
+      $('recPackFolderSave').hidden = !h.projectUnsaved?.();
+      packNote.showModal();
+      $('recPackFolderOk').focus();
+      return;
+    }
+    choosePack();
+  }
+  $('recPackFolderOk').addEventListener('click', () => packNote.close());
+  $('recPackAnyway').addEventListener('click', () => { packNote.close(); choosePack(); });
+  function choosePack() {
     const ids = chosenIds(), some = takes.filter((t) => ids.has(t.id));
     if (some.length === takes.length) return packSession(null);
     pack.all.textContent = `${takesText(takes.length)}, ${mb(takes)}. Everything, as in the folder.`;

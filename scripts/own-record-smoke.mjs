@@ -5,7 +5,8 @@
 // still brings the project back; and the project file keeps the recording apart from the
 // recording files sent to narrators; the start timecode and grace change while recording; and
 // a session package moves the takes to another computer (here, the same browser wiped clean),
-// waiting for the project if it isn't open, and going straight into Record mode if it is.
+// waiting for the project if it isn't open, and going straight into Record mode if it is; and
+// with the takes in a folder, the package first says copying the folder does the same.
 // Usage: node scripts/own-record-smoke.mjs <devtools port> <site url> <video path on the site> [screenshot.png]
 // Chrome needs --use-fake-device-for-media-stream --use-fake-ui-for-media-stream.
 import assert from 'node:assert/strict';
@@ -191,6 +192,32 @@ try {
  await wait(`document.body.classList.contains('rec-own')`);
  await wait(`/your own script, with the 1 take from Pilot\.scribesession/.test(document.getElementById('toast')?.textContent||'')`);
  await wait(`/1 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
+ await mode('write');
+ await wait(`document.body.classList.contains('mode-write')`);
+
+ // ---- Takes in a folder: the package first says copying the folder does the same.
+ // The browser's own storage stands in for a folder picked from the computer.
+ await js(`(async()=>{${wipeTakes}return 1})()`);
+ await js(`window.showDirectoryPicker=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('Picked',{create:true});true`);
+ await mode('record');
+ await wait(`document.getElementById('recSessionDlg').open`);
+ assert.match(await js(`document.getElementById('recSessionMove').textContent`),/session package if your takes are kept in this browser/);
+ await js(`document.getElementById('recSessionPick').click();true`);
+ await wait(`!document.getElementById('recSessionDlg').open && document.body.classList.contains('rec-own')`);
+ await sleep(800);
+ await js(`window.showSaveFilePicker=undefined;window.__pkg=null;const c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(/\.scribesession$/.test(this.download)){window.__pkg=this.href;return;}return c.apply(this,arguments)};document.querySelector('[data-act=exportDialog]').click();true`);await sleep(400);
+ await js(`document.querySelector('input[name=expPick][value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ await wait(`document.getElementById('recPackFolderDlg').open`);
+ const folder=await js(`document.getElementById('recPackFolderName').textContent`);
+ assert.ok(folder&&folder!=='takes','names the folder: '+folder);
+ await js(`document.getElementById('recPackFolderOk').click();true`);await sleep(400);
+ assert.equal(await js(`!!window.__pkg || document.getElementById('recPackDlg').open`),false,'OK makes no package');
+ await js(`document.querySelector('[data-act=exportDialog]').click();true`);await sleep(400);
+ await js(`document.querySelector('input[name=expPick][value=exportSession]').click();document.getElementById('exportGo').click();true`);
+ await wait(`document.getElementById('recPackFolderDlg').open`);
+ await js(`document.getElementById('recPackAnyway').click();true`);await sleep(400);
+ await js(`document.getElementById('recPackDlg')?.open&&document.querySelector('#recPackDlg [data-choice=all]').click();true`);
+ await wait(`!!window.__pkg`);
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
 
