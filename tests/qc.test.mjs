@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, withProjectVoice, qcReadsAhead, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
+import { buildReview, readReview, resaveReview, reviewReading, readingKey, voiceReport, openingMode, withProjectReading, qcReadsAhead, hasReviewText, previousReading, reviewAllowsEdits, liveBlock, liveVoices, playbackReading } from '../app/js/qc.js';
 import { toProject, fromProject } from '../app/js/project.js';
 const block = { start: 3, end: 6, text: 'Mara arrives.', speed: 1, say: [['Mara', 'Mah-ra']] };
 const project = () => toProject({ blocks: [block, { start: 10, end: 12, text: 'Another block.', voice: 'kokoro:af_heart' }], settings: { mode: 'qc', ttsBase: 1, ttsVoice: 'kokoro:bf_emma', ttsSkipNotes: true } });
@@ -192,13 +192,17 @@ test('a project opens in its saved mode, unless a missing voice would retime it'
   assert.equal(openingMode('record'), 'qc', 'Record isn’t a saved mode');
 });
 
-test('QC follows a shared project’s voice once it arrives', () => {
-  const saved = { ttsVoice: 'Samantha (English (United States))', ttsBase: 1.1, ttsSkipNotes: true };
-  assert.deepEqual(withProjectVoice(saved, 'google:en-US-Standard-C'), { ttsVoice: 'google:en-US-Standard-C', ttsBase: 1.1, ttsSkipNotes: true }, 'only the voice changes');
-  assert.equal(saved.ttsVoice, 'Samantha (English (United States))', 'a new object');
-  assert.equal(withProjectVoice({ ttsVoice: 'google:en-US-Standard-C' }, 'google:en-US-Standard-C'), null, 'already reading with it');
-  assert.equal(withProjectVoice(null, 'google:en-US-Standard-C'), null, 'not in QC');
-  assert.equal(withProjectVoice(saved, ''), null, 'no voice from the owner yet');
+test('QC follows a shared project’s voice, base speed and notes setting as they arrive', () => {
+  const saved = { ttsVoice: 'Samantha (English (United States))', ttsBase: 1, ttsSkipNotes: true };
+  const owner = { ttsVoice: 'google:en-US-Standard-C', ttsBase: 1.15, ttsSkipNotes: false };
+  assert.deepEqual(withProjectReading(saved, owner), owner);
+  assert.equal(saved.ttsBase, 1, 'a new object');
+  assert.deepEqual(withProjectReading(saved, { ttsVoice: 'google:en-US-Standard-C', ttsBase: null, ttsSkipNotes: null }),
+    { ...saved, ttsVoice: 'google:en-US-Standard-C' }, 'only what the owner has sent');
+  assert.deepEqual(withProjectReading(saved, { ttsVoice: '', ttsBase: 1.15, ttsSkipNotes: null }), { ...saved, ttsBase: 1.15 }, 'the base speed alone');
+  assert.equal(withProjectReading(owner, owner), null, 'already reading with them');
+  assert.equal(withProjectReading(null, owner), null, 'not in QC');
+  assert.equal(withProjectReading(saved, { ttsVoice: '', ttsBase: null, ttsSkipNotes: null }), null, 'nothing from the owner yet');
 });
 
 test('QC reads ahead whatever it reads here, so readings start on time', () => {

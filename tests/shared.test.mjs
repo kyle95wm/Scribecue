@@ -257,6 +257,29 @@ test('the project’s voice reaches everyone, once for each change, and undo lea
   assert.equal(c.voice(), 'google:en-US-Standard-C', 'a newcomer gets it');
 });
 
+test('the owner’s base speed and notes setting reach everyone, and undo leaves them', () => {
+  const [a, b] = pair(), heard = [];
+  b.onBase((v) => heard.push(['base', v]));
+  b.onSkipNotes((v) => heard.push(['skip', v]));
+  assert.equal(b.base(), null, 'nothing sent yet');
+  assert.equal(b.skipNotes(), null);
+  a.write(blocks(), timeline());
+  const undo = a.undoer(); undo.step();
+  a.setBase(1.15);
+  a.setBase(1.15); // the same again changes nothing
+  a.setSkipNotes(false);
+  assert.equal(b.base(), 1.15);
+  assert.equal(b.skipNotes(), false, 'false is sent, not left out');
+  assert.equal(heard.length, 2);
+  a.setSkipNotes(true);
+  assert.equal(b.skipNotes(), true);
+  undo.undoTo({ script: 0, comments: 0, review: 0 });
+  assert.equal(b.base(), 1.15, 'undo leaves it');
+  const c = new SharedProject(); c.apply('script', a.update('script'));
+  assert.equal(c.base(), 1.15, 'a newcomer gets it');
+  assert.equal(c.skipNotes(), true);
+});
+
 test('the owner’s project name reaches others', () => {
   const a = new SharedProject(), b = new SharedProject();
   const heard = [];

@@ -169,6 +169,14 @@ export class SharedProject {
   voice() { return this.#access('voice'); }
   setVoice(uri) { this.#setAccess('voice', uri); }
   onVoice(fn) { return this.#onAccess('voice', fn); }
+  // The owner's base speed and whether notes in [square brackets] are read, as in Settings,
+  // or null before an owner has sent them. Others read with them, as with the voice.
+  base() { const n = Number(this.#access('base')); return this.#access('base') && n > 0 ? n : null; }
+  setBase(base) { this.#setAccess('base', Number(base) > 0 ? String(base) : ''); }
+  onBase(fn) { return this.#onAccess('base', fn); }
+  skipNotes() { const v = this.#access('skipNotes'); return v === '1' ? true : v === '0' ? false : null; }
+  setSkipNotes(skip) { this.#setAccess('skipNotes', typeof skip === 'boolean' ? (skip ? '1' : '0') : ''); }
+  onSkipNotes(fn) { return this.#onAccess('skipNotes', fn); }
   // The project's video, sealed in the owner's Google Drive, as JSON (sharedvideo.js), or ''.
   // Only the owner sets it.
   video() { return this.#access('video'); }

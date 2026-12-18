@@ -103,15 +103,16 @@ Opening the link again works too.
 | Blocks: text, times, speeds, levels and notes | The video, unless the owner [sends it](#the-video) |
 | Comments | Readings, which each computer makes |
 | Suggested changes, in Pending review | Pickups and narration recordings |
-| The project's voice | Your other settings |
+| How it's read: voice, base speed, and whether notes are read | Your other settings |
 
 ## Voices
 
-The project reads with the owner's voices.
+The project reads as the owner has it: their voices, base speed, and whether notes in
+[square brackets] are read.
 
-- **The owner** changes the voice in Settings, and blocks' own voices, as usual.
-- **Everyone else** reads with them. Their Settings show the voice, but can't change it.
-- **In QC,** blocks are read with these voices too, as in Write.
+- **The owner** changes these in Settings, and blocks' own voices, as usual.
+- **Everyone else** reads with them. Their Settings show them, but can't change them.
+- **In QC,** blocks are read this way too, as in Write.
 - **A voice someone doesn't have** falls back to another one, and Settings says what's
   needed.
 

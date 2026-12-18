@@ -43,12 +43,18 @@ export function openingMode(saved, { review = false, missingVoice = false } = {}
   if (saved === 'transcribe') return 'transcribe';
   return saved === 'write' && !missingVoice ? 'write' : 'qc';
 }
-// QC's reading settings once a shared project's voice arrives from its owner, or null when
-// they already read with it. QC keeps the voice it opened with, and someone who joins to
-// review opens in QC before the owner's voice arrives: without this, QC keeps theirs.
-export function withProjectVoice(settings, uri) {
-  if (!settings || !uri || settings.ttsVoice === uri) return null;
-  return { ...settings, ttsVoice: uri };
+// QC's reading settings once a shared project's voice, base speed and notes setting arrive
+// from its owner, or null when they already read with them. QC keeps the settings it opened
+// with, and someone who joins to review opens in QC before the owner's arrive: without this,
+// QC keeps theirs. owner: { ttsVoice, ttsBase, ttsSkipNotes }, each left out (null or '')
+// until the owner has sent it.
+export function withProjectReading(settings, owner) {
+  if (!settings || !owner) return null;
+  const next = { ...settings };
+  if (owner.ttsVoice) next.ttsVoice = owner.ttsVoice;
+  if (owner.ttsBase > 0) next.ttsBase = owner.ttsBase;
+  if (typeof owner.ttsSkipNotes === 'boolean') next.ttsSkipNotes = owner.ttsSkipNotes;
+  return ['ttsVoice', 'ttsBase', 'ttsSkipNotes'].some((k) => next[k] !== settings[k]) ? next : null;
 }
 // Which readings QC makes ahead of the playhead, so they start on time: a live package's
 // ('package'), a shared project's, read here with its own voices ('shared'), or the preview

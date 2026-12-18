@@ -1,7 +1,7 @@
 import './syncstart.js'; // first: uses settings that came from Google Drive, before anything reads them
 import { startNewProject } from './newproject.js';
 import { createQcPlayer } from './qcplayer.js';
-import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectVoice, qcReadsAhead, reviewAudioKey } from './qc.js';
+import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectReading, qcReadsAhead, reviewAudioKey } from './qc.js';
 import { reviewedRewrite, speechKey, rereads, canReread, bundledFor, keyName } from './qcspeech.js';
 import { offerLiveVoices, initQc, refreshQc, openQcPlayback, openQcExport } from './qcdrawer.js';
 import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
@@ -68,7 +68,7 @@ import { isExtended, blockToHold, stillHeard, extendedSecs, addedTime, extendedT
 import { initKeys, keyChanges, openKeys, shortcutEntries } from './keys.js';
 import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
-import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, VOICE_LOCKED } from './tts.js';
+import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
 import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
@@ -772,17 +772,22 @@ function noteGoogleKey(key, quiet = false) {
   if (!quiet && was && !key && myShare && myShare.link !== 'owner' && !hasGoogleKey()) toast('The project’s Google key was taken out. Google voices need your own key now');
   shareUi?.update();
 }
-// The project's voice: the owner's, for everyone. Only the owner changes it, or a block's own
-// voice; others read with them, as with a QC package's voices.
+// The project's voice, base speed and notes setting: the owner's, for everyone. Only the
+// owner changes them, or a block's own voice; others read with them, as with a QC package's.
 const voiceLocked = () => !!shared && !!myShare && myShare.link !== 'owner' && !S.loadingProject;
 function shareVoice() {
-  if (shared && myShare?.link === 'owner') shared.setVoice(readingSettings().ttsVoice);
+  if (!shared || myShare?.link !== 'owner') return;
+  const r = readingSettings();
+  shared.setVoice(r.ttsVoice); shared.setBase(r.ttsBase); shared.setSkipNotes(r.ttsSkipNotes);
 }
-function noteProjectVoice(uri) {
-  if (myShare?.link === 'owner') { if (uri !== readingSettings().ttsVoice) shareVoice(); return; }
-  if (uri && voiceLocked()) {
-    useProjectVoice(uri);
-    const qcNow = withProjectVoice(S.qcSettings, uri);
+function noteProjectReading() {
+  if (!shared) return;
+  if (myShare?.link === 'owner') { shareVoice(); return; }
+  if (voiceLocked()) {
+    const owner = { ttsVoice: shared.voice(), ttsBase: shared.base(), ttsSkipNotes: shared.skipNotes() };
+    if (owner.ttsVoice) useProjectVoice(owner.ttsVoice);
+    useProjectReading({ base: owner.ttsBase, skipNotes: owner.ttsSkipNotes });
+    const qcNow = withProjectReading(S.qcSettings, owner);
     if (qcNow) {
       S.qcSettings = qcNow;
       refreshQc(); updateInd();
@@ -829,11 +834,11 @@ async function startShared() {
   shared.observe(applyShared);
   shared.onGoogleKey((key) => { if (shared === copy) noteGoogleKey(key); });
   noteGoogleKey(shared.googleKey(), true);
-  shared.onVoice((uri) => { if (shared === copy) noteProjectVoice(uri); });
+  for (const on of [shared.onVoice, shared.onBase, shared.onSkipNotes]) on.call(shared, () => { if (shared === copy) noteProjectReading(); });
   const noteName = (name) => { if (shared === copy && name && myShare?.link !== 'owner') { sharedLib.noteShare(id, { title: name }); showDocName(); } };
   shared.onName(noteName);
   noteName(shared.name());
-  noteProjectVoice(shared.voice());
+  noteProjectReading();
   shared.onVideo(() => { if (shared === copy) noteSharedVideo(true); });
   noteSharedVideo();
   window.scribecueShared = shared; // for the developer tests

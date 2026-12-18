@@ -559,6 +559,18 @@ export function setProjectGoogleKey(key) {
 // In a shared project, only its owner changes its voices: everyone else reads with them.
 const voiceLocked = () => !!hooks.voiceLocked?.();
 export const VOICE_LOCKED = 'Only this shared project’s owner changes its voices';
+const BASE_NOTE = 'Every reading, at whatever speed, is made this much faster or slower. 100% is normal.';
+export const READING_LOCKED = 'Only this shared project’s owner changes how it’s read';
+// A shared project's base speed and notes setting, from its owner, as with the voice.
+// null: not sent yet, so left as it is.
+export function useProjectReading({ base = null, skipNotes = null } = {}) {
+  const next = { ...(base > 0 ? { base: toBase(base) } : {}), ...(typeof skipNotes === 'boolean' ? { skipNotes } : {}) };
+  if (!Object.keys(next).some((k) => tts[k] !== next[k])) return;
+  Object.assign(tts, next);
+  save();
+  if ($('ttsDlg').open) render();
+  hooks.changed();
+}
 // A shared project's voice, from its owner: it reads with that, here too. Kept in the
 // settings, as opening a project does.
 export function useProjectVoice(uri) {
@@ -1882,6 +1894,9 @@ function render(googleError = '') {
   $('ttsBody').classList.toggle('off', !tts.on);
   $('ttsBase').value = String(Math.round(tts.base * 100));
   $('ttsBaseOut').textContent = `${Math.round(tts.base * 100)}%`;
+  // In a shared project, the owner's base speed and notes setting, as with its voice.
+  $('ttsBase').disabled = $('ttsNotes').disabled = voiceLocked();
+  $('ttsBaseNote').textContent = voiceLocked() ? 'This shared project’s owner sets it.' : BASE_NOTE;
   renderFresh();
   $('ttsLive').checked = tts.live;
   $('ttsDuck').checked = tts.duck;
@@ -1959,6 +1974,7 @@ function changeReading(k, v) {
 
 export function setTtsOption(k, v) {
   if (k === 'voice' && voiceLocked()) return hooks.toast(VOICE_LOCKED);
+  if ((k === 'base' || k === 'skipNotes') && voiceLocked()) return hooks.toast(READING_LOCKED);
   if (['voice', 'base', 'skipNotes'].includes(k) && hooks.canChangeReading && !hooks.canChangeReading()) return hooks.toast('Switch to Write mode to change the project’s voice or reading settings');
   if (k === 'voice') picked = null;
   tts[k] = v;
@@ -2026,7 +2042,10 @@ export function initTts(h) {
   $('ttsFresh').addEventListener('click', keepFresh);
   $('ttsLive').addEventListener('change', (e) => set('live', e.target.checked));
   $('ttsDuck').addEventListener('change', (e) => set('duck', e.target.checked));
-  $('ttsNotes').addEventListener('change', (e) => set('skipNotes', e.target.checked));
+  $('ttsNotes').addEventListener('change', (e) => {
+    if (voiceLocked()) { e.target.checked = tts.skipNotes; return hooks.toast(READING_LOCKED); }
+    set('skipNotes', e.target.checked);
+  });
   $('ttsImport').addEventListener('change', (e) => set('onImport', e.target.value));
   $('ttsOnChange').addEventListener('change', (e) => set('onChange', e.target.value));
   $('ttsTrackAs').addEventListener('change', (e) => set('trackAs', e.target.value));
