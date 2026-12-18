@@ -24,8 +24,8 @@ import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelco
 import { collaborationJob, retainHistory, makesFiles } from './collaboration.js';
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
-import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
-import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey } from './recording.js';
+import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
+import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
 import { readNote, narrationSound } from './bwf.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
@@ -260,7 +260,11 @@ const S = {
   words: [], // names and terms the spelling check accepts in this project
   projectId: newIdentity(), reviewHistory: null, reviewAudio: null,
   recording: null, // this project's recording files: { id, version, sent } (see cleanRecording)
+  ownRec: null, // the writer's own recording of it, without a file (see nextOwn)
 };
+// Recording your own script: Record mode opened from the project rather than a recording
+// file. The project waits in its autosave, which save() leaves alone meanwhile.
+let recOwn = false;
 
 // Times show as SMPTE timecode at the video's frame rate, and typed times can be timecode
 // or seconds. A frame step is one of the video's frames.
@@ -1501,6 +1505,8 @@ function changed(id = null) {
 }
 
 function save() {
+  // Recording your own script: the project's autosave stays as it was, for Leave to bring back.
+  if (recOwn) return;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       projectId: S.projectId, reviewHistory: S.reviewHistory, reviewAudio: S.reviewId ? null : S.reviewAudio,
@@ -1517,7 +1523,7 @@ function save() {
       laneEdits: S.laneEdits,
       extendedAll: S.extendedAll,
       ttsOff: S.ttsOff,
-      reviewId: S.reviewId, qcSettings: S.qcSettings, recording: S.recording,
+      reviewId: S.reviewId, qcSettings: S.qcSettings, recording: S.recording, ownRecording: S.ownRec,
       cues: S.cues.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard }) => ({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard })),
     }));
   } catch { /* storage full or blocked */ }
@@ -1545,6 +1551,7 @@ function loadSaved() {
       S.ttsOff = o.ttsOff === true;
       S.words = cleanWords(o.words);
       S.recording = cleanRecording(o.recording);
+      S.ownRec = cleanOwnRecording(o.ownRecording);
       return S.cues.length || S.comments.length || S.bookmarks.length;
     }
   } catch { /* ignore */ }
@@ -5617,6 +5624,7 @@ function syncQcPermission() {
     : S.reviewId ? 'The package creator allows comments only. The script and timings stay fixed.'
       : 'This project is read-only in QC. Use Write or Transcribe to edit, or ask for a QC package that allows edits.';
   for (const b of document.querySelectorAll('#modeSw button')) b.disabled = lockedPackage && b.dataset.mode !== 'qc';
+  document.body.classList.toggle('no-own-rec', !canRecordOwn());
   for (const b of document.querySelectorAll('input[name=wzMode]')) b.disabled = lockedPackage && b.value !== 'qc';
 }
 
@@ -5698,6 +5706,8 @@ document.getElementById('modeSw').addEventListener('click', (e) => {
   b.blur();
   // A mode used for the first time opens its setup instead of a toast, then its loop card.
   const m = b.dataset.mode, first = m !== S.mode && !modeSetUp(m);
+  if (m === 'record') { recordOwn(); return; }
+  if (recOwn) { switchFromOwn(m, first); return; }
   setMode(m, first);
   if (S.mode !== m) return;
   if (first) openModeSetup(m);
@@ -6823,6 +6833,7 @@ function projectData() {
     zones: S.zones,
     dialogueEdits: S.laneEdits,
     recording: S.recording,
+    ownRecording: S.ownRec,
     media: m,
     settings: { mode: S.mode, offset: S.offset, ...reviewSettings(),
       ttsDuck: tts.duck, ttsDipDb: tts.dipDb, ttsDipFade: tts.dipFade, ttsMix: tts.mix, extendedAll: S.extendedAll, ttsOff: S.ttsOff },
@@ -7147,6 +7158,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   S.scenes = p.scenes || [];
   S.words = p.words;
   S.recording = p.recording;
+  S.ownRec = p.ownRecording;
   aiNotesChanged();
   const { mode, offset, ttsSpeed, ttsBase, ttsVoice } = p.settings;
   // Stay out of Write while applying incoming voices: no intermediate fallback may retime blocks.
@@ -7723,6 +7735,8 @@ function showAlts(note, same) {
 }
 
 recorder = initRecord({
+  own: () => recOwn, // a writer recording their own script, without a recording file
+  projectUnsaved: () => recOwn && S.dirty, // the project's own changes: see enterRecording
   video, toast, notice,
   announce: (text) => announce(text, IS_MAC),
   blocks: () => S.cues,
@@ -7765,8 +7779,13 @@ async function openRecording(file) {
 // The recording that's open is remembered, so a reload comes back to it, still locked.
 const REC_OPEN = 'scribecue.recOpen';
 // raw: the recording file as opened, for its session (see session.js).
-async function enterRecording(r, name, raw = null) {
-  try { localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, name, raw })); } catch { /* storage full or blocked */ }
+// own: the writer recording their own project (see recordOwn). The project's file, autosave
+// and QC audio stay as they are, for Leave to bring back.
+async function enterRecording(r, name, raw = null, own = false) {
+  recOwn = own;
+  document.body.classList.toggle('rec-own', own);
+  try { localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, name, raw, ...(own ? { own: true } : {}) })); } catch { /* storage full or blocked */ }
+  const dirty = S.dirty;
   // Pickups as the recording file asks for them: { note?, was?, added? }.
   S.projectId = newIdentity();
   S.reviewHistory = null;
@@ -7774,11 +7793,11 @@ async function enterRecording(r, name, raw = null) {
   S.cues = r.blocks.map((b) => Object.assign(revive(b), b.pickup ? { pickup: b.pickup } : {}, b.fixed ? { fixed: b.fixed } : {}));
   S.extendedAll = false; // each block says, in a recording file
   S.handle = null;
-  handleStore.set(null);
+  if (!own) handleStore.set(null);
   showAutosave();
   S.projectMedia = r.media;
   S.recVideo = r.video || null; // the copy sent through Drive, which matches too
-  clearReview();
+  if (own) { endPending(); stopPreviousReading(); } else clearReview();
   S.comments = [];
   S.bookmarks = []; S.zones = r.zones || []; // shown, where takes can't go
   S.laneEdits = {};
@@ -7791,7 +7810,7 @@ async function enterRecording(r, name, raw = null) {
   setMode('record', true);
   changed();
   select(S.cues[0]?.id ?? null, { seek: false });
-  projectSaved(name);
+  if (own) { S.dirty = dirty; showDocName(); } else projectSaved(name);
   await recorder.open(r, raw);
   $('exportPickups').hidden = !recorder.pickups;
   watchRecording(r, name);
@@ -7814,9 +7833,14 @@ async function openSessionPackage(file) {
     if (takesKey(r) !== s.key) throw new Error('the session is damaged');
   } catch (e) { return toast(`Couldn’t open ${file.name}: ${e instanceof SyntaxError ? 'the file is damaged' : e.message}`); }
   if (!canUseFolders() && !canKeepInBrowser()) return toast(`This browser can’t open ${file.name}. Open it in Chrome, Edge or Firefox`);
-  if (!okToReplace(`Open ${file.name}`)) return;
-  await stopJob();
-  await recorder.close();
+  // A writer's own recording (see recordOwn): its takes go where they're asked to, and Record
+  // mode opens from its project, so nothing open here is replaced.
+  const own = r.own === true;
+  if (!own) {
+    if (!okToReplace(`Open ${file.name}`)) return;
+    await stopJob();
+    await recorder.close();
+  }
   const n = s.takes.length, takes = `${n} take${n === 1 ? '' : 's'}`;
   const got = canUseFolders()
     ? await recorder.chooseWhere({ intro: `Choose a folder for the ${takes} in ${file.name}. They’re copied there, and new takes are saved there too.`,
@@ -7824,12 +7848,15 @@ async function openSessionPackage(file) {
     : 'browser';
   if (!got) return;
   const dir = got === 'browser' ? await browserFolder(s.key) : got;
+  let unpacked = false;
   await asJob(async () => {
     jobText.textContent = `Opening ${file.name}`; jobBar.value = 0; jobBox.hidden = false;
     try {
       await unpackSession(dir, files, (done, total) => { jobBar.value = done / total; jobText.textContent = `Opening ${file.name}: ${Math.round((done / total) * 100)}%`; });
     } catch (e) { toast(`Couldn’t open ${file.name}: ${e.message}`); return; }
     await rememberSession(s.key, got === 'browser' ? 'browser' : dir);
+    unpacked = true;
+    if (own) return;
     pushUndo();
     await enterRecording(r, file.name, s.recording);
     toast(`Record mode: ${file.name}, with ${takes}` + (got === 'browser' ? '' : `, kept in ${dir.name}`));
@@ -7838,11 +7865,22 @@ async function openSessionPackage(file) {
     if (r.video && r.drive && !ready) noteRecordingVideo(r);
     else if (r.media && !ready) reopenVideo(r.media, { ask: true });
   }, 'Open a recording session');
+  if (!own || !unpacked) return;
+  // Its project open: on into Record mode with the takes. Else they wait for it, found again
+  // where they were put once it's open and Record is picked.
+  const where = got === 'browser' ? 'kept in this browser' : `in ${dir.name}`;
+  if (S.ownRec?.id === r.project) {
+    if (recOwn) await endOwn('write');
+    await recordOwn();
+    toast(`Record mode: your own script, with the ${takes} from ${file.name}, ${where}`);
+  } else toast(`The ${takes} of your own script are ${where}. Open its project, then pick Record to carry on`);
 }
 // The script stays locked: it closes with the recording, and neither undo nor a reload
 // brings it back to edit. The video stays open.
+// Recording your own script, it's the project that comes back instead, in Write mode.
 async function endRecording() {
   if (S.mode !== 'record') return;
+  if (recOwn) return endOwn('write');
   act('Close the recording');
   try { localStorage.removeItem(REC_OPEN); } catch { /* ignore */ }
   recWatch = null; recNewer = null;
@@ -7867,6 +7905,133 @@ async function endRecording() {
 async function leaveRecord() {
   await endRecording();
   toast('Left Record mode. Your takes are kept: open the recording file again to carry on');
+}
+
+// ---- recording your own script
+// A writer who narrates their own script picks Record on the mode switch. It records the open
+// project as a recording file would, without making one: narrators get the recording file, so
+// they can't change the script. The takes and versions are the project's own (S.ownRec), apart
+// from its recording files, so a narrator's pickups never miss a change.
+// Not in a QC package or a shared project, where the script isn't only yours to record.
+function canRecordOwn() { return !S.reviewId && !myShare && !sharedLimited(); }
+// What Undo held in Write mode, given back on leaving. Gone after a reload, like the rest of it.
+let ownUndo = null;
+async function recordOwn() {
+  if (S.mode === 'record') return;
+  if (!canRecordOwn()) return toast(S.reviewId ? 'Record mode isn’t part of a QC package. Open the writer’s project to record it' : 'Record mode isn’t part of a shared project. Export a recording file for the narrator');
+  const blocks = narratorBlocks();
+  if (!blocks.some((b) => b.text.trim())) return toast('Write a block first, then record it in Record mode');
+  act('Record your own script');
+  if (edit) edText.blur();
+  let own = nextOwn(S.ownRec, blocks);
+  // The first time for this project, its start timecode and grace, which it keeps.
+  if (own.start == null || own.grace == null) {
+    const timing = await askOwnTiming(ownTimingNow(own), true);
+    if (!timing) return;
+    own = { ...own, ...timing };
+  }
+  await stopJob();
+  if (S.mode === 'record') return; // something else opened Record mode meanwhile
+  if (own !== S.ownRec) { S.ownRec = own; S.dirty = true; scheduleAutosave(); }
+  save(); // the project as it is now, for Leave to bring back
+  const { start, grace } = own;
+  const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
+  const raw = toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: own.id, version: own.version, sent: own.before, zones: S.zones, own: true });
+  ownUndo = { undo: undoStack.slice(), redo: redoStack.slice() };
+  const first = !modeSetUp('record');
+  await enterRecording(fromRecordingFile(raw), S.subName, raw, true);
+  const n = recorder.pickups, picks = n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : '';
+  if (!first) toast(`Record mode: you’re recording your own script${picks}. For another narrator, export a recording file instead`);
+}
+// The start timecode and grace to offer: the project's own, or else the last ones used in the
+// Recording file window.
+function ownTimingNow(own = S.ownRec) {
+  let start = own?.start, grace = own?.grace ?? S.recording?.grace;
+  if (start == null) {
+    try { start = readTime(localStorage.getItem('scribecue.recStart') || '00:00:00:00'); } catch { /* ignore */ }
+    if (!(start >= 0)) start = 0; // nothing typed before, or something that isn't a timecode
+  }
+  if (grace == null) try { grace = readGrace(Number(localStorage.getItem('scribecue.recGrace') ?? GRACE)); } catch { grace = GRACE; }
+  return { start, grace };
+}
+// Asks for the start timecode and grace. first: on the way into Record mode, which it says
+// what it's for. Resolves to { start, grace }, or null if cancelled.
+const ownRecDlg = $('ownRecDlg');
+let ownRecAnswer = null;
+function askOwnTiming({ start, grace }, first = false) {
+  ownRecAnswer?.(null);
+  $('ownRecTitle').textContent = first ? 'Record your own script' : 'Start timecode and grace';
+  $('ownRecIntro').hidden = !first;
+  $('ownRecGo').textContent = first ? 'Record' : 'Save';
+  $('ownRecStart').value = tc(start);
+  $('ownRecGrace').value = String(readGrace(grace));
+  $('ownRecFps').textContent = String(S.fps);
+  ownRecDlg.showModal();
+  $('ownRecStart').focus(); $('ownRecStart').select();
+  return new Promise((done) => { ownRecAnswer = done; });
+}
+function answerOwnTiming(ok) {
+  if (ok) {
+    const start = readTime($('ownRecStart').value.trim());
+    if (start == null || !(start >= 0)) { $('ownRecStart').focus(); return toast('That isn’t a timecode. Type it like 00:00:00:00'); }
+    const grace = readGrace(Number($('ownRecGrace').value));
+    try { localStorage.setItem('scribecue.recStart', $('ownRecStart').value.trim()); localStorage.setItem('scribecue.recGrace', String(grace)); } catch { /* ignore */ }
+    const done = ownRecAnswer; ownRecAnswer = null; ownRecDlg.close(); done?.({ start, grace });
+    return;
+  }
+  ownRecDlg.close();
+}
+$('ownRecGo').addEventListener('click', () => answerOwnTiming(true));
+$('ownRecCancel').addEventListener('click', () => answerOwnTiming(false));
+$('ownRecStart').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); answerOwnTiming(true); } });
+ownRecDlg.addEventListener('close', () => { const done = ownRecAnswer; ownRecAnswer = null; done?.(null); });
+// Changed while recording: the project's autosave is left alone then (see save), so the new
+// values go straight into it, and into the recording open now.
+$('ownTiming').addEventListener('click', async () => {
+  if (!recOwn) return;
+  const timing = await askOwnTiming(ownTimingNow());
+  if (!timing || !recOwn) return;
+  const same = timing.start === S.ownRec?.start && timing.grace === S.ownRec?.grace;
+  if (same) return;
+  S.ownRec = { ...S.ownRec, ...timing };
+  try {
+    const o = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (o) localStorage.setItem(STORE_KEY, JSON.stringify({ ...o, ownRecording: S.ownRec, dirty: true }));
+    const r = JSON.parse(localStorage.getItem(REC_OPEN));
+    if (r) localStorage.setItem(REC_OPEN, JSON.stringify({ ...r, ...timing, raw: r.raw && { ...r.raw, ...timing } }));
+  } catch { /* storage full or blocked */ }
+  await recorder.setTiming(timing);
+  toast(`The narration starts at ${tc(timing.start)}, with ${timing.grace ? `${timing.grace} s` : 'no'} grace after each block`);
+});
+// Back to the project, in mode `to`, as it was before Record mode. quiet: no toast for the mode.
+async function endOwn(to = 'write', quiet = true) {
+  act('Leave Record mode');
+  try { localStorage.removeItem(REC_OPEN); } catch { /* ignore */ }
+  recWatch = null; recNewer = null;
+  showRecOffer(null);
+  await recorder.close();
+  recOwn = false;
+  document.body.classList.remove('rec-own');
+  S.recVideo = null;
+  undoStack.length = 0; redoStack.length = 0;
+  if (ownUndo) { undoStack.push(...ownUndo.undo); redoStack.push(...ownUndo.redo); ownUndo = null; }
+  loadSaved();
+  S.cues = S.cues || [];
+  setMode(to, quiet);
+  changed();
+  S.dirty = S.savedDirty;
+  showDocName();
+  select(S.cues[0]?.id ?? null, { seek: false });
+  const h = await handleStore.get().catch(() => null);
+  if (h && h.name === S.subName && !recOwn) { S.handle = h; if (h.kind === 'drive') await lookForNewer(true); checkWrite(); }
+  showAutosave();
+  if (S.dirty) scheduleAutosave();
+}
+async function switchFromOwn(m, first) {
+  await endOwn(m, first);
+  if (S.mode !== m) return;
+  if (first) openModeSetup(m);
+  else if (!qc()) maybeShowLoop(m);
 }
 
 // Projects saved before 0.62 have none of these, and leave the settings as they are.
@@ -8053,6 +8218,7 @@ function newProject(ask = true, keepReading = false) {
   S.scenes = [];
   S.words = [];
   S.recording = null;
+  S.ownRec = null;
   setTtsOff(false);
   if (leavingPackage) { undoStack.length = 0; redoStack.length = 0; }
   if (leavingQc) setMode('write', true);
@@ -8282,6 +8448,7 @@ async function loadSubsFile(file) {
   S.cues = parsed.map((c) => Object.assign(mk(c.start, c.end, c.text, c.speed), c.voice ? { voice: c.voice } : {}, blockDipOf(c), isVol(c.vol) ? { vol: c.vol } : {}, c.say ? { say: c.say } : {}));
   S.subName = file.name;
   S.recording = null; // a different script: recording files from it start again
+  S.ownRec = null;
   setTtsOff(false);
   S.handle = null; // saving makes a project next to it, rather than overwriting the script
   handleStore.set(null);
@@ -10420,7 +10587,7 @@ showDocName();
 // Keep saving in place to the project that was open before the reload.
 // One in Google Drive is looked at first, in case it changed elsewhere since.
 handleStore.get().then(async (h) => {
-  if (!h || h.name !== S.subName) return;
+  if (!h || h.name !== S.subName || recOwn) return; // Leave picks it up
   S.handle = h;
   if (h.kind === 'drive') await lookForNewer(true);
   checkWrite();
@@ -10431,8 +10598,8 @@ showDur();
 let reRec = null;
 try { reRec = JSON.parse(localStorage.getItem(REC_OPEN)); } catch { /* ignore */ }
 if (reRec) {
-  enterRecording(reRec, reRec.name, reRec.raw || null);
-  toast(`Back in Record mode: ${reRec.name}`);
+  enterRecording(reRec, reRec.name, reRec.raw || null, reRec.own === true);
+  toast(reRec.own ? 'Back in Record mode, recording your own script' : `Back in Record mode: ${reRec.name}`);
   if (reRec.video && reRec.drive) noteRecordingVideo(reRec).then((ok) => { if (ok && Date.now() - recUpdatedAt > 10e3) toast(`Back in Record mode: ${reRec.name}, with ${reRec.video.name}`); });
   else if (reRec.media) reopenVideo(reRec.media).then((ok) => { if (ok) toast(`Back in Record mode: ${reRec.name}, with ${reRec.media.name}`); });
 } else if (restored) {

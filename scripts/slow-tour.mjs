@@ -523,6 +523,23 @@ try {
   }
 
   if (section('record')) {
+    // A writer narrating their own script: Record on the mode switch, and back, with the
+    // whole script.
+    await step('Record your own script, from the mode switch', async () => {
+      await js(`document.querySelector('#modeSw [data-mode=record]').click(); 1`);
+      // The first time, it asks for the start timecode and grace.
+      await until(`document.getElementById('ownRecDlg').open`, 30);
+      await click('#ownRecGo');
+      await until(`document.body.classList.contains('rec-own')`, 60);
+      await sleep(800); await closeDialogs();
+      return js(`document.querySelectorAll('#list .row').length + ' blocks'`);
+    });
+    await step('Back to Write from your own recording', async () => {
+      await js(`document.querySelector('#modeSw [data-mode=write]').click(); 1`);
+      await until(`document.body.classList.contains('mode-write') && !document.body.classList.contains('rec-own')`, 60);
+      await sleep(500);
+      return js(`document.querySelectorAll('#list .row').length + ' blocks'`);
+    });
     await step('Open a recording file', async () => {
       await js(`(async () => {
         const R = await import('./js/recording.js');

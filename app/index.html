@@ -43,6 +43,7 @@
       <button role="radio" data-mode="transcribe" data-tip="Transcribe existing audio description at its original timing, with hold-to-mark (H)">Transcribe</button>
       <button role="radio" data-mode="write" data-tip="Write new audio description, with text to speech, reading times and block speeds">Write</button>
       <button role="radio" data-mode="qc" data-tip="Review with fixed script and timings, original audio and comments">QC</button>
+      <button role="radio" data-mode="record" class="own-rec" data-tip="Narrate your own script, block by block, against the video. For another narrator, export a recording file instead (File → Export…)">Record</button>
     </div>
     <div class="recbadge record-only">
       <strong>Record mode</strong>
@@ -274,6 +275,9 @@
             <label data-tip="Raise this until the flash and the beep happen together. Empty uses the browser's own figure. Wired headphones need little or none">Sync <input type="number" id="recSync" step="10" min="-500" max="1000" placeholder="auto"> ms</label>
             <button id="recTest">Sync test</button>
             <span id="recFlash" class="recflash" hidden></span>
+          </div>
+          <div class="recrow own-only">
+            <button id="ownTiming" data-tip="The timecode at the video’s first frame, for the mixer, and how far a take may run past its block">Start timecode and grace…</button>
           </div>
           <div class="recrow" id="recMoveRow" hidden>
             <button id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too">Move takes to a folder…</button>
@@ -513,6 +517,18 @@ docker compose up -d --build</code></pre>
     <div class="updbtns"><button id="recFileCancel">Cancel</button><button id="recFileGo" class="hl">Save the file</button></div>
   </dialog>
 
+  <dialog id="ownRecDlg" class="updbox wizard" aria-labelledby="ownRecTitle">
+    <h2 id="ownRecTitle">Record your own script</h2>
+    <p id="ownRecIntro">Record mode locks the script while you record. Pick Write to change it. Another narrator gets a recording file instead.</p>
+    <label class="recfield">Programme starts at
+      <input id="ownRecStart" value="00:00:00:00" spellcheck="false" autocomplete="off" aria-describedby="ownRecNote"></label>
+    <p class="dim small" id="ownRecNote">Timecode at the video's first frame, at <span id="ownRecFps"></span> fps. The mixer's software uses it to place the narration.</p>
+    <label class="recfield">Grace after each block
+      <select id="ownRecGrace" aria-describedby="ownRecGraceNote"><option value="0">None</option><option value="0.25">0.25 s</option><option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option></select></label>
+    <p class="dim small" id="ownRecGraceNote">How far a take may run past its block before it's marked to fix. It never runs into the next block.</p>
+    <div class="updbtns"><button id="ownRecCancel">Cancel</button><button id="ownRecGo" class="hl">Record</button></div>
+  </dialog>
+
   <dialog id="recFreshDlg" class="updbox" aria-labelledby="recFreshTitle" aria-describedby="recFreshWhat">
     <h2 id="recFreshTitle">Start a new recording file?</h2>
     <p id="recFreshWhat">This saves version 1 of a new recording file, instead of <span id="recFreshNext"></span> of the current one.</p>
@@ -718,7 +734,7 @@ docker compose up -d --build</code></pre>
       <label class="wzcard"><input type="radio" name="wzMode" value="qc">
         <span><strong>QC review</strong><span class="dim">Listen and leave comments. The package creator decides whether corrections are allowed. Google, Amazon Polly and Kokoro readings work without a key or Docker. Piper blocks need their voice.</span></span></label>
       <p class="dim small">Use the mode switch at the top to change tasks at any time.</p>
-      <p class="dim small">Recording narration? Open the recording file the writer sent you. Setup for recording starts then.</p>
+      <p class="dim small">Recording narration? Open the recording file the writer sent you. Narrating your own script? Pick Record at the top once it’s written. Setup for recording starts then.</p>
     </section>
     <section data-step="qc" hidden>
       <h2>Review in QC</h2>

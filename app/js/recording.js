@@ -45,6 +45,23 @@ export function nextRecording(last, fresh = false) {
   if (!last?.id || fresh) return { id: newProjectId(), version: 1, sent: null };
   return { id: last.id, version: (last.version || 0) + 1, sent: last.sent || null };
 }
+// Recording your own script: a writer who narrates their own project records it in Record
+// mode straight from the project, with no recording file. The project keeps
+// own: { id, version, sent, before, start?, grace? }, apart from its recording files for other
+// narrators, so their versions and pickups never move. sent: the lines last recorded against;
+// before: the lines of the version before that, which pickups are asked against. start and
+// grace: the programme's start timecode in seconds, and the grace, asked for the first time.
+// The version moves on only when the script changed, so going in and out of Record mode keeps
+// the pickups.
+const lineOf = ({ start, end, text, uid }) => ({ start, end, text, ...(uid ? { uid } : {}) });
+const sameLines = (a, z) => a.length === z.length
+  && a.every((x, i) => x.start === z[i].start && x.end === z[i].end && x.text === z[i].text && (x.uid || '') === (z[i].uid || ''));
+export function nextOwn(own, blocks) {
+  const lines = blocks.filter((b) => b.text.trim()).map(lineOf);
+  if (!own?.id) return { id: newProjectId(), version: 1, sent: lines, before: null };
+  if (sameLines(lines, own.sent || [])) return own;
+  return { ...own, version: (own.version || 0) + 1, sent: lines, before: own.sent?.length ? own.sent : null };
+}
 // Where a recording's takes are kept: under its project, or for a recording file from before
 // projects, under its script (recordingId). Shaped like the latter, so a store takes both.
 export const takesKey = (file) => (file.project ? `${file.project}-0` : recordingId(file));
@@ -124,7 +141,9 @@ export function readSentVideo(v) {
 // The recording file: a locked script, the video it belongs to, and where the programme
 // starts. start is in seconds. project and version: see newProjectId; sent: the lines of
 // the version before, for pickupsFor. zones: the no-go zones, where takes can't go.
-export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [] }) {
+// own: the writer recording their own script (see nextOwn), never saved as a file, but kept in
+// its session, so a session package of it opens as the writer's rather than a narrator's.
+export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, grace = GRACE, app = '', project = null, version = 0, sent = null, drive = null, video = null, zones = [], own = false }) {
   const kept = blocks.filter((b) => b.text.trim()), picks = pickupsFor(kept, sent);
   const where = readDrive(drive), copy = readSentVideo(video);
   const lines = kept.map(({ start: s, end, text, voice, speed, notes, extended, fix }, i) => ({
@@ -141,6 +160,7 @@ export function toRecordingFile({ blocks, media = null, start = 0, fps = 25, gra
     app,
     saved: new Date().toISOString(),
     ...(project ? { project, version } : {}),
+    ...(own ? { own: true } : {}),
     media: media && media.name ? { name: media.name, size: media.size ?? null, duration: num(media.duration) ? media.duration : null } : null,
     start: Math.max(0, start),
     fps,
@@ -179,6 +199,7 @@ export function fromRecordingFile(json) {
   return {
     blocks,
     ...(project ? { project, version: Number.isInteger(json.version) && json.version > 0 ? json.version : 1 } : {}),
+    ...(json.own === true && project ? { own: true } : {}),
     media: m && typeof m.name === 'string' ? { name: m.name, size: num(m.size) ? m.size : null, duration: num(m.duration) ? m.duration : null } : null,
     start: num(json.start) ? Math.max(0, json.start) : 0,
     fps: num(json.fps) && json.fps > 0 ? json.fps : 25,

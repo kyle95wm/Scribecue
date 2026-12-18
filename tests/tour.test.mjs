@@ -67,6 +67,12 @@ test('the tour covers sharing, comments, exports and what sharing sends', () => 
   assert.match(privacy, /video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first/);
 });
 
+test('the mode step says Record is for your own script, and a recording file for anyone else', () => {
+  const modes = STEPS.find((s) => s.title === 'Choose your mode').text('write');
+  assert.match(modes, /Record is for narrating your own script/);
+  assert.match(modes, /another narrator gets a recording file instead/);
+});
+
 test('steps only show what is there to see', () => {
   const write = stepsFor('write'), transcribe = stepsFor('transcribe');
   assert.ok(write.some((s) => s.title === 'Settings') && transcribe.some((s) => s.title === 'Settings'));

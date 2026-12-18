@@ -11,8 +11,8 @@ Handle pickups, work with text to speech, or transcribe existing description.
 - **Transcribe** existing audio description: hold a key while the narrator speaks, and a
   block appears at that time. Speech to text can type the line for you.
 - **QC** scripts with optional corrections, comments and portable original TTS readings.
-- **Record** the narration: a narrator records each block against the video, and the mixer
-  gets one timestamped WAV.
+- **Record** the narration: you or a narrator record each block against the video, and the
+  mixer gets one timestamped WAV.
 - **Private:** your video and audio are never uploaded. A script you share is encrypted first.
 - **See the gaps:** a video's subtitles show as a dialogue lane on the timeline.
 - **Float the video:** double-click it to move it, resize it, or put it on another screen.
