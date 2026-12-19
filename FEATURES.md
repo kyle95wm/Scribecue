@@ -73,7 +73,7 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 | DAW markers and pause list | ✓ | ✓ |
 | Narration WAV and session package (Record mode) | ✓ | ✓ |
 | Import takes from another DAW, as one WAV (Record mode) | ✓ | ✓ |
-| Check takes for missing words (Record mode) | ✓ Whisper in the browser | ✓ `whisper` container |
+| Check takes, or a narrator's WAV, for missing words | ✓ Whisper in the browser | ✓ `whisper` container |
 
 See [Exporting](Guides/GETTING-STARTED.md#exporting) and [Mixing](Guides/MIXING.md).
 
