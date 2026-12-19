@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.153.2",
+    "date": "2026-12-19",
+    "notes": "## Fit to a new cut\n\n- Was the video edited again? In Write or Transcribe, choose **File → Fit to a new cut…** (`Alt+Shift+Z`). Scribecue finds each scene by its sound, and moves your blocks to match.\n- Choose the old and new versions, and click **Compare**. You see what to check before anything moves.\n- A block whose scene was cut is taken out, with its words kept in a bookmark. New scenes and blocks to check get bookmarks too.\n- Bookmarks, comments and no-go zones move with the blocks.\n- It compares sound only, so watch for changes to the picture alone.\n- `Ctrl/Cmd+Z` puts the blocks back.\n\n## Check a narrator's words\n\n- Open a narrator's WAV with its script, then click **Check the words…**. Whisper lists blocks with words missing, or with no narration.\n- **Play** each one. In Write, **Pickup** asks for it again, with a note of what's missing. In QC, **Comment** leaves a comment.\n- It can mishear, so it only suggests. You need speech to text set up once."
+  },
+  {
     "version": "0.153.1",
     "date": "2026-12-19",
     "notes": "## Check the words in your takes\n\n- Missed a sentence? In Record mode, choose **Takes → Check the words…** (`Alt+Shift+H`). Whisper listens to your takes and lists any with words missing.\n- It's also offered after you import takes, and before you export.\n- **Play** a take it lists, then choose **Go to** to record it again, or **It's fine**.\n- It can mishear, so it only suggests. You can always export anyway.\n- Each take is listened to once. Stop at any time, and carry on later.\n- You need speech to text set up once. It runs on your computer, and understands English."
