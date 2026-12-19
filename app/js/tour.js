@@ -118,9 +118,16 @@ export const STEPS = [
       : `Start with Transcribing: Whisper can type each line for you. When you let go of ${keyFor('hold')}, it listens to the block and fills in what the narrator said, ready to check. It runs on your computer.`} AI help, your shortcuts, storage and how Scribecue looks are there too, and so are setup and this tour. Search at the top finds any setting.`,
   },
   {
+    target: '#takesBtn',
+    only: 'record',
+    title: 'Looking after your takes',
+    text: () => `Takes (${keyFor('takesMenu')}) has jobs for the takes you already have, such as cleaning up the ones you didn’t use. Your microphone, lead-in and sync are just below it.`,
+  },
+  {
     target: '#fileBtn',
     title: 'Projects and exports',
-    text: (mode) => `File has ${mode === 'qc' ? '' : 'New, '}Open, Recents, ${mode === 'qc' || mode === 'record' ? '' : 'Add a script, Import no-go zones, '}Save, Export and Close. Rest on an item to see what it does. Save keeps everything as a Scribecue project, so you can pick up where you left off, and Save to Google Drive lets you open it on any computer. Export (${keyFor('exportDialog')}) opens a window of every file you can make. ${mode === 'write'
+    text: (mode) => mode === 'record' ? `File has Open, Recents, Export and Close. If you recorded some takes with another recording file, Import takes is there too. Export (${keyFor('exportDialog')}) makes the narration WAV for the mixer, or a package to carry on on another computer.`
+      : `File has ${mode === 'qc' ? '' : 'New, '}Open, Recents, ${mode === 'qc' ? '' : 'Add a script, Import no-go zones, '}Save, Export and Close. Rest on an item to see what it does. Save keeps everything as a Scribecue project, so you can pick up where you left off, and Save to Google Drive lets you open it on any computer. Export (${keyFor('exportDialog')}) opens a window of every file you can make. ${mode === 'write'
       ? 'It’s grouped by who it’s for: a QC package for a reviewer, a recording file for a narrator, finished audio, and files for other tools: the script as SRT, WebVTT or Excel, DAW markers and a video with subtitles.'
       : 'It has the script as SRT, WebVTT or Excel, DAW markers or a video with subtitles, to hand off.'} It can check spelling and grammar first.`,
   },

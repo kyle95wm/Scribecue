@@ -150,6 +150,17 @@ test('the File menu fits a short window: one line an item, and it scrolls inside
   assert.match(app, /function fitMenu\(menu\)/);
 });
 
+test('Record mode: looking after takes is in Takes, importing is in File, and the lead-in section is only settings', () => {
+  const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  const file = html.slice(html.indexOf('id="fileMenu"'), html.indexOf('</div>', html.indexOf('id="fileMenu"')));
+  assert.match(file, /data-act="importTakes" id="importTakesItem" class="record-only"/);
+  assert.match(file, /data-act="ownTiming" id="ownTiming" class="own-only"/);
+  const takes = html.slice(html.indexOf('id="takesMenu"'), html.indexOf('</div>', html.indexOf('id="takesMenu"')));
+  assert.deepEqual([...takes.matchAll(/role="menuitem" id="(\w+)" data-tip="[^"]+"/g)].map((m) => m[1]), ['recClean', 'recMove', 'recAllOrig']);
+  const opts = html.slice(html.indexOf('<details class="recopts">'), html.indexOf('</details>', html.indexOf('<details class="recopts">')));
+  assert.deepEqual([...opts.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]), ['recTest']);
+});
+
 test('a click outside a drawer takes the keys out of it', async () => {
   const { leavesDrawer } = await import('../app/js/a11y.js');
   const el = (parents) => ({ closest: (sel) => parents[sel] ?? null });

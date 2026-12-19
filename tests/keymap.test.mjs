@@ -136,3 +136,11 @@ test('Alt+Enter marks a no-go zone, apart from Enter, and is locked in Record mo
   assert.equal(keys.get('Enter'), 'createEdit');
   assert.ok(REC_LOCKED.has('zoneMark'));
 });
+
+test('Record mode gives Alt+Shift+M, N and T to the takes, which the locked script leaves free', () => {
+  const rec = lookup({}, 'record'), other = lookup();
+  for (const [combo, inRec, out] of [['Alt+Shift+KeyM', 'takesMenu', 'addScript'], ['Alt+Shift+KeyN', 'importTakes', 'importZones'], ['Alt+Shift+KeyT', 'ownTiming', 'transcribeBlock']]) {
+    assert.equal(rec.get(combo), inRec);
+    assert.equal(other.get(combo), out);
+  }
+});

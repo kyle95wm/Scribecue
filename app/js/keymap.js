@@ -109,6 +109,9 @@ export const GROUPS = [
     ['recAlt', 'Alt: switch between the block and your own wording for it', ['KeyA']],
     ['recZoom', 'Zoom to the block’s take, or back', ['KeyZ']],
     ['recCues', 'Sound cues on / off: pips count you in to each take, and mark the end of its time', ['KeyB']],
+    ['takesMenu', 'Takes: clean up, move to a folder, or make every alt original', ['Alt+Shift+KeyM']],
+    ['importTakes', 'Import takes from another recording file', ['Alt+Shift+KeyN']],
+    ['ownTiming', 'Start timecode and grace, when recording your own script', ['Alt+Shift+KeyT']],
   ]],
   ['View', [
     ['help', 'Keyboard shortcuts', ['Shift+KeyO']],

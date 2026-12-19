@@ -115,7 +115,7 @@ try {
  await wait(`/1 of 3 blocks have a take · 0 of 1 pickups recorded/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
 
  // Changed while recording: kept in the project, and in the recording open now.
- await js(`document.querySelector('.recopts').open=true;document.getElementById('ownTiming').click();true`);
+ await js(`document.getElementById('ownTiming').click();true`);
  await wait(`document.getElementById('ownRecDlg').open`);
  assert.equal(await text('ownRecTitle'),'Start timecode and grace');
  assert.equal(await js(`document.getElementById('ownRecStart').value`),'01:00:00:00');
@@ -240,11 +240,11 @@ try {
  await mode('record');
  await wait(`document.body.classList.contains('rec-own')`);
  await wait(`/0 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
- await wait(`!document.getElementById('ownBringInRow').hidden`);
- await js(`document.getElementById('ownBringIn').click();true`);
+ await wait(`!document.getElementById('importTakesItem').hidden`);
+ await js(`document.getElementById('importTakesItem').click();true`);
  await wait(`/Brought in 3 takes from your recording file\. Blocks you’ve reworded since need recording again/.test(document.getElementById('toast')?.textContent||'')`);
  await wait(`/2 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
- await js(`document.getElementById('ownBringIn').click();true`);
+ await js(`document.getElementById('importTakesItem').click();true`);
  await wait(`/The takes of your recording file are here already/.test(document.getElementById('toast')?.textContent||'')`);
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
@@ -255,7 +255,7 @@ try {
  await mode('record');
  await wait(`document.body.classList.contains('rec-own')`);
  await sleep(500);
- assert.equal(await js(`document.getElementById('ownBringInRow').hidden`),true,'no recording file sent');
+ assert.equal(await js(`document.getElementById('importTakesItem').hidden`),true,'no recording file sent');
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
 
