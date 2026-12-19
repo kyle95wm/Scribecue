@@ -72,6 +72,7 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 | **Video with subtitles** | The script and an ffmpeg command | `ffmpeg` container, or the command |
 | DAW markers and pause list | ✓ | ✓ |
 | Narration WAV and session package (Record mode) | ✓ | ✓ |
+| Import takes from another DAW, as one WAV (Record mode) | ✓ | ✓ |
 
 See [Exporting](Guides/GETTING-STARTED.md#exporting) and [Mixing](Guides/MIXING.md).
 

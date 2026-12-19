@@ -21,6 +21,7 @@ raw, for the mixer to work with.
   - [Extended blocks](#extended-blocks)
   - [Levels](#levels)
   - [Takes](#takes)
+  - [Takes from another DAW](#takes-from-another-daw)
   - [Punching in](#punching-in)
   - [Editing a take](#editing-a-take)
   - [Keeping takes in sync](#keeping-takes-in-sync)
@@ -62,7 +63,7 @@ Writing and narrating it yourself? You don't need a recording file.
 - **The script is locked while you record.** Your project comes back when you switch mode.
 - **Your takes stay with the project.** They're kept apart from any recording files you send.
 - **Recorded some through the project's recording file?** In Record mode, choose
-  **File → Import takes…**. Lines you've reworded since need recording again.
+  **File → Import takes…**, then **Your recording file**. Lines you've reworded since need recording again.
 - **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled
   **original**.
 - **To change the timecode or grace,** choose **File → Start timecode and grace…**.
@@ -197,7 +198,7 @@ The writer's notes for a block, such as how to say a name, show above its text, 
 | Z | [Zoom to the block's take](#editing-a-take), or back |
 | B | [Sound cues](#sound-cues) on or off |
 | Alt+Shift+M | Open **Takes**, to clean up or move your takes |
-| Alt+Shift+N | Import takes from another recording file |
+| Alt+Shift+N | [Import takes](#takes-from-another-daw) from another DAW, or another recording file |
 | Alt+Shift+T | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
 | Space | Play or pause, or stop recording |
 | Alt+Shift+Left / Right | Previous or next block |
@@ -280,6 +281,36 @@ lines, including your loudest, and set your gain so the peaks land in it.
 - **Delete** removes a take. Press Ctrl/Cmd+Z, or click the message, to bring it back.
   Once you close the recording, it's gone.
 - **Takes → Clean up takes…** deletes the takes you didn't use. See [Deleting takes](#deleting-takes).
+
+### Takes from another DAW
+
+Started recording in Reaper, Pro Tools or another DAW? Bring in what you have, and carry on
+in Scribecue.
+
+1. In the DAW, put each line where it belongs. Export one WAV **from the start of the
+   programme**, with no processing.
+2. Open the recording file, or your own project, in Record mode.
+3. Choose **File → Import takes…**, then **A WAV from another DAW**.
+4. Check what it found, then click **Import**.
+
+- **Each line stays where the DAW had it.** Each becomes a take of the block it's at.
+- **Skipped some blocks?** That's fine. They stay empty, for you to record.
+- **Blocks with a take already** keep it in the export. The imported one is listed under it.
+- **Things to look at** are listed first: lines that run over, are too loud, or are near no
+  block. **Play** plays one.
+- **Imported the wrong file?** Press Ctrl/Cmd+Z to take the takes out again.
+
+If the lines don't match the blocks, change where **The file begins**:
+
+| Choice | When to use it |
+|---|---|
+| **At its timestamp** | The DAW's timecode matches the recording file's. Only shown if the WAV has one. |
+| **With the video** | The WAV starts at the video's first frame. |
+| **Where it fits the blocks** | Scribecue found that every line is early or late by the same amount. |
+| **At the playhead** | None of those. First put the playhead where the WAV begins. |
+
+If it says the lines drift, the DAW is set to another frame rate. Fix that there, and export
+again.
 
 ### Punching in
 
@@ -403,7 +434,7 @@ programme, so each one drops into place. Its markers carry the notes.
 
 Started recording before Scribecue 0.68.0? Those takes stay with the old recording
 file. To bring them in, open the new file, then choose **File → Import takes…** and
-pick the old file.
+**An older recording file**.
 
 ## Alts
 

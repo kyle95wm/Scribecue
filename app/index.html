@@ -68,7 +68,7 @@
           <button role="menuitem" data-tip="Episodes or other scripts, each where it starts in this video" data-act="addScript" class="not-qc not-record"><span>Add a script…</span><span data-keys="addScript"><kbd>⌥⇧M</kbd></span></button>
           <button role="menuitem" data-tip="A broadcaster’s segment list: no blocks between segments" data-act="importZones" class="not-qc not-record"><span>Import no-go zones…</span><span data-keys="importZones"><kbd>⌥⇧N</kbd></span></button>
           <hr class="menusep record-only" id="takesSep" hidden>
-          <button role="menuitem" data-tip="Bring in takes you recorded from another recording file" data-act="importTakes" id="importTakesItem" class="record-only" hidden><span>Import takes…</span><span data-keys="importTakes"><kbd>⌥⇧N</kbd></span></button>
+          <button role="menuitem" data-tip="Takes you recorded in another DAW, as one WAV, or with another recording file" data-act="importTakes" id="importTakesItem" class="record-only" hidden><span>Import takes…</span><span data-keys="importTakes"><kbd>⌥⇧N</kbd></span></button>
           <button role="menuitem" data-tip="The timecode at the video’s first frame, for the mixer, and how far a take may run past its block" data-act="ownTiming" id="ownTiming" class="own-only"><span>Start timecode and grace…</span><span data-keys="ownTiming"><kbd>⌥⇧T</kbd></span></button>
           <hr class="menusep not-record">
           <button role="menuitem" data-tip="Blocks, settings and where you were" data-act="saveProject"><span>Save</span><kbd><span class="mod"></span>S</kbd></button>
@@ -274,6 +274,7 @@
             </div>
           </span>
           <input type="file" id="recLinkFile" accept=".scribecuerec,.scribecue-rec" hidden>
+          <input type="file" id="wavInFile" accept=".wav,.wave,.bwf,.rf64" hidden>
           <canvas id="recMeter" width="220" height="16" role="img" aria-label="Microphone level. Aim for the green zone"></canvas>
           <div class="recslot" id="recSlot" data-tip="How much of the block's slot is left"><div id="recSlotFill"></div></div>
           <span id="recStatus"></span>
@@ -1125,6 +1126,27 @@ docker compose up -d --build</code></pre>
     <p class="updstatus"><button id="videosAll" aria-pressed="false">All videos</button></p>
     <ul id="videosList" class="offlinelist takeslist"></ul>
     <div class="updbtns"><button id="videosGo" class="danger" disabled>Delete</button><button id="videosCancel">Cancel</button></div>
+  </dialog>
+  <dialog id="takesFromDlg" class="updbox wizard" aria-labelledby="takesFromTitle">
+    <h2 id="takesFromTitle">Import takes</h2>
+    <button class="wzcard wzchoice" data-from="daw"><span><strong>A WAV from another DAW</strong>
+      <span class="dim">One file, with each line where it belongs.</span></span></button>
+    <button class="wzcard wzchoice" data-from="file"><span><strong id="takesFromFile"></strong>
+      <span class="dim" id="takesFromFileWhat"></span></span></button>
+    <div class="updbtns"><button id="takesFromCancel">Cancel</button></div>
+  </dialog>
+  <dialog id="wavInDlg" class="updbox" aria-labelledby="wavInTitle">
+    <h2 id="wavInTitle">Import takes</h2>
+    <p id="wavInWhat" role="status"></p>
+    <progress id="wavInBar" class="jobbar" max="1" value="0" aria-label="Progress"></progress>
+    <div id="wavInFound" hidden>
+      <p id="wavInFromLabel">The file begins</p>
+      <p class="lookrow" id="wavInFrom" role="group" aria-labelledby="wavInFromLabel"></p>
+      <p id="wavInWarn" class="warnbox" hidden></p>
+      <p id="wavInLook" hidden></p>
+      <ul id="wavInList" class="offlinelist takeslist" aria-label="Takes to look at"></ul>
+    </div>
+    <div class="updbtns"><button id="wavInGo" class="hl" hidden>Import</button><button id="wavInCancel">Cancel</button></div>
   </dialog>
   <dialog id="cleanDlg" class="updbox" aria-labelledby="cleanTitle">
     <h2 id="cleanTitle">Clean up takes</h2>
@@ -2109,7 +2131,7 @@ docker compose up -d --build</code></pre>
             <dt data-keys="recZoom"><kbd>Z</kbd></dt><dd>Zoom to the block's take, or back</dd>
             <dt data-keys="recCues"><kbd>B</kbd></dt><dd>Sound cues on or off: pips count you in to each take, and mark the end of its time</dd>
             <dt data-keys="takesMenu"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></dt><dd>Takes: clean up, move to a folder, or make every alt original</dd>
-            <dt data-keys="importTakes"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd></dt><dd>Import takes from another recording file</dd>
+            <dt data-keys="importTakes"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd></dt><dd>Import takes from another DAW, or another recording file</dd>
             <dt data-keys="ownTiming"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>T</kbd></dt><dd>Start timecode and grace, when recording your own script</dd>
             <dt data-keys="play"><kbd>Space</kbd></dt><dd>Stop recording</dd>
             <dt data-keys="recDiscard" data-fixed="Escape"><kbd>Esc</kbd></dt><dd>Stop recording, and discard the take</dd>

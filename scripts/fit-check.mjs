@@ -41,6 +41,21 @@ const AUDIT = `(() => {
     if (s) out.push(name(d) + ' scrolls sideways in ' + name(s));
     d.close();
   }
+  // Import takes, with all it can show: every place to begin, a warning and a long list.
+  {
+    const d = document.getElementById('wavInDlg'), $ = (id) => document.getElementById(id);
+    for (const id of ['wavInFound', 'wavInWarn', 'wavInLook', 'wavInGo']) $(id).hidden = false;
+    $('wavInWhat').textContent = 'A long name for a session bounce, version 2.wav has takes for 42 of 180 blocks. 12 others are here already. 3 blocks already have a take in the export, which stay there.';
+    $('wavInFrom').innerHTML = ['At its timestamp', 'With the video', 'Where it fits the blocks', 'At the playhead'].map((t) => '<button>' + t + '</button>').join('');
+    $('wavInWarn').textContent = 'The lines drift 4.2 s later by the end. The DAW may be set to another frame rate. Fix it there and export again.';
+    $('wavInList').innerHTML = '<li><span class="what"><strong>Block 100</strong><span class="dim small">Ends 0.50 s past its slot. Peaks at −1.9 dBFS, which is too loud: the export stops until it’s fixed</span></span><button>Play</button></li>'.repeat(60);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Import takes runs off the window when full');
+    if (sideways(d)) out.push('Import takes scrolls sideways when full');
+    $('wavInCancel').focus();
+    if (outside($('wavInCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Import takes');
+    d.close();
+  }
   // The File menu, opened as a person would, then down to its last item with the keys.
   const btn = document.getElementById('fileBtn'), menu = document.getElementById('fileMenu');
   for (const el of menu.querySelectorAll('[hidden]')) el.hidden = false; // the optional items too
@@ -252,7 +267,7 @@ try {
   await send('Page.enable', {}, sessionId);
   await open(900, 500);
   const problems = await js(AUDIT);
-  report(!problems.length, `dialogs and the File menu fit 900 × 500${problems.length ? ':\n       ' + problems.join('\n       ') : ''}`);
+  report(!problems.length, `dialogs, a full Import takes window and the File menu fit 900 × 500${problems.length ? ':\n       ' + problems.join('\n       ') : ''}`);
   await open(900, 500);
   const more = await js(AUDIT_MORE);
   report(!more.length, `drawers, Settings, the tour, menus and tooltips fit 900 × 500${more.length ? ':\n       ' + more.join('\n       ') : ''}`);
