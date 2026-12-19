@@ -59,7 +59,7 @@ test('the tour covers sharing, comments, exports and what sharing sends', () => 
   assert.doesNotMatch(out.text('transcribe'), /QC package|narrator/);
   assert.match(out.text('transcribe'), /SRT, WebVTT or Excel/);
   for (const mode of ['write', 'transcribe']) assert.match(out.text(mode), /DAW markers and a video with subtitles|DAW markers or a video with subtitles/);
-  assert.match(out.text('record'), /^File has Open, Recents, Export and Close\. .*Import takes is there too/);
+  assert.match(out.text('record'), /^File has Open, Recents, Export and Close\. .*Import takes brings in what you recorded, from one WAV/);
   assert.doesNotMatch(out.text('record'), /New,|Save/);
   const takes = STEPS.find((s) => s.target === '#takesBtn');
   assert.equal(takes.only, 'record');

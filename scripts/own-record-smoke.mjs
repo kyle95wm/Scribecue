@@ -241,10 +241,10 @@ try {
  await wait(`document.body.classList.contains('rec-own')`);
  await wait(`/0 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
  await wait(`!document.getElementById('importTakesItem').hidden`);
- await js(`document.getElementById('importTakesItem').click();true`);
+ await js(`document.getElementById('importTakesItem').click();document.querySelector('#takesFromDlg [data-from=file]').click();true`);
  await wait(`/Brought in 3 takes from your recording file\. Blocks you’ve reworded since need recording again/.test(document.getElementById('toast')?.textContent||'')`);
  await wait(`/2 of 3 blocks have a take/.test(document.querySelector('.reccount, #recCount')?.textContent||'')`);
- await js(`document.getElementById('importTakesItem').click();true`);
+ await js(`document.getElementById('importTakesItem').click();document.querySelector('#takesFromDlg [data-from=file]').click();true`);
  await wait(`/The takes of your recording file are here already/.test(document.getElementById('toast')?.textContent||'')`);
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
@@ -255,7 +255,8 @@ try {
  await mode('record');
  await wait(`document.body.classList.contains('rec-own')`);
  await sleep(500);
- assert.equal(await js(`document.getElementById('importTakesItem').hidden`),true,'no recording file sent');
+ await js(`HTMLInputElement.prototype.click=function(){window.__picked=this.id};document.getElementById('importTakesItem').click();true`);
+ assert.deepEqual(await js(`[window.__picked,document.getElementById('takesFromDlg').open]`),['wavInFile',false],'no recording file sent: straight to choosing a WAV');
  await mode('write');
  await wait(`document.body.classList.contains('mode-write')`);
 

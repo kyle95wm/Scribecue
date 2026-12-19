@@ -141,11 +141,14 @@ async function chunks(file) {
   const id = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
   try {
     const head = await bytes(0, 12);
-    if (head.length < 12 || id(head, 0) !== 'RIFF' || id(head, 8) !== 'WAVE') return null;
+    if (head.length < 12 || !['RIFF', 'RF64', 'BW64'].includes(id(head, 0)) || id(head, 8) !== 'WAVE') return null;
     const out = [];
+    let long = null; // a file over 4 GB: its data chunk's real length
     for (let o = 12, i = 0; o + 8 <= file.size && i < 64; i++) {
-      const h = await bytes(o, 8), len = new DataView(h.buffer).getUint32(4, true);
-      out.push({ id: id(h, 0), at: o + 8, len });
+      const h = await bytes(o, 8), short = new DataView(h.buffer).getUint32(4, true), name = id(h, 0);
+      if (name === 'ds64') { const d = new DataView((await bytes(o + 8, 16)).buffer); long = d.getUint32(8, true) + d.getUint32(12, true) * 0x100000000; }
+      const len = name === 'data' && short === 0xffffffff && long != null ? long : short;
+      out.push({ id: name, at: o + 8, len });
       o += 8 + len + (len % 2);
     }
     return out;
@@ -172,6 +175,28 @@ export async function narrationSound(file) {
   const f = new DataView(await file.slice(fmt.at, fmt.at + 16).arrayBuffer());
   if (f.getUint16(0, true) !== 1 || f.getUint16(2, true) !== 1 || f.getUint16(14, true) !== 24) throw new Error('it isn’t a narration WAV from Record mode');
   return { at: data.at, len: Math.min(data.len, file.size - data.at), rate: f.getUint32(4, true) };
+}
+
+// Any WAV's sound, such as one from a DAW: { at, len } in bytes, { rate, channels, bits,
+// float } of its samples, its length in secs, and stamp, the timestamp of a Broadcast WAV in
+// seconds since midnight, or null if it has none. Reads only the headers. Takes WAVs over
+// 4 GB too (RF64 and BW64, which keep their real length in a chunk of their own).
+export async function wavInfo(file) {
+  const all = await chunks(file);
+  const fmt = all?.find((x) => x.id === 'fmt '), data = all?.find((x) => x.id === 'data');
+  if (!fmt || !data) throw new Error('it isn’t a WAV file');
+  const view = async (c, n) => new DataView(await file.slice(c.at, c.at + Math.min(c.len, n)).arrayBuffer());
+  const f = await view(fmt, 40), channels = f.getUint16(2, true), rate = f.getUint32(4, true), bits = f.getUint16(14, true);
+  // 0xFFFE says the kind of sample is further on.
+  const kind = f.getUint16(0, true) === 0xfffe && f.byteLength >= 26 ? f.getUint16(24, true) : f.getUint16(0, true);
+  const float = kind === 3;
+  if (!(kind === 1 && [16, 24, 32].includes(bits)) && !(float && [32, 64].includes(bits))) throw new Error('its sound is compressed, or in a format Scribecue can’t read. Export it as 24-bit WAV');
+  if (!channels || rate < 8000) throw new Error('the file is damaged');
+  const frame = channels * bits / 8, len = Math.floor(Math.min(data.len || Infinity, file.size - data.at) / frame) * frame;
+  if (!len) throw new Error('there’s no sound in it');
+  const b = all.find((x) => x.id === 'bext'), h = b && b.len >= 346 ? await view(b, 346) : null;
+  return { at: data.at, len, rate, channels, bits, float, secs: len / frame / rate,
+    stamp: h ? (h.getUint32(338, true) + h.getUint32(342, true) * 0x100000000) / rate : null };
 }
 
 // A take kept in a session folder carries its own details, in a chunk after its sound, so

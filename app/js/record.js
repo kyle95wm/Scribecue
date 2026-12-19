@@ -6,7 +6,8 @@ import { drawLevel, sizeMeter, showLoudest } from './levelmeter.js';
 import { slots, prevEnd, narrationTimeline, peakTrail, peakDb, judgePeak, dbText, overrun, OVERRUN, checkExport, exportReport, placeTake, looksBluetooth, narrationNote, takeAt, nextTake, punchIn, PUNCH_MIN, pieces, placed, clampEdit, splitAt, cutPart, trimSilence, fitSlot, startAtBlock, trimAndStart, snap, flatten, wavePeaks, clipAt, relink, takesKey, pickedUp, originalTake, checkPickups, checkAlts, isAlt, moveSide, allToOriginal, unusedTakes, recLead, REC_LEAD, markerLabel, movingSteps, leadInParts, partEnds, stepEnd, videoDb, videoDbText, VIDEO_DB_MIN, fromRecordingFile, asRecordingFile, DRIFT, PREROLL, RATE, EDGE_FADE, cueTimes, dueCues } from './recording.js';
 import { storeZip } from './zip.js';
 import { blockToHold, stillHeard, pauseList } from './extended.js';
-import { fmtTime } from './formats.js';
+import { fmtTime, fmtTC } from './formats.js';
+import { origins, matchTakes, drift, levelOf } from './takeimport.js';
 import { to24, from24, wav24, buildBwf, fadeEnds24, WAV24_HEADER } from './bwf.js';
 import { listTakes, saveTake, chooseTake, editTake, deleteTake, restoreTake, takeAudio, takesWhere, relinkTakes, moveTakes, openSession, useSession, currentSession,
   rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder, readSession, sessionDirOf } from './takestore.js';
@@ -141,10 +142,9 @@ export function initRecord(h) {
     $('takesBtn').disabled = busy;
     $('recMove').hidden = currentSession()?.where !== 'browser' || !canUseFolders();
     $('recAllOrig').hidden = !takes.some((t) => isAlt(t) && t.block >= 0);
-    const from = importFrom();
-    $('importTakesItem').hidden = !from;
+    $('importTakesItem').hidden = keep !== 'ready';
     $('importTakesItem').disabled = busy;
-    $('takesSep').hidden = !from && !h.own?.();
+    $('takesSep').hidden = keep !== 'ready' && !h.own?.();
     cleanSync();
     const sn = currentSession()?.name;
     el.count.dataset.tip = where === 'folder' ? `Takes are kept in ${sn}, a folder you can copy to another computer`
@@ -187,7 +187,7 @@ export function initRecord(h) {
     if (busy && cap?.block === i && cap.slot.hold) note(`Recording ${what} ${list.length + 1} of block ${i + 1}. Read it when the video stops, then press Enter.`);
     else if (busy && cap?.block === i) note(cap.punch ? `Punching in: ${what} ${list.length + 1} of block ${i + 1}, from ${what} ${list.findIndex((t) => t.id === cap.punch.base.id) + 1}.` : `Recording ${what} ${list.length + 1} of block ${i + 1}.`);
     else if (!list.length && side) note(`Block ${i + 1} has no alt yet. Type your wording in the block and press Enter, then Enter or R to record it. Press A to go back to the original.`);
-    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length && !h.own?.() ? ' To bring in takes from an older recording file, choose Import takes… in the File menu.' : ''));
+    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length && !h.own?.() ? ' Recorded some already, in another DAW? Choose Import takes… in the File menu.' : ''));
     list.forEach((t, k) => {
       const li = document.createElement('li');
       const j = judgePeak(t.peak), pt = placed(t), over = overrun(pt, slot, zones());
@@ -314,7 +314,7 @@ export function initRecord(h) {
   // Deletes a take. In a session it can be brought back until the recording closes, so it
   // doesn't ask first; elsewhere it's gone for good. what: how to name it, such as "take 2
   // of block 5". then: anything to do after, such as choosing another take.
-  let deleted = []; // in a session: [{ id, chosen, what }], the latest last
+  let deleted = []; // in a session: [{ id, chosen, what }], the latest last; an import's takes are { added: [ids], what }
   async function remove(t, what, then = () => null) {
     const undoable = !!currentSession();
     if (!undoable && !confirm(`Delete ${what}? This can’t be undone.`)) return;
@@ -329,6 +329,13 @@ export function initRecord(h) {
   async function undoDelete() {
     const d = rec && state === 'idle' && deleted.pop();
     if (!d) return false;
+    if (d.added) { // an import: taken out again
+      stopPlay();
+      try { for (const id of d.added) await deleteTake(rec.id, id); } catch (e) { h.toast(`Couldn’t take out every take: ${e.message}`); }
+      await reload();
+      h.toast(`Took out the ${d.what} you imported`);
+      return true;
+    }
     try {
       for (const id of d.ids || [d.id]) if (!await restoreTake(rec.id, id)) throw new Error('it isn’t there any more');
       if (d.chosen) await chooseTake(rec.id, d.id);
@@ -1672,20 +1679,200 @@ export function initRecord(h) {
     h.seek(h.blocks()[i].start);
   }
 
-  // ---- File → Import takes…: where the takes can come from, if anywhere. A writer's own
-  // are in the recording file their project sent; a narrator's, in one made before projects.
-  function importFrom() {
-    if (!rec) return null;
-    if (h.own?.()) return h.ownFrom?.() && keep === 'ready' ? 'sent' : null;
-    return rec.project ? 'older' : null;
-  }
+  // ---- File → Import takes…: from a WAV made in another DAW, or another recording file. A
+  // writer's own are in the one their project sent; a narrator's, in one made before projects.
+  const from = $('takesFromDlg');
+  const otherFile = () => (h.own?.() ? (h.ownFrom?.() ? 'sent' : null) : rec?.project ? 'older' : null);
   function importTakes() {
-    if (state !== 'idle') return;
-    const from = importFrom();
-    if (from === 'sent') return bringInSent();
-    if (from === 'older') return $('recLinkFile').click();
-    h.toast(h.own?.() && h.ownFrom?.() ? 'Choose where to keep takes first' : 'There’s no other recording file to import takes from');
+    if (!rec || state !== 'idle') return;
+    if (keep !== 'ready') return h.toast('Choose where to keep takes first');
+    const other = otherFile();
+    if (!other) return $('wavInFile').click();
+    $('takesFromFile').textContent = other === 'sent' ? 'Your recording file' : 'An older recording file';
+    $('takesFromFileWhat').textContent = other === 'sent' ? 'Takes you recorded with the file this project sent.' : 'Takes recorded with Scribecue 0.67 or earlier.';
+    from.showModal();
+    from.querySelector('.wzchoice').focus();
   }
+  for (const b of from.querySelectorAll('.wzchoice')) b.addEventListener('click', () => {
+    from.close();
+    if (b.dataset.from === 'daw') $('wavInFile').click();
+    else if (otherFile() === 'sent') bringInSent();
+    else $('recLinkFile').click();
+  });
+  $('takesFromCancel').addEventListener('click', () => from.close());
+  $('wavInFile').addEventListener('change', (ev) => {
+    const f = ev.target.files[0];
+    ev.target.value = '';
+    if (f && rec && state === 'idle' && keep === 'ready') openDaw(f);
+  });
+
+  // The WAV is read in a worker. The window says what was found, and what to look at, before
+  // anything is kept. Every line stays where the DAW had it; only where the file begins can
+  // be changed, for all of them together. See takeimport.js.
+  const daw = { dlg: $('wavInDlg'), what: $('wavInWhat'), bar: $('wavInBar'), found: $('wavInFound'), from: $('wavInFrom'), warn: $('wavInWarn'), list: $('wavInList'), go: $('wavInGo') };
+  let dj = null; // the import under way: { file, worker, asks, levels, runs, places, place, takes, loose, playing, busy }
+  const DAW_ROWS = 100; // at most this many listed to look at
+  const s1 = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  function openDaw(file) {
+    stopPlay(); silence();
+    const j = dj = { file, asks: new Map(), next: 0 };
+    daw.what.textContent = `Reading ${file.name}…`;
+    daw.bar.hidden = false; daw.bar.value = 0;
+    daw.found.hidden = daw.go.hidden = true;
+    daw.dlg.showModal();
+    const fail = (why) => { if (dj === j) { daw.dlg.close(); h.toast(`Couldn’t import ${file.name}: ${why}`); } };
+    try { j.worker = new Worker(new URL('./takeimport-worker.js', import.meta.url), { type: 'module' }); } catch { return fail('workers are unavailable'); }
+    j.worker.onerror = (e) => { e.preventDefault(); fail(e.message || 'the reader didn’t load'); };
+    j.worker.onmessage = ({ data: m }) => {
+      if (dj !== j) return;
+      if (m.type === 'progress') daw.bar.value = m.done;
+      else if (m.type === 'scanned') showDaw(m, fail);
+      else {
+        const ask = j.asks.get(m.id);
+        if (!ask) return fail(m.message);
+        j.asks.delete(m.id);
+        if (m.type === 'take') ask.ok(m); else ask.no(new Error(m.message));
+      }
+    };
+    j.worker.postMessage({ type: 'scan', file });
+  }
+  const dawTake = (j, a, z) => new Promise((ok, no) => { const id = j.next++; j.asks.set(id, { ok, no }); j.worker.postMessage({ type: 'take', id, a, z }); });
+  function showDaw({ fmt, levels, runs }, fail) {
+    if (!runs.length) return fail('there’s no speech in it');
+    const j = dj;
+    Object.assign(j, { levels, runs });
+    j.places = origins({ runs, blocks: h.blocks(), stamp: fmt.stamp, start: rec.start || 0, playhead: video.currentTime || 0 });
+    daw.bar.hidden = true;
+    daw.found.hidden = daw.go.hidden = false;
+    placeDaw(j.places[0]);
+    daw.go.focus();
+  }
+  const placeName = (p) => ({ stamp: 'At its timestamp', video: 'With the video', blocks: 'Where it fits the blocks', playhead: 'At the playhead' })[p.id];
+  // A distance in time, as people say it: "2.0 s", or "1 h 0 min" once it's long.
+  const howFar = (v) => { const a = Math.abs(v); return a < 60 ? `${a.toFixed(1)} s` : a < 3600 ? `${Math.floor(a / 60)} min ${Math.round(a % 60)} s` : `${Math.floor(a / 3600)} h ${Math.round(a % 3600 / 60)} min`; };
+  const placeTip = (p) => (Math.abs(p.at) < 0.02 ? 'The file begins where the video does' : `The file begins ${howFar(p.at)} ${p.at > 0 ? 'into' : 'before'} the video`);
+  function placeDaw(p) {
+    const j = dj, blocks = h.blocks();
+    stopDawSound();
+    j.place = p;
+    const order = ['stamp', 'video', 'blocks', 'playhead'];
+    daw.from.replaceChildren(...[...j.places].sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id)).map((o) => {
+      const b = document.createElement('button');
+      b.textContent = placeName(o);
+      b.dataset.tip = placeTip(o);
+      b.setAttribute('aria-pressed', String(o === p));
+      b.addEventListener('click', () => { if (dj?.place !== o) { placeDaw(o); [...daw.from.children].find((x) => x.getAttribute('aria-pressed') === 'true')?.focus(); } });
+      return b;
+    }));
+    const { takes: all, loose } = matchTakes({ runs: j.runs, levels: j.levels, blocks, origin: p.at, grace: rec.grace, zones: zones() });
+    // Imported before: the same block, start and length. It isn't kept twice.
+    const here = (t) => takes.some((x) => x.block === t.block && Math.abs(x.start - t.a - p.at) < 0.005 && Math.abs(x.duration - t.z + t.a) < 0.02);
+    j.takes = all.filter((t) => !here(t));
+    const again = all.length - j.takes.length, n = new Set(j.takes.map((t) => t.block)).size;
+    const had = new Set(j.takes.filter((t) => chosenFor(t.block)).map((t) => t.block)).size;
+    const rows = [];
+    j.takes.forEach((t) => {
+      const lv = levelOf(j.levels, t.a, t.z), why = [];
+      if (t.over) why.push(overText({ start: t.a + p.at, duration: t.z - t.a }, sl()[t.block]));
+      if (t.cut) why.push('Read straight on from the block before, so it was cut from it');
+      if (lv.judged === 'loud') why.push(`Peaks at ${dbText(lv.peak)}, which is too loud: the export stops until it’s fixed`);
+      if (why.length) rows.push({ ...t, title: `Block ${t.block + 1}`, why: why.join('. ') });
+    });
+    for (const l of loose) rows.push({ ...l, title: `Sound at ${fmtTC(Math.max(0, l.a + p.at), rec.fps)}`, why: 'It’s near no block, so it isn’t imported' });
+    rows.sort((x, y) => x.a - y.a);
+    daw.what.textContent = [
+      j.takes.length ? `${j.file.name} has takes for ${n} of ${s1(blocks.length, 'block')}.` : again ? `The takes in ${j.file.name} are here already.` : `No line in ${j.file.name} is near a block. ${j.places.length > 1 ? 'Try another place for the file to begin.' : 'Put the playhead where the file begins, then import it again.'}`,
+      again && j.takes.length ? `${s1(again, 'other is', 'others are')} here already.` : '',
+      had ? `${s1(had, 'block')} already ${had === 1 ? 'has a take in the export, which stays' : 'have a take in the export, which stay'} there.` : '',
+    ].filter(Boolean).join(' ');
+    $('wavInLook').hidden = !rows.length;
+    $('wavInLook').textContent = `${s1(rows.length, 'thing')} to look at${rows.length > DAW_ROWS ? `, the first ${DAW_ROWS} listed` : ''}:`;
+    const late = drift(j.runs, blocks, p.at);
+    daw.warn.hidden = !late && p.id !== 'blocks';
+    daw.warn.textContent = late ? `The lines drift ${howFar(late)} ${late > 0 ? 'later' : 'earlier'} by the end. The DAW may be set to another frame rate. Fix it there and export again.`
+      : `Nearly every line is ${howFar(p.at)} ${p.at > 0 ? 'early' : 'late'} in this file, so all of them are moved together.`;
+    daw.list.replaceChildren(...rows.slice(0, DAW_ROWS).map((r) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="what"><strong></strong><span class="dim small"></span></span><button>Play</button>';
+      li.querySelector('strong').textContent = r.title;
+      li.querySelector('.small').textContent = r.why;
+      const b = li.querySelector('button');
+      b.setAttribute('aria-label', `Play ${r.title}`);
+      b.addEventListener('click', () => playDaw(b, r));
+      return li;
+    }));
+    daw.list.hidden = !rows.length;
+    daw.go.disabled = !j.takes.length;
+    daw.go.textContent = j.takes.length ? `Import ${s1(j.takes.length, 'take')}` : 'Import';
+  }
+  function stopDawSound() {
+    const p = dj?.playing;
+    if (!p) return;
+    dj.playing = null;
+    p.b.textContent = 'Play';
+    if (p.audio) { p.audio.pause(); URL.revokeObjectURL(p.audio.src); }
+  }
+  async function playDaw(b, { a, z }) {
+    const j = dj, same = j.playing?.b === b;
+    stopDawSound();
+    if (same) return;
+    const p = j.playing = { b };
+    b.textContent = 'Stop';
+    try {
+      const t = await dawTake(j, a, z);
+      if (j.playing !== p) return;
+      p.audio = new Audio(URL.createObjectURL(wav24(t.pcm, RATE)));
+      p.audio.onended = () => { if (j.playing === p) stopDawSound(); };
+      await p.audio.play();
+    } catch (e) { if (j.playing === p) { stopDawSound(); h.toast(`Couldn’t play it: ${e.message}`); } }
+  }
+  daw.go.addEventListener('click', async () => {
+    const j = dj, r = rec;
+    if (!j?.takes?.length || j.busy) return;
+    stopDawSound();
+    j.busy = true; state = 'saving';
+    const blocks = h.blocks(), list = j.takes, ids = [], filled = new Set(), made = Date.now();
+    daw.found.hidden = daw.go.hidden = true;
+    daw.bar.hidden = false; daw.bar.value = 0;
+    $('wavInCancel').focus();
+    let err = null;
+    try {
+      for (const [k, t] of list.entries()) {
+        if (dj !== j) break; // cancelled: the reader is gone, and wouldn't answer
+        daw.what.textContent = `Importing take ${k + 1} of ${list.length}…`;
+        const got = await dawTake(j, t.a, t.z), b = blocks[t.block];
+        if (dj !== j) break;
+        const take = { id: crypto.randomUUID(), rec: r.id, block: t.block, start: t.a + j.place.at, duration: got.duration, peak: got.peak,
+          made: made + k, wav: wav24(got.pcm, RATE), line: { start: b.start, end: b.end, text: b.text }, ver: version() };
+        // A block's own take stays in the export; one without gets this.
+        const choose = !chosenFor(t.block) && !filled.has(t.block);
+        ids.push(take.id);
+        await saveTake(take, choose);
+        if (choose) filled.add(t.block);
+        daw.bar.value = (k + 1) / list.length;
+      }
+    } catch (e) { if (dj === j) err = e; }
+    // Cancelled or failed: none of them are kept, rather than some.
+    const whole = !err && dj === j;
+    if (!whole) for (const id of ids) await deleteTake(r.id, id).catch(() => {});
+    state = 'idle'; j.busy = false;
+    if (dj === j) daw.dlg.close();
+    await reload();
+    if (err) return h.toast(`Couldn’t import the takes: ${err.message}. None were kept`);
+    if (!whole) return h.toast('Stopped. No takes were imported');
+    const what = s1(ids.length, 'take');
+    deleted.push({ added: ids, what });
+    h.toast(`Imported ${what} from ${j.file.name}. Undo: ⌘Z`, undoDelete);
+  });
+  $('wavInCancel').addEventListener('click', () => daw.dlg.close());
+  daw.dlg.addEventListener('close', () => {
+    const j = dj;
+    if (!j) return;
+    stopDawSound();
+    dj = null;
+    for (const a of j.asks.values()) a.no(new Error('stopped'));
+    j.worker?.terminate();
+  });
 
   // Takes from a recording file made before projects, kept under its own script.
   $('recLinkFile').addEventListener('change', async (ev) => {
