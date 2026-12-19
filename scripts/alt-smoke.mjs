@@ -107,7 +107,8 @@ try {
  assert.deepEqual(await takes(),[{block:0,chosen:true,alt:null},{block:0,chosen:true,alt:'He walks toward the door.'}]);
  await key('a','KeyA');
  // Every alt at once: block 1 has a take of its own, so it says that's kept.
- await js(`document.querySelector('details.recopts')?.setAttribute('open','');true`);
+ await js(`document.getElementById('takesBtn').click();true`);
+ assert.equal(await js(`document.getElementById('takesMenu').hidden`),false);
  assert.equal(await js(`document.getElementById('recAllOrig').hidden`),false);
  await shoot('allorig');
  await js(`document.getElementById('recAllOrig').click();true`);

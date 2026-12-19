@@ -61,13 +61,11 @@ Writing and narrating it yourself? You don't need a recording file.
   change the script.
 - **The script is locked while you record.** Your project comes back when you switch mode.
 - **Your takes stay with the project.** They're kept apart from any recording files you send.
-- **Recorded some through the project's recording file?** Open **Microphone, lead-in and
-  sync** and click **Bring in takes from your recording file…**. Lines you've reworded since
-  need recording again.
+- **Recorded some through the project's recording file?** In Record mode, choose
+  **File → Import takes…**. Lines you've reworded since need recording again.
 - **Blocks you reword become [pickups](#pickups).** Your take of the old wording is labelled
   **original**.
-- **To change the timecode or grace,** open **Microphone, lead-in and sync** and click
-  **Start timecode and grace…**.
+- **To change the timecode or grace,** choose **File → Start timecode and grace…**.
 - **Not in QC packages or shared projects.** Record doesn't show on the switch there.
 
 To move to another computer, take the project file and the video, and your takes:
@@ -198,6 +196,9 @@ The writer's notes for a block, such as how to say a name, show above its text, 
 | A | Switch to the block's [alt](#alts), or back |
 | Z | [Zoom to the block's take](#editing-a-take), or back |
 | B | [Sound cues](#sound-cues) on or off |
+| Alt+Shift+M | Open **Takes**, to clean up or move your takes |
+| Alt+Shift+N | Import takes from another recording file |
+| Alt+Shift+T | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
 | Space | Play or pause, or stop recording |
 | Alt+Shift+Left / Right | Previous or next block |
 
@@ -278,8 +279,7 @@ lines, including your loudest, and set your gain so the peaks land in it.
   [alt](#alts).
 - **Delete** removes a take. Press Ctrl/Cmd+Z, or click the message, to bring it back.
   Once you close the recording, it's gone.
-- **Clean up takes…**, under **Microphone, lead-in and sync**, deletes the takes you
-  didn't use. See [Deleting takes](#deleting-takes).
+- **Takes → Clean up takes…** deletes the takes you didn't use. See [Deleting takes](#deleting-takes).
 
 ### Punching in
 
@@ -402,8 +402,8 @@ Then choose **Export → Pickups WAV**. It holds only the new takes, as long as 
 programme, so each one drops into place. Its markers carry the notes.
 
 Started recording before Scribecue 0.68.0? Those takes stay with the old recording
-file. To bring them in, open the new file, then click **Bring in takes from an older
-recording file** under **Microphone, lead-in and sync**. Choose the old file.
+file. To bring them in, open the new file, then choose **File → Import takes…** and
+pick the old file.
 
 ## Alts
 
@@ -424,8 +424,8 @@ beside one of the block's. The take goes into the export there.
 
 - If that side has takes already, Scribecue asks first. They're kept, but not in the export.
 - **Make alt** needs the alt's wording. Write it first, as in step 2.
-- Recorded the whole script as alts? Click **Make every alt original…** under
-  **Microphone, lead-in and sync**. It moves every alt take at once, after asking.
+- Recorded the whole script as alts? Choose **Takes → Make every alt original…**.
+  It moves every alt take at once, after asking.
 
 With an alt recorded, **Export → Narration zip** saves:
 
@@ -498,8 +498,7 @@ takes uses about 8.6 MB.
   inside it.
 - **After a reload,** the browser asks again before Scribecue may use the folder. Click
   **Resume in** and the folder's name, under the video.
-- **Chose the browser?** Click **Move takes to a folder…** under **Microphone, lead-in and
-  sync**. New takes are saved there too.
+- **Chose the browser?** Choose **Takes → Move takes to a folder…**. New takes are saved there too.
 - **New versions** of the recording file use the same folder.
 - **Takes from earlier versions** of Scribecue, kept in the browser, move into the folder
   you choose.
@@ -523,7 +522,7 @@ Google Drive? Click **Download the video** there instead of copying it.
 
 ### Deleting takes
 
-**Takes you didn't use:** click **Clean up takes…** under **Microphone, lead-in and sync**.
+**Takes you didn't use:** choose **Takes → Clean up takes…**, under the video.
 
 - It lists every take that isn't in the export, with its length and size.
 - Takes of lines that have changed since are listed too.

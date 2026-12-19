@@ -116,8 +116,8 @@ kbd + kbd { margin-left: 2px; }
 .mode-record.rec-own #modeSw { display: inline-grid; }
 .mode-record.rec-own .recbadge { display: none; }
 .own-only { display: none; }
-.mode-record.rec-own .recrow.own-only { display: flex; }
-.mode-record .modesw::before { transform: translateX(300%); }
+.mode-record.rec-own .own-only { display: flex; }
+.mode-record #modeSw::before { transform: translateX(300%); } /* not Original | Alt, which is a .modesw too */
 .mode-write .transcribe-only, .mode-transcribe .write-only { display: none; }
 .record-only { display: none; }
 .mode-record .record-only { display: flex; }

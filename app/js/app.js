@@ -8263,8 +8263,9 @@ $('ownRecStart').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e
 ownRecDlg.addEventListener('close', () => { const done = ownRecAnswer; ownRecAnswer = null; done?.(null); });
 // Changed while recording: the project's autosave is left alone then (see save), so the new
 // values go straight into it, and into the recording open now.
-$('ownTiming').addEventListener('click', async () => {
-  if (!recOwn) return;
+async function changeOwnTiming() {
+  if (!recOwn) return toast('The recording file sets its start timecode and grace');
+  if (recorder.active) return;
   const timing = await askOwnTiming(ownTimingNow());
   if (!timing || !recOwn) return;
   const same = timing.start === S.ownRec?.start && timing.grace === S.ownRec?.grace;
@@ -8278,7 +8279,7 @@ $('ownTiming').addEventListener('click', async () => {
   } catch { /* storage full or blocked */ }
   await recorder.setTiming(timing);
   toast(`The narration starts at ${tc(timing.start)}, with ${timing.grace ? `${timing.grace} s` : 'no'} grace after each block`);
-});
+}
 // Back to the project, in mode `to`, as it was before Record mode. quiet: no toast for the mode.
 async function endOwn(to = 'write', quiet = true) {
   act('Leave Record mode');
@@ -10153,6 +10154,8 @@ const actions = {
   saveDrive: () => saveToDrive(),
   driveVideo: () => openDriveVideo(),
   fileMenu: () => toggleMenu($('fileMenu')),
+  importTakes: () => recorder.importTakes(),
+  ownTiming: () => changeOwnTiming(),
   saveProjectAs: () => saveProject(true),
   help: () => toggleHelp(),
   settings: () => showGeneral(),
@@ -10417,9 +10420,13 @@ for (const bar of [document.querySelector('nav'), $('rail')]) bar.addEventListen
   actions[b.dataset.act]?.();
 });
 
+// Takes ▾, in Record mode's panel. Its items are record.js's.
+$('takesBtn').addEventListener('click', (e) => { e.currentTarget.blur(); toggleMenu($('takesMenu')); });
+$('takesMenu').addEventListener('click', (e) => { if (e.target.closest('button')) closeMenus(); });
+
 document.querySelector('.recbadge button').addEventListener('click', (e) => { e.currentTarget.blur(); leaveRecord(); });
 
-// Header menus, such as File: open on click, close on a choice, a click elsewhere or Esc.
+// Menus with a button, such as File: open on click, close on a choice, a click elsewhere or Esc.
 function toggleMenu(menu, open = menu.hidden) {
   closeMenus();
   if (!open) return;
@@ -10432,10 +10439,17 @@ function toggleMenu(menu, open = menu.hidden) {
 // the page doesn't move when the keys go down to one.
 function fitMenu(menu) {
   menu.style.maxHeight = '';
+  // Takes is partway down the page, in a part that would cut the menu off: it's placed in the
+  // window instead, under its button, or above it where there's more room.
+  if (menu.classList.contains('clipmenu')) {
+    const b = menu.previousElementSibling.getBoundingClientRect(), tall = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(b.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = (b.bottom + 4 + tall <= innerHeight - 8 ? b.bottom + 4 : Math.max(8, b.top - 4 - tall)) + 'px';
+  }
   menu.style.maxHeight = Math.max(120, innerHeight - menu.getBoundingClientRect().top - 8) + 'px';
 }
 // What each File item does shows as its tooltip; screen readers hear it after the name.
-for (const b of $('fileMenu').querySelectorAll('[data-tip]')) b.setAttribute('aria-description', b.dataset.tip);
+for (const b of document.querySelectorAll('#fileMenu [data-tip], #takesMenu [data-tip]')) b.setAttribute('aria-description', b.dataset.tip);
 addEventListener('resize', () => { for (const m of document.querySelectorAll('.navwrap > .navmenu:not([hidden])')) fitMenu(m); });
 // A menu's button is just before it. The take menu on the timeline has none.
 const menuBtn = (m) => (m.previousElementSibling?.hasAttribute('aria-haspopup') ? m.previousElementSibling : null);
@@ -10700,6 +10714,9 @@ const REC_RUN = {
   recAlt: () => recorder.toggleAlt(),
   recZoom: () => zoomToTake(),
   recCues: () => toggleCues(),
+  takesMenu: () => { if (!$('takesBtn').hidden && !$('takesBtn').disabled) toggleMenu($('takesMenu')); },
+  importTakes: () => recorder.importTakes(),
+  ownTiming: () => changeOwnTiming(),
 };
 
 // What each keymap action does.

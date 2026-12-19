@@ -67,7 +67,10 @@
           <hr class="menusep not-qc not-record">
           <button role="menuitem" data-tip="Episodes or other scripts, each where it starts in this video" data-act="addScript" class="not-qc not-record"><span>Add a script…</span><span data-keys="addScript"><kbd>⌥⇧M</kbd></span></button>
           <button role="menuitem" data-tip="A broadcaster’s segment list: no blocks between segments" data-act="importZones" class="not-qc not-record"><span>Import no-go zones…</span><span data-keys="importZones"><kbd>⌥⇧N</kbd></span></button>
-          <hr class="menusep">
+          <hr class="menusep record-only" id="takesSep" hidden>
+          <button role="menuitem" data-tip="Bring in takes you recorded from another recording file" data-act="importTakes" id="importTakesItem" class="record-only" hidden><span>Import takes…</span><span data-keys="importTakes"><kbd>⌥⇧N</kbd></span></button>
+          <button role="menuitem" data-tip="The timecode at the video’s first frame, for the mixer, and how far a take may run past its block" data-act="ownTiming" id="ownTiming" class="own-only"><span>Start timecode and grace…</span><span data-keys="ownTiming"><kbd>⌥⇧T</kbd></span></button>
+          <hr class="menusep not-record">
           <button role="menuitem" data-tip="Blocks, settings and where you were" data-act="saveProject"><span>Save</span><kbd><span class="mod"></span>S</kbd></button>
           <button role="menuitem" data-tip="The project as a new file" data-act="saveProjectAs"><span>Save as…</span><kbd><span class="mod"></span>⇧S</kbd></button>
           <button role="menuitem" data-tip="Keep the project in your Drive, to open on any computer" data-act="saveDrive" id="saveDriveItem" class="not-record" hidden><span>Save to Google Drive</span><span data-keys="saveDrive"><kbd>⌥⇧U</kbd></span></button>
@@ -262,6 +265,15 @@
           <button id="recGo" class="recgo" data-tip="Record the selected block (Enter or R). Press again or Space to stop, or Esc to stop and discard the take">● Record</button>
           <button id="recPunch" data-tip="Punch in: pick up the block's take from the playhead, keeping what's before it (Shift+Enter or Shift+R). E puts the playhead at the end of the take">Punch in</button>
           <button id="recMic" data-tip="Mic check: read a few lines and see where your peaks land, to set your gain">Mic check</button>
+          <span class="navwrap">
+            <button id="takesBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="takesMenu" data-tip="Jobs for the takes you have, such as cleaning up (⌥⇧M)" hidden>Takes <span class="caret" aria-hidden="true">▾</span></button>
+            <div class="navmenu clipmenu" id="takesMenu" role="menu" aria-labelledby="takesBtn" hidden>
+              <button role="menuitem" id="recClean" data-tip="List the takes no export uses, such as those not chosen for their block, and delete the ones you choose">Clean up takes…</button>
+              <button role="menuitem" id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too" hidden>Move takes to a folder…</button>
+              <button role="menuitem" id="recAllOrig" data-tip="Move every alt take to its block’s own takes, for alts recorded by mistake. Asks first" hidden>Make every alt original…</button>
+            </div>
+          </span>
+          <input type="file" id="recLinkFile" accept=".scribecuerec,.scribecue-rec" hidden>
           <canvas id="recMeter" width="220" height="16" role="img" aria-label="Microphone level. Aim for the green zone"></canvas>
           <div class="recslot" id="recSlot" data-tip="How much of the block's slot is left"><div id="recSlotFill"></div></div>
           <span id="recStatus"></span>
@@ -276,23 +288,6 @@
             <label data-tip="Raise this until the flash and the beep happen together. Empty uses the browser's own figure. Wired headphones need little or none">Sync <input type="number" id="recSync" step="10" min="-500" max="1000" placeholder="auto"> ms</label>
             <button id="recTest">Sync test</button>
             <span id="recFlash" class="recflash" hidden></span>
-          </div>
-          <div class="recrow" id="ownBringInRow" hidden>
-            <button id="ownBringIn" data-tip="Copy in the takes you recorded from this project’s recording file, matched to its blocks by their words">Bring in takes from your recording file…</button>
-          </div>
-          <div class="recrow own-only">
-            <button id="ownTiming" data-tip="The timecode at the video’s first frame, for the mixer, and how far a take may run past its block">Start timecode and grace…</button>
-          </div>
-          <div class="recrow" id="recMoveRow" hidden>
-            <button id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too">Move takes to a folder…</button>
-          </div>
-          <div class="recrow" id="recCleanRow" hidden>
-            <button id="recClean" data-tip="List the takes no export uses, such as those not chosen for their block, and delete the ones you choose">Clean up takes…</button>
-            <button id="recAllOrig" data-tip="Move every alt take to its block’s own takes, for alts recorded by mistake. Asks first" hidden>Make every alt original…</button>
-          </div>
-          <div class="recrow" id="recLinkRow" hidden>
-            <button id="recLink" data-tip="Takes recorded with Scribecue 0.67 or earlier stay with that version's recording file. Choose it to bring its takes into this one">Bring in takes from an older recording file</button>
-            <input type="file" id="recLinkFile" accept=".scribecuerec,.scribecue-rec" hidden>
           </div>
         </details>
         <ol id="recTakes" class="rectakes" aria-label="Takes of the selected block"></ol>
@@ -2113,6 +2108,9 @@ docker compose up -d --build</code></pre>
             <dt data-keys="recAlt"><kbd>A</kbd></dt><dd>Alt: switch between the block and your own wording for it</dd>
             <dt data-keys="recZoom"><kbd>Z</kbd></dt><dd>Zoom to the block's take, or back</dd>
             <dt data-keys="recCues"><kbd>B</kbd></dt><dd>Sound cues on or off: pips count you in to each take, and mark the end of its time</dd>
+            <dt data-keys="takesMenu"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></dt><dd>Takes: clean up, move to a folder, or make every alt original</dd>
+            <dt data-keys="importTakes"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd></dt><dd>Import takes from another recording file</dd>
+            <dt data-keys="ownTiming"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>T</kbd></dt><dd>Start timecode and grace, when recording your own script</dd>
             <dt data-keys="play"><kbd>Space</kbd></dt><dd>Stop recording</dd>
             <dt data-keys="recDiscard" data-fixed="Escape"><kbd>Esc</kbd></dt><dd>Stop recording, and discard the take</dd>
             <dt><kbd>V</kbd></dt><dd>Hear the block read by text to speech, as a guide</dd>

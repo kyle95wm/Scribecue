@@ -193,6 +193,23 @@ const AUDIT_MORE = `(async () => {
     m.hidden = true;
   }
 
+  // Takes, in Record mode, with every item: opened from its button, all of it inside the window.
+  {
+    const was = document.body.className, btn = document.getElementById('takesBtn'), menu = document.getElementById('takesMenu');
+    document.body.classList.remove('mode-write', 'mode-transcribe', 'mode-qc');
+    document.body.classList.add('mode-record', 'rec-own');
+    btn.hidden = false;
+    for (const el of menu.querySelectorAll('[hidden]')) el.hidden = false;
+    btn.click();
+    await wait(50);
+    if (menu.hidden || !menu.offsetHeight) out.push('the Takes menu did not open');
+    else check(menu, 'the Takes menu');
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    if (!menu.hidden) out.push('a click elsewhere did not close the Takes menu');
+    btn.hidden = true;
+    document.body.className = was;
+  }
+
   // The tallest tooltip still fits: the longest text, as wide as a tooltip gets.
   const tip = document.getElementById('tip');
   const longest = [...document.querySelectorAll('[data-tip]')].map((e) => e.getAttribute('data-tip')).sort((a, b) => b.length - a.length)[0];

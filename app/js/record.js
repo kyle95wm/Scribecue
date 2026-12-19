@@ -136,19 +136,19 @@ export function initRecord(h) {
       b.setAttribute('aria-checked', String(on));
       b.disabled = busy;
     }
-    $('recLinkRow').hidden = !rec?.project || !!h.own?.(); // a writer's own takes were never in an older file
-    $('ownBringInRow').hidden = !rec || !h.own?.() || !h.ownFrom?.() || keep !== 'ready';
-    $('ownBringIn').disabled = busy;
-    $('recMoveRow').hidden = !rec || keep !== 'ready' || currentSession()?.where !== 'browser' || !canUseFolders();
-    $('recMove').disabled = busy;
-    $('recCleanRow').hidden = !rec || keep !== 'ready';
-    $('recClean').disabled = busy;
+    // Takes ▾, and Import takes… in the File menu (see importTakes).
+    $('takesBtn').hidden = !rec || keep !== 'ready';
+    $('takesBtn').disabled = busy;
+    $('recMove').hidden = currentSession()?.where !== 'browser' || !canUseFolders();
     $('recAllOrig').hidden = !takes.some((t) => isAlt(t) && t.block >= 0);
-    $('recAllOrig').disabled = busy;
+    const from = importFrom();
+    $('importTakesItem').hidden = !from;
+    $('importTakesItem').disabled = busy;
+    $('takesSep').hidden = !from && !h.own?.();
     cleanSync();
     const sn = currentSession()?.name;
     el.count.dataset.tip = where === 'folder' ? `Takes are kept in ${sn}, a folder you can copy to another computer`
-      : currentSession() ? (canUseFolders() ? 'Takes are kept in this browser. Move them to a folder, under Microphone, lead-in and sync, to copy them to another computer'
+      : currentSession() ? (canUseFolders() ? 'Takes are kept in this browser. Move them to a folder, under Takes, to copy them to another computer'
         : 'Takes are kept in this browser. Export a session package to move them to another computer, or before clearing its data')
       : 'Takes are kept in this browser. Clearing its data for Scribecue loses them';
     el.where.hidden = !rec || (keep !== 'choose' && keep !== 'paused');
@@ -187,7 +187,7 @@ export function initRecord(h) {
     if (busy && cap?.block === i && cap.slot.hold) note(`Recording ${what} ${list.length + 1} of block ${i + 1}. Read it when the video stops, then press Enter.`);
     else if (busy && cap?.block === i) note(cap.punch ? `Punching in: ${what} ${list.length + 1} of block ${i + 1}, from ${what} ${list.findIndex((t) => t.id === cap.punch.base.id) + 1}.` : `Recording ${what} ${list.length + 1} of block ${i + 1}.`);
     else if (!list.length && side) note(`Block ${i + 1} has no alt yet. Type your wording in the block and press Enter, then Enter or R to record it. Press A to go back to the original.`);
-    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length && !h.own?.() ? ' Takes from an older recording file can be brought in, under Microphone, lead-in and sync.' : ''));
+    else if (!list.length) note(`Block ${i + 1} has no takes yet. Press Enter or R to record it.` + (rec?.project && !takes.length && !h.own?.() ? ' To bring in takes from an older recording file, choose Import takes… in the File menu.' : ''));
     list.forEach((t, k) => {
       const li = document.createElement('li');
       const j = judgePeak(t.peak), pt = placed(t), over = overrun(pt, slot, zones());
@@ -1672,8 +1672,22 @@ export function initRecord(h) {
     h.seek(h.blocks()[i].start);
   }
 
-  // ---- takes from a recording file made before projects, kept under its own script
-  $('recLink').addEventListener('click', () => $('recLinkFile').click());
+  // ---- File → Import takes…: where the takes can come from, if anywhere. A writer's own
+  // are in the recording file their project sent; a narrator's, in one made before projects.
+  function importFrom() {
+    if (!rec) return null;
+    if (h.own?.()) return h.ownFrom?.() && keep === 'ready' ? 'sent' : null;
+    return rec.project ? 'older' : null;
+  }
+  function importTakes() {
+    if (state !== 'idle') return;
+    const from = importFrom();
+    if (from === 'sent') return bringInSent();
+    if (from === 'older') return $('recLinkFile').click();
+    h.toast(h.own?.() && h.ownFrom?.() ? 'Choose where to keep takes first' : 'There’s no other recording file to import takes from');
+  }
+
+  // Takes from a recording file made before projects, kept under its own script.
   $('recLinkFile').addEventListener('change', async (ev) => {
     const f = ev.target.files[0];
     ev.target.value = '';
@@ -1695,9 +1709,9 @@ export function initRecord(h) {
     } catch (e) { h.toast(`Couldn’t bring in the takes: ${e.message}`); }
   });
 
-  // ---- a writer's takes from the recording file their project sent, recorded by them before
+  // A writer's takes from the recording file their project sent, recorded by them before
   // they recorded from the project itself: copied in, and matched to its blocks by their words.
-  $('ownBringIn').addEventListener('click', async () => {
+  async function bringInSent() {
     const key = h.ownFrom?.(), s = currentSession();
     if (!rec || !key || !s || state !== 'idle') return;
     let dir = await sessionDirOf(key, true);
@@ -1720,7 +1734,7 @@ export function initRecord(h) {
     await reload(true);
     h.toast(n ? `Brought in ${n} take${n === 1 ? '' : 's'} from your recording file. Blocks you’ve reworded since need recording again`
       : 'The takes of your recording file are here already');
-  });
+  }
 
   // ---- opening and leaving
   return {
@@ -1728,7 +1742,7 @@ export function initRecord(h) {
     // For Diagnostics: the last take's microphone, and the sync setting.
     get audio() { return { mic: lastMic && { ...lastMic }, sync: syncMs }; },
     get open() { return !!rec; },
-    toggle, punch, exportWav, exportSession, chooseWhere, finish, render, nextPickup, undoDelete,
+    toggle, punch, importTakes, exportWav, exportSession, chooseWhere, finish, render, nextPickup, undoDelete,
     get session() { return !!rec && !!currentSession(); },
     get pickups() { return rec ? pickups().length : 0; },
     // How many blocks have an alt in the export, and the Alt switch (A).
