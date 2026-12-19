@@ -121,7 +121,7 @@ export const STEPS = [
     target: '#takesBtn',
     only: 'record',
     title: 'Looking after your takes',
-    text: () => `Takes (${keyFor('takesMenu')}) has jobs for the takes you already have, such as cleaning up the ones you didn’t use. Your microphone, lead-in and sync are just below it.`,
+    text: () => `Takes (${keyFor('takesMenu')}) has jobs for the takes you already have. Check the words has Whisper listen for anything you missed, and Clean up takes deletes the ones you didn’t use. Your microphone, lead-in and sync are just below it.`,
   },
   {
     target: '#fileBtn',

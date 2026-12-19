@@ -148,7 +148,7 @@ async function download() {
     await ask('download');
     stt.on = true;
     save();
-    hooks.toast('Whisper downloaded. Blocks you mark with H now fill in by themselves');
+    hooks.toast(hooks.recording() ? 'Whisper downloaded. Choose Check the words… under Takes' : 'Whisper downloaded. Blocks you mark with H now fill in by themselves');
   } catch (e) {
     hooks.toast(`Whisper didn’t download: ${e.message}`);
   }
@@ -233,7 +233,7 @@ export function openStt() {
   checkStt();
 }
 
-let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, language: () => 'en-us' };
+let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, recording: () => false, language: () => 'en-us' };
 export function initStt(h) {
   hooks = { ...hooks, ...h };
   const d = $('sttDlg');

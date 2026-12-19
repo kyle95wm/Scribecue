@@ -5937,6 +5937,7 @@ initStt({
   cues: () => S.cues,
   changed: () => updateInd(),
   transcribing: () => S.mode === 'transcribe',
+  recording: () => S.mode === 'record',
   beforeBatch: () => pushUndo(),
   fill: (c) => {
     if (!S.videoFile) throw new Error('open the video or audio first');
@@ -7802,7 +7803,7 @@ $('recFreshGo').addEventListener('click', () => {
 // Keys stay in these windows, away from the app's shortcuts. Stopped here, before they reach
 // a field, so a field's own keys are handled here too: Enter in the timecode saves.
 document.addEventListener('keydown', (e) => {
-  if (!(recFileDlg.open || $('recFreshDlg').open || $('recExportDlg').open || $('narrDlg').open || $('recSessionDlg').open || $('recPackDlg').open || $('recPackFolderDlg').open || $('cleanDlg').open || $('takesFromDlg').open || $('wavInDlg').open || $('driveVideoDlg').open)) return;
+  if (!(recFileDlg.open || $('recFreshDlg').open || $('recExportDlg').open || $('narrDlg').open || $('recSessionDlg').open || $('recPackDlg').open || $('recPackFolderDlg').open || $('cleanDlg').open || $('takesFromDlg').open || $('wavInDlg').open || $('wordsDlg').open || $('driveVideoDlg').open)) return;
   e.stopPropagation();
   if (e.key === 'Enter' && !e.isComposing && e.target === $('recFileStart')) { e.preventDefault(); saveRecordingFile(); }
 }, true);
@@ -7997,6 +7998,10 @@ function showAlts(note, same) {
 }
 
 recorder = initRecord({
+  // Whisper, for checking the words in takes: whether it's ready, its setup, and what it hears.
+  canListen: async () => stt.ready || checkStt(),
+  setUpListening: () => openStt(),
+  listen: (samples) => transcribe(samples),
   own: () => recOwn, // a writer recording their own script, without a recording file
   ownFrom: () => ownFrom, // the takes key of the recording file their project sent, if any
   ownInDrive: () => ownInDrive, // their project is saved in Google Drive
@@ -10715,6 +10720,7 @@ const REC_RUN = {
   recZoom: () => zoomToTake(),
   recCues: () => toggleCues(),
   takesMenu: () => { if (!$('takesBtn').hidden && !$('takesBtn').disabled) toggleMenu($('takesMenu')); },
+  checkWords: () => recorder.checkWords(),
   importTakes: () => recorder.importTakes(),
   ownTiming: () => changeOwnTiming(),
 };
