@@ -201,10 +201,12 @@ the start of the link, before the `#`, to your Docker address, such as `http://l
 | Leave someone's project | **Leave**, in Share | The project and its video are removed from this browser. To keep them as your own, click **Keep a copy here** first |
 | Work on something else | **File, Close**, or open another project | The shared project stays in this browser. Open it again from **File, Shared projects…**. Changes not sent yet go then |
 
-**Your saved project file** is a copy of the shared project as it was when you saved. If
-you open it in a browser that has the shared project, Scribecue asks first. It can open the
-shared project as it is now, or open the file on its own, not shared. A QC package of it
-always opens on its own. A file never replaces others' changes.
+**Your saved project file** is a copy of the shared project as it was when you saved. It never
+replaces others' changes.
+
+- Opening it in a browser that has the shared project? Choose the shared project as it is now,
+  or the file on its own, not shared.
+- A QC package of it always opens on its own.
 
 ## Privacy
 

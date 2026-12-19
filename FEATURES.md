@@ -8,6 +8,17 @@ What Scribecue does, and where each part works: the web version at
   [Running it yourself](Guides/INSTALL.md).
 - Most features work the same in both. The ones that differ are in **bold**.
 
+## Contents
+
+- [Writing and editing](#writing-and-editing)
+- [Voices](#voices)
+- [Speech to text](#speech-to-text)
+- [Opening files](#opening-files)
+- [Exporting](#exporting)
+- [AI help](#ai-help)
+- [Sharing](#sharing)
+- [Running, updating and privacy](#running-updating-and-privacy)
+
 ## Writing and editing
 
 | Feature | Web version | Docker |

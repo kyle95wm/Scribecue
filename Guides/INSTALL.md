@@ -11,17 +11,32 @@ included, or to run Piper, Kokoro, Whisper or Ollama in containers next to it.
 
 - [What you need](#what-you-need)
 - [Install](#install)
-- [Starting and stopping](#starting-and-stopping), and [installing it as an app](#installing-it-as-an-app)
-- [Natural-sounding voices (Piper)](#natural-sounding-voices-piper)
-- [More lifelike voices (Kokoro)](#more-lifelike-voices-kokoro)
-- [Speech to text (Whisper)](#speech-to-text-whisper)
-- [The full mix in the video (ffmpeg)](#the-full-mix-in-the-video-ffmpeg)
-- [Ollama in Docker](#ollama-in-docker)
+- [Starting and stopping](#starting-and-stopping)
+  - [Installing it as an app](#installing-it-as-an-app)
+- [Optional extras](#optional-extras)
+  - [Natural-sounding voices (Piper)](#natural-sounding-voices-piper)
+  - [More lifelike voices (Kokoro)](#more-lifelike-voices-kokoro)
+  - [Speech to text (Whisper)](#speech-to-text-whisper)
+  - [The full mix in the video (ffmpeg)](#the-full-mix-in-the-video-ffmpeg)
+  - [Ollama in Docker](#ollama-in-docker)
 - [On another computer](#on-another-computer)
-- [Moving your work](#moving-your-work), between the web version and Docker, or to another computer
-- [Updating](#updating), and [trying the next version](#trying-the-next-version)
+  - [With Tailscale](#with-tailscale)
+  - [With Caddy](#with-caddy)
+  - [What changes](#what-changes)
+- [Moving your work](#moving-your-work)
+  - [Syncing settings](#syncing-settings)
+- [Updating](#updating)
+  - [Trying the next version](#trying-the-next-version)
+  - [If you used the takes container](#if-you-used-the-takes-container)
 - [If something goes wrong](#if-something-goes-wrong)
-- [Development](#development), [Claude Code and Codex skills](#claude-code-and-codex-skills), and [running your own copy](#running-your-own-copy)
+- [Development](#development)
+  - [Running it without Docker](#running-it-without-docker)
+  - [Checks](#checks)
+  - [Trying a slower computer](#trying-a-slower-computer)
+  - [Releasing](#releasing)
+  - [Screenshots and voice samples](#screenshots-and-voice-samples)
+  - [Claude Code and Codex skills](#claude-code-and-codex-skills)
+  - [Running your own copy](#running-your-own-copy)
 
 ## What you need
 
@@ -113,7 +128,33 @@ you stop it. In the `Scribecue` folder:
 Click **Install app** in the bottom right to give Scribecue its own window and icon.
 Docker still needs to be running. If you change `SCRIBECUE_PORT`, install it again.
 
-## Natural-sounding voices (Piper)
+## Optional extras
+
+Each of these runs in its own container, with no internet access once it's built, except Ollama.
+Add as many as you like.
+
+| To add | Put in `COMPOSE_PROFILES` |
+| --- | --- |
+| [Piper](#natural-sounding-voices-piper), natural-sounding voices | `piper` |
+| [Kokoro](#more-lifelike-voices-kokoro), more lifelike voices | `kokoro` |
+| [Whisper](#speech-to-text-whisper), speech to text | `whisper` |
+| [ffmpeg](#the-full-mix-in-the-video-ffmpeg), more video and audio exports | `ffmpeg` |
+| [Ollama](#ollama-in-docker), AI help on your own computer | `ollama` |
+
+1. In the Scribecue folder, create a file called `.env`, or open the one there.
+2. List what you want, with commas between:
+
+   ```
+   COMPOSE_PROFILES=piper,whisper
+   ```
+
+3. Build and start it, then reload Scribecue:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+### Natural-sounding voices (Piper)
 
 [Piper](https://github.com/OHF-Voice/piper1-gpl) can run in a second container next to the
 editor. Its voices run on your computer, so your script never leaves it, and they work
@@ -151,7 +192,7 @@ PIPER_VOICES=en_US-lessac-medium en_GB-jenny_dioco-medium
 To stop using Piper, remove the `COMPOSE_PROFILES` line from `.env` and run
 `docker compose down`, then `docker compose up -d`.
 
-## More lifelike voices (Kokoro)
+### More lifelike voices (Kokoro)
 
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) is a newer, free, open-source voice
 model whose voices sound closer to a person reading than Piper's. Like Piper, it runs in
@@ -178,10 +219,11 @@ no internet access, and only Scribecue's own server can reach it. Reload Scribec
 pick a voice from the **Kokoro** group in the voice menu. Lengths are exact, and you can
 export a description track, as with Piper.
 
-Kokoro takes longer to read than Piper: a line takes a second or two on a recent computer,
-against a fraction of a second. Scribecue reads blocks ahead in the background, so you
-mostly won't notice, but fitting every block's speed takes longer. It reads between half
-and twice its normal speed. Speeds outside that are greyed out in the block's speed menu.
+- **It takes longer than Piper:** a second or two for a line on a recent computer. Blocks are
+  read ahead in the background, so you mostly won't notice. Fitting every block's speed does
+  take longer.
+- **It reads between half and twice its normal speed.** Speeds outside that are greyed out in the
+  block's speed menu.
 
 For a smaller, quicker model that sounds a little rougher, add this line to `.env`, then
 build again:
@@ -192,7 +234,7 @@ KOKORO_MODEL=kokoro-v1.0.int8.onnx
 
 Both can run at once. Scribecue only uses the one whose voice is chosen.
 
-## Speech to text (Whisper)
+### Speech to text (Whisper)
 
 [Speech to text](TRANSCRIBING.md#speech-to-text-with-whisper) types each line you mark
 with `H`, using [Whisper](https://github.com/SYSTRAN/faster-whisper) in a container next to
@@ -224,7 +266,7 @@ WHISPER_MODEL=medium.en
 several times slower. Models without `.en`, such as `small` or `large-v3`, understand other
 languages too.
 
-## The full mix in the video (ffmpeg)
+### The full mix in the video (ffmpeg)
 
 With [ffmpeg](https://ffmpeg.org), the [full mix](WRITING.md#exporting-the-full-mix) can
 also be saved as AAC, AC-3 or E-AC-3. Putting it in the video works without ffmpeg, but
@@ -258,13 +300,13 @@ an hour of 1080p video on a recent computer, and longer on an older one.
 While it works, Docker needs room for a copy of the video and the finished file. Both are
 deleted as soon as the file is saved, or five minutes after Scribecue is closed mid-way.
 
-## Ollama in Docker
+### Ollama in Docker
 
 [AI help](AI.md) can use Ollama, which runs AI models on your own computer. It's for
 programmes you mustn't send to an online provider, or for working offline.
-Usually you'd install the [Ollama app](https://ollama.com), but it can also run in a
-container next to Scribecue, with nothing installed outside Docker. Add `ollama` to the
-profiles in `.env`, for example:
+
+Usually you'd install the [Ollama app](https://ollama.com). To keep it inside Docker instead,
+add `ollama` to the profiles in `.env`, for example:
 
 ```
 COMPOSE_PROFILES=piper,ollama
@@ -578,7 +620,9 @@ delete it. To move them, go back to 0.100.1 for a moment:
 
 ## Development
 
-The app is plain HTML, CSS and JavaScript with no build step. To run it without Docker:
+The app is plain HTML, CSS and JavaScript with no build step.
+
+### Running it without Docker
 
 ```bash
 scripts/serve.py
@@ -594,19 +638,25 @@ To try a branch in Docker, run `scripts/docker-up.sh` on it. It runs beside the 
 <http://localhost:9484/>, with the branch after the version in the footer, as in
 [Trying the next version](#trying-the-next-version).
 
-Run the checks before committing, pushing or opening a pull request:
+### Checks
+
+Run these before committing, pushing or opening a pull request:
 
 ```bash
 scripts/check.sh
 ```
 
-This checks the JavaScript syntax and runs the unit tests in `tests/`. It asks Chrome
-whether it accepts every file picker, so it needs Chrome or Chromium. Set `CHROME` to its
-path if it isn't found. Last, it builds the Docker image and checks that it serves the app
-with its security headers. Use `scripts/check.sh --no-docker` to skip the Docker part. The
-same checks run on GitHub for every push and pull request.
+- It checks the JavaScript, runs the tests in `tests/`, and builds and tries the Docker image.
+- It needs Chrome or Chromium. Set `CHROME` to its path if it isn't found.
+- Without Docker, use `scripts/check.sh --no-docker`.
+- The same checks run on GitHub for every push and pull request.
 
-To try a change on a slower computer, run Linux Chromium with less CPU:
+After changing a guide's headings, run `node scripts/guide-contents.mjs`. It updates the
+guide's Contents list, which the tests check.
+
+### Trying a slower computer
+
+Run Linux Chromium with less CPU:
 
 ```bash
 scripts/slow-chromium.sh 0.5
@@ -648,7 +698,7 @@ scripts/slow-chromium.sh reset
 This clears everything Chromium keeps, including unsaved blocks and takes. Files in your
 folder stay. Add `all` to remove the image and the test film too.
 
-To release a new version:
+### Releasing
 
 1. Write the release's notes at the top of [app/changelog.json](../app/changelog.json). The
    app shows them in its **What's new** window after an update, so write them for the
@@ -663,6 +713,8 @@ To release a new version:
    ```bash
    gh release create v0.2.0 --target main --title "Scribecue 0.2.0" --notes-file <(node scripts/release-notes.mjs 0.2.0)
    ```
+
+### Screenshots and voice samples
 
 To retake the README screenshots after a visible change, run `scripts/screenshots.sh`. It
 needs ffmpeg, Node, Python 3 and Google Chrome (set `CHROME` to its path if it isn't in

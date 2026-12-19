@@ -84,6 +84,9 @@ A change to what people see or do can leave a guide out of date. Check in the sa
   `tests/tour.test.mjs` to match. A new part of the header or the area under the video may
   need a step of its own.
 - Fix what no longer matches, and remove what no longer exists. Small changes count too.
+- After changing a guide's headings, run `node scripts/guide-contents.mjs` to update its
+  Contents list. Keep the names of existing headings: the app, and older versions of it, link
+  to them.
 - In your pull request, say which guides you changed, or that none needed it.
 
 ## Design language

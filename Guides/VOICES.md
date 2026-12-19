@@ -13,6 +13,21 @@ The voices Scribecue can read with, and how to add more natural ones.
 
 Choose a voice in **Settings → Text to speech** (`Alt+Shift+V`).
 
+## Contents
+
+- [Voices on your computer](#voices-on-your-computer)
+- [Online voices](#online-voices)
+- [Piper voices](#piper-voices)
+  - [In the web version](#in-the-web-version)
+  - [With Docker](#with-docker)
+- [Kokoro voices](#kokoro-voices)
+  - [Kokoro in the web version](#kokoro-in-the-web-version)
+  - [Kokoro with Docker](#kokoro-with-docker)
+- [Google Cloud voices](#google-cloud-voices)
+- [Amazon Polly voices](#amazon-polly-voices)
+- [Good to know](#good-to-know)
+- [Voices on another computer](#voices-on-another-computer)
+
 ## Voices on your computer
 
 Scribecue uses the voices built into your computer to start with. To add more, then reload
@@ -32,10 +47,11 @@ voice, use [Piper](#piper-voices) or [Kokoro](#kokoro-voices).
 
 ## Online voices
 
-Tick **Include online voices** in **Settings → Online voices**. They often sound more
-natural, but each block's text is sent to the company that runs the voice, such as Google
-or Microsoft, and they need the internet. Edge has dozens, Chrome a few, and Safari and
-Firefox none.
+Tick **Include online voices** in **Settings → Online voices**. They often sound more natural.
+
+- They need the internet. Each block's text is sent to the company that runs the voice, such as
+  Google or Microsoft.
+- Edge has dozens, Chrome a few, and Safari and Firefox none.
 
 ## Piper voices
 
@@ -45,9 +61,9 @@ computer, and it works offline.
 
 - **Lengths are exact straight away,** and each line always takes the same time.
 - **You can export a description track:** every reading as one audio file, ready to mix
-  with the programme. It's in **File → Export…**. Choose WAV or MP3 under **Save as**
-  in the text to speech settings. An MP3 is much smaller, about 43 MB an hour at 96 kbps
-  against 160 MB for a WAV. For the final mix, a WAV keeps full quality.
+  with the programme. It's in **File → Export…**.
+- **WAV or MP3:** choose under **Save as** in the text to speech settings. A WAV keeps full
+  quality for the final mix, at about 160 MB an hour. An MP3 is about 43 MB.
 
 There are four English voices. Click one to hear it: [Lessac](../docs/voices/lessac.mp3)
 and [Ryan](../docs/voices/ryan.mp3) (US), and [Alba](../docs/voices/alba.mp3) and
@@ -133,12 +149,12 @@ spending limit. Then paste it under **Amazon Polly voices** in **Settings → On
 
 ## Voices on another computer
 
-A plain project keeps voice choices, not the voices or their audio. Another voice can
-take a different time to read the same words. A Write project with a missing voice
-opens in QC, with its saved timings fixed. An approximate preview must be chosen
-explicitly. A Transcribe project opens in Transcribe, as it doesn't read aloud.
+A project keeps which voices you chose, not the voices or their audio. Another voice can take a
+different time to read the same words.
 
-For accurate TTS review, send a [QC package](QC.md#make-a-portable-qc-package).
-It keeps the Google Cloud, Amazon Polly and Kokoro readings, so the reviewer needs no key or Docker.
-The reviewer's computer reads Piper blocks, with the same voice. For built-in voices,
-supply a recorded review mix instead.
+- **Opening a Write project with a voice missing?** It opens in QC, with its saved timings fixed.
+  It only uses another voice if you choose to.
+- **Sending it for review?** Send a [QC package](QC.md#make-a-portable-qc-package). It keeps the
+  Google Cloud, Amazon Polly and Kokoro readings, so the reviewer needs no key or Docker. Their
+  computer reads Piper blocks, with the same voice.
+- **Used a built-in voice?** Send a recorded review mix instead.

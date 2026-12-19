@@ -2,89 +2,65 @@
 
 How Scribecue is laid out, the loop you work in, and how to save and export.
 
+## Contents
+
+- [Modes](#modes)
+- [The loop](#the-loop)
+  - [The writing loop](#the-writing-loop)
+  - [The transcribing loop](#the-transcribing-loop)
+  - [The recording loop](#the-recording-loop)
+- [Getting around](#getting-around)
+  - [Floating the video](#floating-the-video)
+- [Working with blocks](#working-with-blocks)
+  - [Editing a block](#editing-a-block)
+  - [Changing several blocks at once](#changing-several-blocks-at-once)
+  - [Adding scripts to a project](#adding-scripts-to-a-project)
+  - [When the video is edited again](#when-the-video-is-edited-again)
+- [Notes on the timeline](#notes-on-the-timeline)
+  - [Comments](#comments)
+  - [Bookmarks](#bookmarks)
+  - [No-go zones](#no-go-zones)
+- [See the dialogue on the timeline](#see-the-dialogue-on-the-timeline)
+  - [Fixing the lane](#fixing-the-lane)
+  - [No subtitles?](#no-subtitles)
+- [Saving](#saving)
+  - [The File menu](#the-file-menu)
+  - [Saving to Google Drive](#saving-to-google-drive)
+  - [The video in Google Drive](#the-video-in-google-drive)
+- [Exporting](#exporting)
+  - [Which file to send](#which-file-to-send)
+  - [Checking spelling and grammar](#checking-spelling-and-grammar)
+  - [DAW markers](#daw-markers)
+  - [Running ffmpeg yourself](#running-ffmpeg-yourself)
+- [Settings](#settings)
+  - [Appearance](#appearance)
+  - [Backing up your settings](#backing-up-your-settings)
+  - [Stats](#stats)
+- [Videos and sound](#videos-and-sound)
+  - [Supported files](#supported-files)
+  - [Files with several audio tracks](#files-with-several-audio-tracks)
+  - [If a video won't play](#if-a-video-wont-play)
+  - [If a video has no sound](#if-a-video-has-no-sound)
+  - [If the picture freezes](#if-the-picture-freezes)
+- [Your computer](#your-computer)
+  - [What your computer needs](#what-your-computer-needs)
+  - [On a slower computer](#on-a-slower-computer)
+- [Other handy features](#other-handy-features)
+
 ## Modes
 
 The switch next to Scribecue’s name chooses what you’re doing.
 
 | Mode | Use it for |
 | --- | --- |
-| **Transcribe** | Time existing narration with H. Whisper can type it for you. |
+| **Transcribe** | Time existing narration with `H`. Whisper can type it for you. |
 | **Write** | Write descriptions and hear them with text to speech. |
-| **QC** | Review scripts; the package creator decides whether edits are allowed. Listen to original readings or programme sound, and leave comments. |
+| **QC** | Review a script and leave [comments](#comments). Whoever made the package decides if you can edit it. See [QC review](QC.md). |
 | **Record** | Narrate your own script against the video. Another narrator gets a [recording file](RECORDING.md#making-the-recording-file) instead. |
 
-Switching keeps your work. QC follows the package’s saved editing permission. Comments work in Write and QC.
-
-The first time you use a mode, a short setup for it opens. That includes opening a file that switches modes, such as a QC package or a recording file. You can skip it.
+Switching keeps your work. The first time you use a mode, a short setup opens. You can skip it.
 
 ![Setup asking what you're working on: transcribing, writing or QC review](../docs/screenshots/setup.png)
-[The QC guide](QC.md) explains voice checks and portable review packages.
-
-## Settings
-
-**Settings**, at the top (`Alt+Shift+S`), has everything you set up rather than use while
-you work. It's in sections down the left:
-
-| Section | What's in it |
-|---|---|
-| **General** | Your name, setup and the tour, updates |
-| **Editing** | Replay, Lead-in, what dragging across the empty timeline does, spelling and grammar, and Return to start in Record mode |
-| **Transcribing** | Marking with `H`, speech to text |
-| **Appearance** | Highlight colour, text over the video, text size, floating video |
-| **Text to speech** | Voices, reading aloud, timings, audio exports |
-| **Online voices** | Google Cloud and Amazon Polly keys, and the browser's online voices |
-| **AI help** | Your AI provider, a TMDB key for the cast, and an OpenSubtitles key |
-| **Keyboard shortcuts** | Changing your keys |
-| **Storage** | What's kept in this browser, and backing up your settings |
-| **Stats** | Time worked, blocks written and takes recorded |
-| **Diagnostics** | Details to send with a problem report |
-
-To find a setting, type in **Search settings** at the top (`Ctrl/Cmd+F`). Press `Enter`
-for the first result, or click one to go to it.
-
-![Settings searched for voice, listing the Google, Amazon and browser voice settings first](../docs/screenshots/settings-search.png)
-
-Settings that are on show under the video, such as `REPLAY` or `STT`. Click one to open its
-section. `TTS` is different: clicking it turns text to speech off or on for the open project.
-
-**Run setup again**, under **General**, asks the first-time questions again. In Record mode, it sets up recording.
-Nothing changes until you press **Finish**.
-
-**Your name**, under **General**, is optional. It goes on your comments and on the blocks you change.
-Once someone else has changed blocks too, an open block shows who changed it last.
-
-**Appearance** changes how Scribecue looks in this browser. The first setup asks about it too:
-
-| Setting | What it changes |
-|---|---|
-| **Highlight colour** | Buttons and switches that are on, the mode switch, and the chosen block |
-| **Text over the video** | The style, size, background and position of the block shown over the picture |
-| **Text size** | The blocks in the list and the block editor |
-| **Floating video** | Whether the video floats in this tab or in its own window |
-
-For the text over the video, **Burnt in** looks as it does in a video with subtitles. Its size,
-background and position are set, so those rows are greyed out. Pick **Classic** for the look
-from before 0.114.0, with the ones you choose. For its dark box too, pick a **Dark** background.
-To keep clear of captions already in the video, pick Classic and put the text at the **Top**.
-
-**Reset to defaults** undoes them all.
-
-**Back up settings**, under **Storage**, saves your settings to a file. Import it in another
-browser to set it up the same way. Projects aren't in the file. API keys are only in it if
-you turn on **Include API keys** when exporting. To take everything, see
-[Moving your work](INSTALL.md#moving-your-work).
-
-**Stats** shows how much you've done: time in each mode, projects worked on, blocks and
-words written, and recording time and takes. Pick **Last 7 days**, **Last 30 days** or
-**All time**.
-
-- Time counts while you type, click, play or record. It stops after 5 minutes without any.
-- Blocks and words count what you write. Scripts you open or add don't count, and neither
-  do others' changes or suggestions you accept.
-- Stats stay in this browser. They aren't in projects or settings backups.
-- **Reset stats…** starts counting again from now.
-
-![Settings, with its sections down the left and General showing](../docs/screenshots/settings.png)
 
 ## The loop
 
@@ -146,40 +122,6 @@ playhead at the end of the take, step back with `←` to where to pick up, then 
 
 [Recording narration](RECORDING.md) has the details.
 
-## Editing a block
-
-Click a block in the list to open it. The playhead stays where it is while you edit.
-
-`Esc` or `Enter` closes the block and moves the playhead to it. The block stays selected.
-
-![An open block: its start and end, notes for the narrator, its text, and its speed, voice and volume](../docs/screenshots/editor.png)
-
-The open block shows its start and end, its text and, with text to speech on, its speed,
-voice and reading time. The buttons after the times move it:
-
-- back one frame;
-- to start at the playhead;
-- forward one frame.
-
-After a one-frame move, the playhead goes to the block's new start.
-
-The × deletes it.
-
-**Notes** sit above the text. Use them to tell the narrator something, such as how to say
-a name. Text to speech doesn't read them, and they don't change the block's timing. The
-list shows them in small text above each block's text, cut to one line.
-
-| To | Press |
-| --- | --- |
-| Set the start or end to the playhead | `A` / `S` |
-| Move the start or end by 100 ms | `Q` `W` / `E` `R` (add `Shift` for 10 ms) |
-| Move the whole block by 100 ms | `,` `.` (add `Shift` for 10 ms) |
-| Set the end to where the reading finishes (Write) | `Shift+V` |
-
-On the timeline, drag a block to move it, drag an edge to change its start or end, or drag
-across empty space to draw a new block. To move several at once, `Shift`+drag across them to
-[tick them](#changing-several-blocks-at-once), then drag one.
-
 ## Getting around
 
 | To | Press |
@@ -201,7 +143,7 @@ To zoom, use − and + at the top right of the timeline, `Ctrl/Cmd`+scroll, or p
 **Fit** shows the whole programme. Zoomed right in, the waveform shows each sound
 sharply, down to a few milliseconds.
 
-## Floating the video
+### Floating the video
 
 Double-click the video to float it in a window of its own. Every key still works.
 
@@ -216,82 +158,138 @@ Double-click the video to float it in a window of its own. Every key still works
 - **On another screen:** set **Floating video** to **In its own window**, under
   **Appearance** in Settings. This needs Chrome or Edge. Other browsers float it in the tab.
 
-## Saving
+## Working with blocks
 
-Press `Ctrl/Cmd+S` to save a **project** (`.scribecue`). It keeps everything: the blocks,
-their speeds, comments, bookmarks, your settings, where you were and which video goes with it. Keep one per
-programme. `Ctrl/Cmd+O` opens it again.
+### Editing a block
 
-- **Autosave:** once a project has a file, your changes are saved to it a couple of
-  seconds after you stop. If it says **autosave paused**, click it to let Scribecue save
-  again.
-- **A dot after the project name** means there are changes you haven't saved.
-- **Save a copy** with `Ctrl/Cmd+Shift+S`, for example before a big change.
-- **Open several files at once** by dragging them onto Scribecue together, such as a
-  project and its video.
-- **The video reopens with the project.** If you're asked, click **Reopen**. If the video
-  has moved, open it again with `Ctrl/Cmd+Shift+O`.
-- **File, New** starts an empty, untitled project, or the next episode. Next episode keeps
-  your notes and spelling words. The project you had open isn't changed.
-- **File, Add a script…** (`Alt+Shift+M`) adds episodes or other scripts to this project.
-  See [Adding scripts to a project](#adding-scripts-to-a-project).
-- **File, Fit to a new cut…** (`Alt+Shift+Z`) moves the blocks to match a video that was
-  edited again. See [When the video is edited again](#when-the-video-is-edited-again).
-- **File, Close** (`Alt+Shift+W`) closes the project and the video, for different work.
-  With unsaved changes, it asks whether to save first.
-- **File, Recents** (`Alt+Shift+R`) lists the last 20 projects, QC packages, recording
-  files and session packages you opened or saved. Search by name, or show one kind.
-- **Take a file off Recents** with its **×**, or click **Clear all**. The files themselves
-  stay where they are.
-- **Keep a project in Google Drive** to open it on any computer: **File, Save to Google
-  Drive** (`Alt+Shift+U`). From then on, saving and autosave go there. Open it with **File,
-  Open from Google Drive** (`Alt+Shift+G`). Its video can go too: see
-  [The video in Google Drive](#the-video-in-google-drive).
-- **A new project, with Drive connected:** the first `Ctrl/Cmd+S` asks for a name and where
-  to save it. Press **Always save new projects there** to stop being asked. Change it in
-  Settings, under **Google Drive**, with **Save new projects**.
-- **Changed on another computer?** Scribecue checks when it opens with the project, and when
-  you come back to it. It opens the newer version and says so.
-- **With changes here too,** it asks. **Open the newer version** or **Keep mine**. Either
-  way, this window's changes are saved beside it as "Name (2)", so nothing is lost.
-- **Open a Drive project in one place at a time.** In the one you leave, use **File, Close**.
-- **Rename a project in Drive** whenever you like. Scribecue keeps saving to it, under its
-  new name.
-- **Deleting the project you have open?** Choose **File → Close** first. Otherwise Scribecue
-  saves it to Drive again, so your work isn't lost.
+Click a block in the list to open it. The playhead stays where it is while you edit.
 
-Saving to a file on this computer, autosave, Recents and reopening the video need Chrome or
-Edge. Other browsers download a copy each time you save, and you open the video yourself. In
-any browser, a project in Google Drive saves and autosaves there.
+`Esc` or `Enter` closes the block and moves the playhead to it. The block stays selected.
 
-### The video in Google Drive
+![An open block: its start and end, notes for the narrator, its text, and its speed, voice and volume](../docs/screenshots/editor.png)
 
-Add the video to a project in Google Drive, and you don't need to carry it to your other
-computers.
+- **The buttons after the times** move the block back one frame, to start at the playhead, or
+  forward one frame. The × deletes it.
+- **Notes** tell the narrator something, such as how to say a name. Text to speech doesn't
+  read them, and they don't change the timing.
+- **With text to speech on,** it also shows the block's speed, voice and reading time.
 
-1. Save the project to Google Drive, with its video open.
-2. Click the message that offers to add the video, or choose **File, Video in Google
-   Drive…** (`Alt+Shift+Y`).
-3. For a large video, choose **As it is** or **Smaller (720p)**.
-4. Click **Add the video**. Keep Scribecue open until it's done.
+| To | Press |
+| --- | --- |
+| Set the start or end to the playhead | `A` / `S` |
+| Move the start or end by 100 ms | `Q` `W` / `E` `R` (add `Shift` for 10 ms) |
+| Move the whole block by 100 ms | `,` `.` (add `Shift` for 10 ms) |
+| Set the end to where the reading finishes (Write) | `Shift+V` |
 
-On the other computer, open the project from Google Drive, then click **Download the
-video**. It downloads once, into that browser.
+On the timeline:
 
-- **Only you can get it.** It's encrypted first, and needs your Google account.
-- **Sharing the project?** Others get the video only if you send it from **Share**. That uses
-  this copy, with no second upload. See [The video](SHARING.md#the-video).
-- **For a narrator,** see
-  [Sending through Google Drive](RECORDING.md#sending-through-google-drive).
-- **A smaller copy** is quicker to move and takes less space. It has only the audio track
-  you're listening to, and no subtitles. Export videos from the computer with the full one.
-- **Changed the video?** Open the new one, then choose **Use this video instead**.
-- **To delete only the video,** choose **Delete the video from Drive** in the same window.
-  The project and its script stay. Anyone you sent it to from Share can't download it any more.
-- **Deleting a project in Drive** doesn't delete its video. Delete the video first.
-- **Copies of the project** share the one video, so deleting it takes it from them all.
+- **Move a block:** drag it.
+- **Change its start or end:** drag an edge.
+- **Draw a new block:** drag across empty space.
+- **Move several at once:** `Shift`+drag across them to
+  [tick them](#changing-several-blocks-at-once), then drag one.
 
-## Comments
+### Changing several blocks at once
+
+1. Click **Select**, next to the search box. Each block gets a tick box.
+2. Click blocks to tick them. `Shift`+click ticks every block in between.
+3. Pick what to do in the bar under the search, or drag them on the timeline.
+
+| Button | What it does |
+|---|---|
+| **All** / **None** | Tick every block the list shows, or none. Search first to tick only matching blocks. |
+| **Replace…** | Find and replace text in the ticked blocks. |
+| **Move…** | Move them earlier or later by an amount you type. |
+| ◀ ▶ | Move them one frame back or forward. |
+| **Voice…** | Give them a text to speech voice. |
+| **Extended** | Make them pause the video while they're read, or stop. |
+| **Delete…** | Delete them, after asking. `Del` does the same. |
+
+`Ctrl/Cmd+Z` undoes any of these. **Done** or `Esc` stops ticking.
+
+Other ways to tick and move:
+
+- **Without Select:** `Ctrl/Cmd`+click or `Shift`+click a block, in the list or on the timeline.
+- **On the timeline:** `Shift`+drag across empty space ticks every block it crosses. Drag any
+  of them to move them all. Click empty space to untick them.
+- **With a plain drag:** choose **Ticks blocks** under **Dragging across the empty timeline** in
+  **Settings → Editing**. `Shift`+drag then draws a block.
+- **With the keys:** `,` `.` move all the ticked blocks. `Alt+Shift+←` `Alt+Shift+→` move them a
+  frame at a time.
+
+However you move them, they keep their gaps and stop short of blocks that aren't ticked.
+
+### Adding scripts to a project
+
+Use this to bring blocks from other scripts into this one. For example:
+
+- Episodes written one at a time, for a version that joins them into one.
+- Opening or end credits that are described the same way every episode.
+
+1. Open the video, and the project if there is one.
+2. Click **File**, then **Add a script…** (`Alt+Shift+M`). Choose one or more files.
+   With Google Drive connected, the window opens first: click **From this computer…** or
+   **From Google Drive…**.
+3. To add only some blocks, click **Choose blocks…** and untick the rest.
+4. Give each a start: where its time 0 falls in this video. With blocks chosen, it's where
+   the first one lands.
+5. Click **Add**.
+
+| To start it | Do this |
+|---|---|
+| At a time | Type it, such as `00:42:10:00`. |
+| Where the video is | Click **Playhead**. |
+| Straight after the blocks before it | Click **After the last block**. This is where it starts at first. |
+
+- **What comes in:** SRT, WebVTT, `.adc` and Scribecue projects. A project also brings its
+  bookmarks, comments, scenes and spelling words.
+- **Choosing blocks:** click one to tick or untick it. Shift+click does a run. The chosen
+  blocks keep their spacing, and only the bookmarks, comments and scenes between them come along.
+- **Credits that start at a different time each episode:** play to where they start, then
+  click **Playhead**.
+- **From Google Drive:** you can add projects you saved there. Scripts such as SRT can't be
+  added from Drive: download them first.
+- **Opening and end credits from one file:** add it twice. Choose the opening in one, the
+  end in the other, and give each its own start.
+- **What stays behind:** a project's recordings, takes and QC history, which belong to its own
+  video. Its voice and base speed too: the added blocks use this project's.
+- **A bookmark marks where each script starts,** named after its file.
+- **The added blocks stay ticked.** Delete or move what the video leaves out, as in
+  [Changing several blocks at once](#changing-several-blocks-at-once).
+- **Blocks that land on others** are added anyway. A message says how many.
+- `Ctrl/Cmd+Z` takes it all back.
+
+### When the video is edited again
+
+Scribecue can move your blocks to match a new cut. It finds each scene by its sound.
+
+1. Open the project with its old video.
+2. Click **File**, then **Fit to a new cut…** (`Alt+Shift+Z`).
+3. Next to **New version**, click **Choose…** and pick the new video. Then click **Compare**.
+4. Read the list of what to check. Nothing has moved yet.
+5. Click **Fit the script**. The blocks move, and the new video opens.
+
+The **Bookmarks** drawer opens with one for each thing to check:
+
+| Bookmark | What it means |
+|---|---|
+| **Check block 12** | The cut goes through the block, or the scene or sound under it changed. |
+| **Cut: was block 12** | Its scene is gone, so the block was taken out. Its words are in the notes. |
+| **New in this cut** | A scene that wasn't in the old version, which may need describing. |
+
+- **Opened the new video already?** Choose the old one next to **Old version**. The open video
+  becomes the new version.
+- **Bookmarks, comments, no-go zones and scenes** move too. So does a dialogue lane from a
+  subtitle file or speech to text.
+- **The narrator's takes** move with their blocks when you send a new recording file.
+- **A change to the picture alone** doesn't show, because only sound is compared. Watch it
+  through once.
+- **It can't match** a version at another speed or in another language.
+- `Ctrl/Cmd+Z` puts the blocks back. Then open the old video again.
+
+## Notes on the timeline
+
+### Comments
 
 Comments work in Write and QC, so you can leave notes on your own script.
 
@@ -304,7 +302,7 @@ with the project or QC package.
 
 The [QC guide](QC.md) covers reviewing, resolving comments and returning the project.
 
-## Bookmarks
+### Bookmarks
 
 Bookmarks are your own notes along the timeline, in Write and Transcribe: who appears when,
 where an act starts, or where you left off.
@@ -336,11 +334,10 @@ them to a project later, click **Import from Frazier…** in the list. Markers a
 are skipped. Each one's kind is guessed from its name, such as **Left off here**. Everything
 else is a **Note**.
 
-## No-go zones
+### No-go zones
 
 No-go zones are stretches where description can't go, such as a broadcaster's ad breaks.
-Make and change them in Write and Transcribe. QC and Record mode show them, but can't change
-them. Recording files take them along, so narrators' takes stay out of them too.
+Make and change them in Write and Transcribe. QC and Record mode only show them.
 
 Blocks stop at a zone's edge. To move one past it:
 
@@ -376,96 +373,9 @@ shows the zones it found before you import them. Importing replaces any zones al
 
 Blocks already in a zone keep their times. They're outlined in red, to move or shorten.
 
-Zones save with the project. QC packages and shared projects include them. Exports leave them out.
-
-On a share link, only people who can edit change the zones. Everyone else sees them.
-
-## Exporting
-
-When the script is finished, or to share it with someone who doesn't use Scribecue:
-
-1. Click **File**, then **Export…**, or press `Alt+Shift+E`.
-2. Pick a file. They're grouped by who they're for.
-3. Click **Export**, or press `Enter`. Double-clicking a file works too.
-
-![The Export window, grouped by who the file is for](../docs/screenshots/export.png)
-
-- **Script as SRT** (`Ctrl/Cmd+E`).
-- **Script as WebVTT** (`Ctrl/Cmd+Shift+E`). This also keeps each block's speed, voice and
-  sounds-like words.
-- **Script as Excel:** a spreadsheet with a row for each block: its number, start and end
-  timecodes, text and notes. The sheet is named for the voice's language, such as
-  **Script – English**.
-- **Description track:** all the readings as one WAV or MP3 file, in Write mode with a
-  [Piper](VOICES.md#piper-voices), [Kokoro](VOICES.md#kokoro-voices), [Google](VOICES.md#google-cloud-voices)
-  or [Amazon Polly](VOICES.md#amazon-polly-voices) voice.
-- **Full mix:** the programme's sound with the readings, the programme lowered under each
-  one, as one WAV or MP3 file. See [Exporting the full mix](WRITING.md#exporting-the-full-mix).
-- **DAW markers:** a WAV to record and place lines in another program. See below.
-- **Video with subtitles:** a copy of the video, as an MP4, with the script and the
-  timecode on the picture. The script looks as it does over the video in Scribecue. Pick
-  a resolution: Original, 480p, 720p or 1080p. Only those smaller than the video show. This
-  needs [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg). Without it, you
-  get the script and an ffmpeg command to [run yourself](#running-ffmpeg-yourself).
-
-### DAW markers
-
-The WAV plays a tone while each block lasts, and is silent between them. Drop it at the
-start of a project in your DAW, and each block's text names its place.
-
-| Blocks as | What you get | Works in |
-| --- | --- | --- |
-| **Markers** | A marker at each block's start | Logic Pro |
-| **Regions** | A region from each block's start to its end | Reaper |
-
-`Ctrl/Cmd+O` opens SRT and WebVTT scripts too, and Frazier's `.adc` scripts.
-
-## Checking spelling and grammar
-
-Scribecue checks the script when you export it, as a file, a package or audio. If something
-looks wrong, it lists it first. Fix it, or choose **Export anyway**.
-
-To check without exporting, choose **Export → Check spelling and grammar**, or press
-`Alt+Shift+K`.
-
-![The spelling check, suggesting colors for colours in block 2](../docs/screenshots/spelling-check.png)
-
-| Button | What it does |
-| --- | --- |
-| A suggestion | Changes the text. A misspelled word changes everywhere it's used. `Ctrl/Cmd+Z` undoes it. |
-| **Go to block** | Closes the list and selects the block. |
-| **Ignore** | Hides it until you open another project. |
-| **Add to project** | Accepts a name or term. It's saved with the project. |
-
-- **Names:** capitalised words in your [AI notes](AI.md#what-it-does) and words with a
-  sounds-like count as right.
-- **Exporting again:** you're only asked about new problems.
-- **Harder mistakes:** the check works offline, but it only catches simple grammar.
-  [Check with AI](AI.md#what-it-does) goes further.
-- **In QC mode:** it lists problems but can't change text. Go to the block to comment.
-- **Settings:** under Editing, turn off **Check before exporting**, or choose American,
-  British or Canadian **Spelling**. Speech to text and AI help use it too.
-- **Other languages:** the check is English only, so turn it off for them.
-
-## Which file to send
-
-Your project is your master copy, so keep it. The other files are made for one person and one job.
-
-| Sending to | Send | Make it with |
-| --- | --- | --- |
-| A reviewer, for a text to speech review | [QC package](QC.md#make-a-portable-qc-package) (`.scribecueqc`) | **Export → QC package** |
-| A reviewer, for a recorded mix | Project (`.scribecue`) and a review mix | `Ctrl/Cmd+S` |
-| The writer, after a review | The package or project you were sent, saved with your review | `Ctrl/Cmd+S` |
-| A narrator | [Recording file](RECORDING.md#making-the-recording-file) (`.scribecuerec`) | **Export → Recording file** |
-| Your other computer, partway through recording | [Session package](RECORDING.md#moving-to-another-computer) (`.scribesession`) | **Export → Session package** |
-| A mixer | [Narration WAV](MIXING.md#the-narration-wav), or a Narration zip with alts | **Export**, in Record mode |
-| Someone using another tool | SRT, WebVTT or Excel | **Export** |
-
-- **Send the video too.** Reviewers and narrators need their own copy. A
-  [shared project](SHARING.md#the-video) can carry it, and so can a recording file
-  [sent through Google Drive](RECORDING.md#sending-through-google-drive).
-- **Narrating your own script?** You don't need a recording file. Pick **Record** on the mode switch.
-  See [Recording your own script](RECORDING.md#recording-your-own-script).
+**Where they go:** zones save with the project. QC packages, shared projects and recording files
+include them, so narrators' takes stay out of them too. Exports leave them out. On a share
+link, only people who can edit can change them.
 
 ## See the dialogue on the timeline
 
@@ -558,191 +468,169 @@ Nothing on OpenSubtitles? Speech to text can listen to the programme and make th
   sometimes hears words that aren't there.
 - **It's kept for the video.** You can switch to it again in **Dialogue**.
 
-## Files with several audio tracks
+## Saving
 
-If a file has more than one audio track, such as the original mix and a description mix,
-an **Audio** picker appears under the video. The file's default track plays first.
-`T` / `Shift+T` switch tracks.
+Press `Ctrl/Cmd+S` to save a **project** (`.scribecue`), and `Ctrl/Cmd+O` to open it again.
+Keep one per programme. It holds everything: the blocks and their speeds, comments,
+bookmarks, your settings, where you were and which video goes with it.
 
-The first time you use a track, the video goes silent until **Getting the sound ready**
-finishes. After that, switching to it is instant until you close the video.
+- **Autosave:** once a project has a file, changes are saved a couple of seconds after you
+  stop. If it says **autosave paused**, click it to let Scribecue save again.
+- **A dot after the project name** means there are changes you haven't saved.
+- **Save a copy** with `Ctrl/Cmd+Shift+S`, for example before a big change.
+- **Open several files at once** by dragging them onto Scribecue together, such as a
+  project and its video.
+- **The video reopens with the project.** If you're asked, click **Reopen**. If the video
+  has moved, open it again with `Ctrl/Cmd+Shift+O`.
 
-## Changing several blocks at once
+**Which browser:** saving to a file on this computer, autosave, Recents and reopening the
+video need Chrome or Edge. Other browsers download a copy each time you save, and you open the
+video yourself. In any browser, a project in Google Drive saves and autosaves there.
 
-1. Click **Select**, next to the search box. Each block gets a tick box.
-2. Click blocks to tick them. `Shift`+click ticks every block in between.
-3. Pick what to do in the bar under the search, or drag them on the timeline.
+### The File menu
 
-`Ctrl/Cmd`+click or `Shift`+click a block, in the list or on the timeline, starts ticking
-without **Select**.
+Besides opening and saving, **File** has:
 
-On the timeline, `Shift`+drag across empty space to tick every block it crosses. Ticked
-blocks show a tick there. Drag any of them to move them all. Click empty space to untick them.
+| Choose | Key | What it does |
+| --- | --- | --- |
+| **New…** | | Starts an empty project, or the next episode. Next episode keeps your notes and spelling words. The project you had open isn't changed. |
+| **Recents…** | `Alt+Shift+R` | Lists the last 20 projects, QC packages, recording files and session packages. Search by name, or show one kind. |
+| **Add a script…** | `Alt+Shift+M` | [Adds episodes or other scripts](#adding-scripts-to-a-project) to this project. |
+| **Fit to a new cut…** | `Alt+Shift+Z` | [Moves the blocks](#when-the-video-is-edited-again) to match a video that was edited again. |
+| **Import no-go zones…** | `Alt+Shift+N` | Reads [a broadcaster's segment list](#no-go-zones). |
+| **Export…** | `Alt+Shift+E` | [Makes a file](#exporting) to hand on. |
+| **Close** | `Alt+Shift+W` | Closes the project and the video. With unsaved changes, it asks whether to save first. |
 
-To tick with a plain drag instead, choose **Ticks blocks** under **Dragging across the empty
-timeline** in **Settings → Editing**. `Shift`+drag then draws a block.
+To take a file off Recents, click its **×**, or click **Clear all**. The files themselves stay
+where they are.
 
-The move keys, `,` and `.`, also move all the ticked blocks. So do `Alt+Shift+←` and `Alt+Shift+→`, a frame at a time.
+### Saving to Google Drive
 
-However you move them, they keep their gaps and stop short of blocks that aren't ticked.
+Keep a project in Google Drive to open it on any computer.
+
+1. Choose **File**, then **Save to Google Drive** (`Alt+Shift+U`). From then on, saving and
+   autosave go there.
+2. On another computer, choose **File**, then **Open from Google Drive** (`Alt+Shift+G`).
+
+- **New projects:** with Drive connected, the first `Ctrl/Cmd+S` asks for a name and where to
+  save. Press **Always save new projects there** to stop being asked. To change it later, use
+  **Save new projects** in Settings, under **Google Drive**.
+- **Open a Drive project in one place at a time.** In the one you leave, choose **File**, then
+  **Close**.
+- **Changed on another computer?** Scribecue checks when the project opens, and when you come
+  back to it. It opens the newer version and says so.
+- **Changes in both places?** Choose **Open the newer version** or **Keep mine**. Either way,
+  this window's changes are saved beside it as "Name (2)", so nothing is lost.
+- **Renaming** a project in Drive is fine. Scribecue keeps saving to it.
+- **Deleting** the project you have open? Close it first. Otherwise Scribecue saves it to Drive
+  again, so your work isn't lost.
+
+### The video in Google Drive
+
+Add the video to a project in Google Drive, and you don't need to carry it to your other
+computers.
+
+1. Save the project to Google Drive, with its video open.
+2. Click the message that offers to add the video, or choose **File, Video in Google
+   Drive…** (`Alt+Shift+Y`).
+3. For a large video, choose **As it is** or **Smaller (720p)**.
+4. Click **Add the video**. Keep Scribecue open until it's done.
+
+On the other computer, open the project from Google Drive, then click **Download the
+video**. It downloads once, into that browser.
+
+- **Only you can get it.** It's encrypted first, and needs your Google account.
+- **Sharing the project?** Others get the video only if you send it from **Share**. That uses
+  this copy, with no second upload. See [The video](SHARING.md#the-video).
+- **For a narrator,** see
+  [Sending through Google Drive](RECORDING.md#sending-through-google-drive).
+- **A smaller copy** is quicker to move and takes less space. It has only the audio track
+  you're listening to, and no subtitles. Export videos from the computer with the full one.
+- **Changed the video?** Open the new one, then choose **Use this video instead**.
+- **To delete only the video,** choose **Delete the video from Drive** in the same window.
+  The project and its script stay. Anyone you sent it to from Share can't download it any more.
+- **Deleting a project in Drive** doesn't delete its video. Delete the video first.
+- **Copies of the project** share the one video, so deleting it takes it from them all.
+
+## Exporting
+
+When the script is finished, or to share it with someone who doesn't use Scribecue:
+
+1. Click **File**, then **Export…**, or press `Alt+Shift+E`.
+2. Pick a file. They're grouped by who they're for.
+3. Click **Export**, or press `Enter`. Double-clicking a file works too.
+
+![The Export window, grouped by who the file is for](../docs/screenshots/export.png)
+
+| File | What it is |
+| --- | --- |
+| **Script as SRT** (`Ctrl/Cmd+E`) | The text and timings, for most players and editors |
+| **Script as WebVTT** (`Ctrl/Cmd+Shift+E`) | As SRT, and keeps each block's speed, voice and sounds-like words |
+| **Script as Excel** | A row for each block: its number, timecodes, text and notes |
+| **Description track** | All the readings as one WAV or MP3. Needs a [Piper](VOICES.md#piper-voices), [Kokoro](VOICES.md#kokoro-voices), [Google](VOICES.md#google-cloud-voices) or [Amazon Polly](VOICES.md#amazon-polly-voices) voice, in Write mode |
+| **Full mix** | The programme with the readings, lowered under each one, as one WAV or MP3. See [Exporting the full mix](WRITING.md#exporting-the-full-mix) |
+| **DAW markers** | A WAV to place and record lines in [another program](#daw-markers) |
+| **Video with subtitles** | An MP4 copy with the script and the timecode on the picture, at the resolution you pick |
+
+**Video with subtitles** needs [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg).
+Without it, you get the script and an ffmpeg command to [run yourself](#running-ffmpeg-yourself).
+
+### Which file to send
+
+Your project is your master copy, so keep it. The other files are made for one person and one job.
+
+| Sending to | Send | Make it with |
+| --- | --- | --- |
+| A reviewer, for a text to speech review | [QC package](QC.md#make-a-portable-qc-package) (`.scribecueqc`) | **Export → QC package** |
+| A reviewer, for a recorded mix | Project (`.scribecue`) and a review mix | `Ctrl/Cmd+S` |
+| The writer, after a review | The package or project you were sent, saved with your review | `Ctrl/Cmd+S` |
+| A narrator | [Recording file](RECORDING.md#making-the-recording-file) (`.scribecuerec`) | **Export → Recording file** |
+| Your other computer, partway through recording | [Session package](RECORDING.md#moving-to-another-computer) (`.scribesession`) | **Export → Session package** |
+| A mixer | [Narration WAV](MIXING.md#the-narration-wav), or a Narration zip with alts | **Export**, in Record mode |
+| Someone using another tool | SRT, WebVTT or Excel | **Export** |
+
+- **Send the video too.** Reviewers and narrators need their own copy. A
+  [shared project](SHARING.md#the-video) can carry it, and so can a recording file
+  [sent through Google Drive](RECORDING.md#sending-through-google-drive).
+- **Narrating your own script?** You don't need a recording file. Pick **Record** on the mode switch.
+  See [Recording your own script](RECORDING.md#recording-your-own-script).
+
+### Checking spelling and grammar
+
+Scribecue checks the script when you export it, as a file, a package or audio. If something
+looks wrong, it lists it first. Fix it, or choose **Export anyway**.
+
+To check without exporting, choose **Export → Check spelling and grammar**, or press
+`Alt+Shift+K`.
+
+![The spelling check, suggesting colors for colours in block 2](../docs/screenshots/spelling-check.png)
 
 | Button | What it does |
-|---|---|
-| **All** / **None** | Tick every block the list shows, or none. Search first to tick only matching blocks. |
-| **Replace…** | Find and replace text in the ticked blocks. |
-| **Move…** | Move them earlier or later by an amount you type. |
-| ◀ ▶ | Move them one frame back or forward. |
-| **Voice…** | Give them a text to speech voice. |
-| **Extended** | Make them pause the video while they're read, or stop. |
-| **Delete…** | Delete them, after asking. `Del` does the same. |
-
-`Ctrl/Cmd+Z` undoes any of these. **Done** or `Esc` stops ticking.
-
-## Adding scripts to a project
-
-Use this to bring blocks from other scripts into this one. For example:
-
-- Episodes written one at a time, for a version that joins them into one.
-- Opening or end credits that are described the same way every episode.
-
-1. Open the video, and the project if there is one.
-2. Click **File**, then **Add a script…** (`Alt+Shift+M`). Choose one or more files.
-   With Google Drive connected, the window opens first: click **From this computer…** or
-   **From Google Drive…**.
-3. To add only some blocks, click **Choose blocks…** and untick the rest.
-4. Give each a start: where its time 0 falls in this video. With blocks chosen, it's where
-   the first one lands.
-5. Click **Add**.
-
-| To start it | Do this |
-|---|---|
-| At a time | Type it, such as `00:42:10:00`. |
-| Where the video is | Click **Playhead**. |
-| Straight after the blocks before it | Click **After the last block**. This is where it starts at first. |
-
-- **What comes in:** SRT, WebVTT, `.adc` and Scribecue projects. A project also brings its
-  bookmarks, comments, scenes and spelling words.
-- **Choosing blocks:** click one to tick or untick it. Shift+click does a run. The chosen
-  blocks keep their spacing, and only the bookmarks, comments and scenes between them come along.
-- **Credits that start at a different time each episode:** play to where they start, then
-  click **Playhead**.
-- **From Google Drive:** you can add projects you saved there. Scripts such as SRT can't be
-  added from Drive: download them first.
-- **Opening and end credits from one file:** add it twice. Choose the opening in one, the
-  end in the other, and give each its own start.
-- **What stays behind:** a project's recordings, takes and QC history, which belong to its own
-  video. Its voice and base speed too: the added blocks use this project's.
-- **A bookmark marks where each script starts,** named after its file.
-- **The added blocks stay ticked.** Delete or move what the video leaves out, as in
-  [Changing several blocks at once](#changing-several-blocks-at-once).
-- **Blocks that land on others** are added anyway. A message says how many.
-- `Ctrl/Cmd+Z` takes it all back.
-
-## When the video is edited again
-
-Scribecue can move your blocks to match a new cut. It finds each scene by its sound.
-
-1. Open the project with its old video.
-2. Click **File**, then **Fit to a new cut…** (`Alt+Shift+Z`).
-3. Next to **New version**, click **Choose…** and pick the new video. Then click **Compare**.
-4. Read the list of what to check. Nothing has moved yet.
-5. Click **Fit the script**. The blocks move, and the new video opens.
-
-The **Bookmarks** drawer opens with one for each thing to check:
-
-| Bookmark | What it means |
-|---|---|
-| **Check block 12** | The cut goes through the block, or the scene or sound under it changed. |
-| **Cut: was block 12** | Its scene is gone, so the block was taken out. Its words are in the notes. |
-| **New in this cut** | A scene that wasn't in the old version, which may need describing. |
-
-- **Opened the new video already?** Choose the old one next to **Old version**. The open video
-  becomes the new version.
-- **Bookmarks, comments, no-go zones and scenes** move too. So does a dialogue lane from a
-  subtitle file or speech to text.
-- **The narrator's takes** move with their blocks when you send a new recording file.
-- **A change to the picture alone** doesn't show, because only sound is compared. Watch it
-  through once.
-- **It can't match** a version at another speed or in another language.
-- `Ctrl/Cmd+Z` puts the blocks back. Then open the old video again.
-
-## Other handy features
-
-- **Timecode:** times show as `hh:mm:ss:ff`, in frames at the video's own frame rate.
-  29.97 and 59.94 fps videos use drop-frame timecode (`hh:mm:ss;ff`). Exported scripts
-  use the usual milliseconds.
-- **Waveforms are kept** in your browser, so reopening a video, even after a reload, shows
-  its waveform straight away. The 20 used most recently are kept.
-- **A new video's waveform builds as you work.** It slows down while the video plays, and
-  waits while you jump, so the video comes first.
-- **Copy a timecode:** click the clock under the video.
-- **Time remaining:** click the total length, next to the clock.
-- **Find and replace:** `Alt+Shift+F` changes text in every block at once, such as a
-  character's name. To change only some blocks, see below.
-- **Quick navigation:** `Shift+F`.
-- **Video on the left:** in **Settings**, **Appearance**, set **Video side** to **Left**.
-- **Side panels:** Comments, Bookmarks and AI help open from the icons at the right edge.
-  Point at one for its name. Click it again to close it.
-- **Resize the video:** drag the bar between the list and the video. Drag it to the edge
-  to hide the list. Double-click it for the usual width. Typing in a block or pressing `/`
-  brings a hidden list back. With the Burnt in style, the text over the video keeps its size
-  against the picture.
-- **Resize the timeline:** drag the bar above it. Double-click it for the usual height.
-- **Window size:** Scribecue needs a window at least 720 × 500 px inside the browser. In a
-  smaller one, a message says so. Zoom the page out (`Ctrl/Cmd+−`) to make room, such as in
-  split screen.
-- **Short windows:** the timeline starts smaller, and the header and footer get slimmer, so
-  the video keeps some room.
-- **Player controls:** the buttons under the video. Hover over one to see its key.
-- **Hide the text over the video:** click the last player control, or press `Shift+C`. Click
-  it again to bring the text back. Exports aren't affected.
-- **The tour and the loop:** **Take the tour** and **Show the loop**, in the shortcuts
-  overlay (`?`), show them again.
-- **What's new:** after an update, a window lists what changed. In the web version, click
-  the version number in the bottom right to see it again.
-- **Screen readers:** messages are read out as they appear, and the block list reads block
-  by block. The open block's fields come straight after the list. Keys are read as words,
-  such as "Shift", not as symbols. With NVDA or JAWS, single-letter keys such as `H` may
-  need focus mode.
-
-## What your computer needs
-
-| | Enough | Better |
-|---|---|---|
-| **Computer** | A laptop or desktop from about 2016 on, with a keyboard | Anything from the last few years |
-| **Memory** | 4 GB | 8 GB, for Piper voices or speech to text in the browser |
-| **Browser** | Chrome or Edge, kept up to date | |
-
-Phones and tablets aren't supported. Running Scribecue yourself with Docker needs a little
-more: see [what you need](INSTALL.md#what-you-need).
-
-## On a slower computer
-
-If the video is slow to start or to jump, or stutters:
-
-- **Use a smaller copy of the video to write with,** such as 720p instead of 1080p or 4K.
-  The timings are the same, so the script works with the full-size video too.
-- **Use Chrome or Edge.** Chromium, especially on Linux, often can't use the computer's
-  graphics chip to play video, and some builds [can't play MP4](#if-a-video-wont-play).
-- **Prefer a file with only the description mix,** if you have one. With several audio
-  tracks, Scribecue plays the chosen track alongside the video, which is more work.
-- **Press play once.** **Loading…** next to the clock means it's getting ready.
-  **Seeking…** means it's finding the place you jumped to.
-- **Still slow?** [Report it](TROUBLESHOOTING.md#reporting-a-problem) with the diagnostics
-  from Settings. They show how playback is going on your computer.
-
-## Supported files
-
-| | Supported |
 | --- | --- |
-| **Projects** | `.scribecue` and `.scribecueqc`, to open and save |
-| **Recording** | `.scribecuerec` and `.scribesession`, to open |
-| **Scripts** | SRT and WebVTT, to open and export; Frazier's `.adc`, to open |
-| **Video and audio** | MP4, MOV, M4A, MKV, WebM and WAV |
-| **TS, M2TS, AVI, WMV, MPG** | Browsers can't open these. See [If a video won't play](#if-a-video-wont-play) |
-| **Very large files** | Fine for MP4, MOV, M4A, MKV, WebM and WAV. Other formats need to be under 2 GB |
-| **AC-3, E-AC-3 audio** | Work, after a short wait the first time. See [If a video has no sound](#if-a-video-has-no-sound) |
-| **DTS, TrueHD audio** | The picture plays with no sound or waveform. See [If a video has no sound](#if-a-video-has-no-sound) |
+| A suggestion | Changes the text. A misspelled word changes everywhere it's used. `Ctrl/Cmd+Z` undoes it. |
+| **Go to block** | Closes the list and selects the block. |
+| **Ignore** | Hides it until you open another project. |
+| **Add to project** | Accepts a name or term. It's saved with the project. |
+
+- **Names:** capitalised words in your [AI notes](AI.md#what-it-does) and words with a
+  sounds-like count as right.
+- **Exporting again:** you're only asked about new problems.
+- **Harder mistakes:** the check works offline, but it only catches simple grammar.
+  [Check with AI](AI.md#what-it-does) goes further.
+- **In QC mode:** it lists problems but can't change text. Go to the block to comment.
+- **Settings:** under Editing, turn off **Check before exporting**, or choose American,
+  British or Canadian **Spelling**. Speech to text and AI help use it too.
+- **Other languages:** the check is English only, so turn it off for them.
+
+### DAW markers
+
+The WAV plays a tone while each block lasts, and is silent between them. Drop it at the
+start of a project in your DAW, and each block's text names its place.
+
+| Blocks as | What you get | Works in |
+| --- | --- | --- |
+| **Markers** | A marker at each block's start | Logic Pro |
+| **Regions** | A region from each block's start to its end | Reaper |
 
 ### Running ffmpeg yourself
 
@@ -771,6 +659,108 @@ under the command shows how to install it on your system.
 
 To skip the terminal, run Scribecue with [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg),
 and it makes the file for you.
+
+## Settings
+
+**Settings**, at the top (`Alt+Shift+S`), has everything you set up rather than use while
+you work. It's in sections down the left:
+
+| Section | What's in it |
+|---|---|
+| **General** | Your name, setup and the tour, updates |
+| **Editing** | Replay, Lead-in, what dragging across the empty timeline does, spelling and grammar, and Return to start in Record mode |
+| **Transcribing** | Marking with `H`, speech to text |
+| **Appearance** | Highlight colour, text over the video, text size, floating video |
+| **Text to speech** | Voices, reading aloud, timings, audio exports |
+| **Online voices** | Google Cloud and Amazon Polly keys, and the browser's online voices |
+| **AI help** | Your AI provider, a TMDB key for the cast, and an OpenSubtitles key |
+| **Keyboard shortcuts** | Changing your keys |
+| **Storage** | What's kept in this browser, and backing up your settings |
+| **Stats** | Time worked, blocks written and takes recorded |
+| **Diagnostics** | Details to send with a problem report |
+
+![Settings, with its sections down the left and General showing](../docs/screenshots/settings.png)
+
+To find a setting, type in **Search settings** at the top (`Ctrl/Cmd+F`). Press `Enter`
+for the first result, or click one to go to it.
+
+![Settings searched for voice, listing the Google, Amazon and browser voice settings first](../docs/screenshots/settings-search.png)
+
+Some settings show under the video while they're on, such as `REPLAY` or `STT`. Click one to
+open its section. `TTS` is different: clicking it turns text to speech off or on for the
+open project.
+
+- **Run setup again**, under **General**, asks the first-time questions again. In Record
+  mode, it sets up recording. Nothing changes until you press **Finish**.
+- **Your name**, under **General**, is optional. It goes on your comments and on the blocks
+  you change. Once someone else has changed blocks too, an open block shows who changed it
+  last.
+
+### Appearance
+
+**Appearance** changes how Scribecue looks in this browser. The first setup asks about it too:
+
+| Setting | What it changes |
+|---|---|
+| **Highlight colour** | Buttons and switches that are on, the mode switch, and the chosen block |
+| **Text over the video** | The style, size, background and position of the block shown over the picture |
+| **Text size** | The blocks in the list and the block editor |
+| **Floating video** | Whether the video floats in this tab or in its own window |
+
+**Text over the video** has two styles:
+
+- **Burnt in** looks as it does in a video with subtitles. Its size, background and position
+  are set, so those rows are greyed out.
+- **Classic** uses the size, background and position you choose. To keep clear of captions
+  already in the video, put the text at the **Top**.
+
+**Reset to defaults** undoes them all.
+
+### Backing up your settings
+
+**Back up settings**, under **Storage**, saves your settings to a file. Import it in another
+browser to set it up the same way.
+
+- Projects aren't in the file. To take everything, see [Moving your work](INSTALL.md#moving-your-work).
+- API keys are only in it if you turn on **Include API keys** when exporting.
+
+### Stats
+
+**Stats** shows how much you've done: time in each mode, projects worked on, blocks and
+words written, and recording time and takes. Pick **Last 7 days**, **Last 30 days** or
+**All time**.
+
+- Time counts while you type, click, play or record. It stops after 5 minutes without any.
+- Blocks and words count what you write. Scripts you open or add don't count, and neither
+  do others' changes or suggestions you accept.
+- Stats stay in this browser. They aren't in projects or settings backups.
+- **Reset stats…** starts counting again from now.
+
+## Videos and sound
+
+### Supported files
+
+| | Supported |
+| --- | --- |
+| **Projects** | `.scribecue` and `.scribecueqc`, to open and save |
+| **Recording** | `.scribecuerec` and `.scribesession`, to open |
+| **Scripts** | SRT and WebVTT, to open and export; Frazier's `.adc`, to open |
+| **Video and audio** | MP4, MOV, M4A, MKV, WebM and WAV |
+| **TS, M2TS, AVI, WMV, MPG** | Browsers can't open these. See [If a video won't play](#if-a-video-wont-play) |
+| **Very large files** | Fine for MP4, MOV, M4A, MKV, WebM and WAV. Other formats need to be under 2 GB |
+| **AC-3, E-AC-3 audio** | Work, after a short wait the first time. See [If a video has no sound](#if-a-video-has-no-sound) |
+| **DTS, TrueHD audio** | The picture plays with no sound or waveform. See [If a video has no sound](#if-a-video-has-no-sound) |
+
+Open any of them with `Ctrl/Cmd+O`, or drag them onto Scribecue.
+
+### Files with several audio tracks
+
+If a file has more than one audio track, such as the original mix and a description mix,
+an **Audio** picker appears under the video. The file's default track plays first.
+`T` / `Shift+T` switch tracks.
+
+The first time you use a track, the video goes silent until **Getting the sound ready**
+finishes. After that, switching to it is instant until you close the video.
 
 ### If a video won't play
 
@@ -826,3 +816,77 @@ To try it once first, start the browser from a terminal with
 `--disable-accelerated-video-decode`.
 
 Still happening? Play the same place in VLC. If it's wrong there too, the file may be damaged.
+
+## Your computer
+
+### What your computer needs
+
+| | Enough | Better |
+|---|---|---|
+| **Computer** | A laptop or desktop from about 2016 on, with a keyboard | Anything from the last few years |
+| **Memory** | 4 GB | 8 GB, for Piper voices or speech to text in the browser |
+| **Browser** | Chrome or Edge, kept up to date | |
+
+Phones and tablets aren't supported. Running Scribecue yourself with Docker needs a little
+more: see [what you need](INSTALL.md#what-you-need).
+
+### On a slower computer
+
+If the video is slow to start or to jump, or stutters:
+
+- **Use a smaller copy of the video to write with,** such as 720p instead of 1080p or 4K.
+  The timings are the same, so the script works with the full-size video too.
+- **Use Chrome or Edge.** Chromium, especially on Linux, often can't use the computer's
+  graphics chip to play video, and some builds [can't play MP4](#if-a-video-wont-play).
+- **Prefer a file with only the description mix,** if you have one. With several audio
+  tracks, Scribecue plays the chosen track alongside the video, which is more work.
+- **Press play once.** **Loading…** next to the clock means it's getting ready.
+  **Seeking…** means it's finding the place you jumped to.
+- **Still slow?** [Report it](TROUBLESHOOTING.md#reporting-a-problem) with the diagnostics
+  from Settings. They show how playback is going on your computer.
+
+## Other handy features
+
+**Finding and changing**
+
+- **Find and replace:** `Alt+Shift+F` changes text in every block, such as a character's name.
+  To change only some, [tick them first](#changing-several-blocks-at-once).
+- **Quick navigation:** `Shift+F` finds a block by its text or number.
+
+**The clock**
+
+- **Timecode** shows as `hh:mm:ss:ff`, in frames at the video's own frame rate. 29.97 and
+  59.94 fps videos use drop-frame timecode (`hh:mm:ss;ff`). Exported scripts use the usual
+  milliseconds.
+- **Copy a timecode:** click the clock under the video.
+- **Time remaining:** click the total length, next to the clock.
+
+**Making room**
+
+- **Resize the video:** drag the bar between the list and the video. Drag it to the edge to
+  hide the list. Double-click it for the usual width. Typing in a block or pressing `/` brings
+  the list back.
+- **Resize the timeline:** drag the bar above it. Double-click it for the usual height.
+- **Video on the left:** set **Video side** to **Left**, under **Appearance** in Settings.
+- **Side panels:** Comments, Bookmarks and AI help open from the icons at the right edge.
+  Click one again to close it.
+- **Hide the text over the video:** press `Shift+C`, or click the last player control. Exports
+  aren't affected.
+- **Window size:** Scribecue needs at least 720 × 500 px inside the browser. To make room, zoom
+  the page out (`Ctrl/Cmd+−`), such as in split screen.
+
+**Waveforms**
+
+- **They build as you work.** A new video's waveform slows down while the video plays, so the
+  video comes first.
+- **They're kept in your browser,** for the 20 videos used most recently. Reopening one shows its
+  waveform straight away.
+
+**Help**
+
+- **The tour and the loop:** press `?`, then **Take the tour** or **Show the loop**.
+- **What's new:** after an update, a window lists what changed. In the web version, click the
+  version number in the bottom right to see it again.
+- **Screen readers:** messages are read out as they appear, and the list reads block by block.
+  The open block's fields come straight after the list. With NVDA or JAWS, single-letter keys
+  such as `H` may need focus mode.

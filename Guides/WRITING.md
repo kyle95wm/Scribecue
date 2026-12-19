@@ -2,6 +2,26 @@
 
 Hear your lines read aloud, to check each one fits before the next piece of dialogue.
 
+## Contents
+
+- [Turning it on](#turning-it-on)
+- [Keys](#keys)
+- [How timing works](#how-timing-works)
+- [Speed](#speed)
+- [Voice per block](#voice-per-block)
+- [Hearing it while you play](#hearing-it-while-you-play)
+  - [Changing one block](#changing-one-block)
+- [Extended AD](#extended-ad)
+  - [Extended blocks in exports](#extended-blocks-in-exports)
+  - [Extended video](#extended-video)
+- [Exporting the full mix](#exporting-the-full-mix)
+  - [Putting it in the video](#putting-it-in-the-video)
+- [Sounds like](#sounds-like)
+- [Notes in square brackets](#notes-in-square-brackets)
+- [Changing many blocks at once](#changing-many-blocks-at-once)
+- [Good to know](#good-to-know)
+- [Hand off for QC](#hand-off-for-qc)
+
 ## Turning it on
 
 Text to speech is part of Write mode. Press `Alt+Shift+V`, or open **Settings → Text to

@@ -24,6 +24,7 @@ starting point. You're still the describer.
   - [Online models](#online-models)
   - [Ollama models, by computer](#ollama-models-by-computer)
 - [Getting the best descriptions](#getting-the-best-descriptions)
+  - [Look up the cast](#look-up-the-cast)
 - [Privacy](#privacy)
 - [Costs](#costs)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -90,11 +91,13 @@ check it:
 
 Editing a draft's words accepts it too. **Export** says how many are left unchecked.
 
-**Gaps come from the subtitles,** which can miss speech, such as a song or background
-talk. With **Listen for speech** on, speech to text listens to each gap first. Where it
-hears words, the block says **speech under it?**, and the block shows what it heard. `U`
-goes to these, as it does to blocks over dialogue. Without it, play each draft through
-before accepting it. With a lane from speech to text, there's no need: it listened already.
+**Gaps come from the subtitles,** which can miss speech, such as a song or background talk.
+Play each draft through before accepting it, or turn on **Listen for speech**:
+
+- Speech to text listens to each gap first.
+- Where it hears words, the block says **speech under it?** and shows what it heard. `U` goes
+  to these, as it does to blocks over dialogue.
+- With a lane from speech to text, you don't need it. It listened already.
 
 ### Pace
 
@@ -358,13 +361,7 @@ script around a block. A model that needs more can take a higher `OLLAMA_CONTEXT
    Put your team's style in **Notes for every project**, in Settings, so you write it once:
    "Don't describe the opening or closing credits. Spell out numbers under ten."
 
-   **Look up the cast**, under the notes, fills in the character names for you: paste the
-   programme's IMDb link (an episode's own link adds its guest cast too), or type its title,
-   and click **Look up**. The characters and their actors come from
-   [TMDB](https://www.themoviedb.org/), a free film and TV database, and are added below
-   your notes, ready to add how to tell people apart. It needs your own free TMDB key: the
-   first time, Scribecue asks for it, with a link to
-   [get one](https://www.themoviedb.org/settings/api). Only the link or title goes to TMDB.
+   To fill in the character names, use [Look up the cast](#look-up-the-cast).
 2. **Send enough frames.** With 3 frames, something that happens briefly in the block can be
    missed; try 5 for busy scenes. Frames are taken from inside the block, so time the block
    to the gap you're describing first.
@@ -380,6 +377,18 @@ script around a block. A model that needs more can take a higher `OLLAMA_CONTEXT
    it runs over.
 
 And always check a draft against the picture: AI is confident even when it's wrong.
+
+### Look up the cast
+
+1. Under the notes, click **Look up the cast**.
+2. Paste the programme's IMDb link, or type its title. An episode's own link adds its guest
+   cast too.
+3. Click **Look up**. The characters and their actors are added below your notes.
+4. Add how to tell each person apart.
+
+The names come from [TMDB](https://www.themoviedb.org/), a free film and TV database. It needs
+your own free key: the first time, Scribecue asks for it, with a link to
+[get one](https://www.themoviedb.org/settings/api). Only the link or title goes to TMDB.
 
 ## Privacy
 
@@ -406,10 +415,15 @@ And always check a draft against the picture: AI is confident even when it's wro
 Online providers charge by the amount sent and received. These are estimates; your
 provider's dashboard shows the real figures.
 
-- **A draft** sends 3 frames, about 2,000 tokens, and gets a short reply. With Claude, it's
-  roughly 1–2 cents with Opus 5.5, about a cent with Sonnet 5.5, and a fraction of a cent
-  with Haiku 5.5. With OpenAI, it's about 2–3 cents with GPT-6 Astra, half a cent with
-  GPT-6.1 Sol, and a tiny fraction of a cent with GPT-6 Luna.
+| Model | One draft, with 3 frames |
+| --- | --- |
+| Claude Opus 5.5 | Roughly 1–2 cents |
+| Claude Sonnet 5.5 | About a cent |
+| Claude Haiku 5.5 | A fraction of a cent |
+| GPT-6 Astra | About 2–3 cents |
+| GPT-6.1 Sol | Half a cent |
+| GPT-6 Luna | A tiny fraction of a cent |
+
 - **Draft the script** makes one draft per gap, so a whole film costs a few hundred drafts.
 - **Scene summaries** add about 50 requests for a two-hour film.
 - **Chats** cost more as they grow, though only the latest messages resend their frames.

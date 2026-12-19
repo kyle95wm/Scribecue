@@ -7,12 +7,26 @@ one project with your findings. You don't need an AI provider or a paid voice to
 
 - [Prepare the handoff](#prepare-the-handoff)
 - [Open a review copy](#open-a-review-copy)
+  - [What you can change](#what-you-can-change)
+  - [Starting different work](#starting-different-work)
 - [Choose what you hear](#choose-what-you-hear)
+  - [Make a portable QC package](#make-a-portable-qc-package)
+  - [New readings](#new-readings)
+  - [Checking a narration WAV](#checking-a-narration-wav)
 - [Work through the programme](#work-through-the-programme)
 - [Add useful comments](#add-useful-comments)
+  - [On a block](#on-a-block)
+  - [At a time on the timeline](#at-a-time-on-the-timeline)
+  - [Make the next action clear](#make-the-next-action-clear)
+  - [How comments behave](#how-comments-behave)
+  - [Make corrections in QC](#make-corrections-in-qc)
 - [Check fixes and resolve comments](#check-fixes-and-resolve-comments)
+- [Check spelling and grammar first](#check-spelling-and-grammar-first)
 - [Save and return the review](#save-and-return-the-review)
 - [Compare a returned review](#compare-a-returned-review)
+  - [After you accept](#after-you-accept)
+  - [Combining two packages](#combining-two-packages)
+  - [If it can't be compared](#if-it-cant-be-compared)
 - [QC keys](#qc-keys)
 - [Common problems](#common-problems)
 
@@ -20,7 +34,8 @@ one project with your findings. You don't need an AI provider or a paid voice to
 
 Ask the person sending the review for:
 
-- **A `.scribecueqc` package for a TTS review, or a `.scribecue` project for a recorded mix.** Both keep the script, timings and comments. The package also keeps the writer’s Google and Kokoro readings.
+- **The script.** For a text to speech review, a `.scribecueqc` package, which also keeps the
+  writer's readings. For a recorded mix, a `.scribecue` project.
 - **The matching video or audio.** The project refers to it; it doesn't contain the media.
   Check the cut, lead-in and duration match the writer's copy.
 - **The review brief.** Agree whether you should comment only or make fixes. Confirm the
@@ -36,35 +51,36 @@ packages keep a starting point for comparing returned reviews. To review live in
 
 ## Open a review copy
 
-1. Use Chrome or Edge on a computer. Open Scribecue. On a first visit, choose **QC review** in setup. Add your name there if you want it on your comments.
+1. Open Scribecue in Chrome or Edge. On a first visit, choose **QC review** in setup. Add your
+   name there if you want it on your comments.
 2. Drag the project and its video onto Scribecue together. Or press `Ctrl/Cmd+O` for the
-   project, then `Ctrl/Cmd+Shift+O` for its media. **Reopen** works too, if it offers the right video.
+   project, then `Ctrl/Cmd+Shift+O` for its media. **Reopen** works too.
 3. Save a separate copy with `Ctrl/Cmd+Shift+S` before making changes. For example,
-   `episode-03-qc-sam-round1.scribecueqc` (keep the original extension). If your browser downloads a copy, rename that file.
+   `episode-03-qc-sam-round1.scribecueqc`. Keep the same ending.
 4. Check a familiar scene near the beginning and another later on. Make sure the blocks
    line up with the same picture and sound throughout.
 
-Select **QC** at the top. The package creator decides
-whether you can edit blocks. The header says **Comments only** or **Edits allowed**.
-There is no permission switch for the reviewer.
+### What you can change
 
-A comments-only package keeps its script and timings fixed. An editable package lets you
-correct text, timings, pronunciation, block voices and speeds while keeping Comments open.
-Saving or reloading keeps the creator’s choice. Ask for a new package if you need
-permission to make corrections.
+The header says **Comments only** or **Edits allowed**. Whoever made the package decides, and
+it stays that way when you save. Need to make corrections? Ask for a new package.
 
-When you change a block’s words or speed, its end moves to where its reading finishes,
-up to the start of the next block. Setting the end by hand stops this until the next change.
+| You opened | You can |
+| --- | --- |
+| A comments-only package | Leave comments. The script and timings are fixed. |
+| An editable package | Also correct text, timings, pronunciation, voices and speeds. |
+| A plain project | Leave comments. To edit it, use Write or Transcribe. |
+| Your own project, after accepting a review | Edit it in QC too. The header says **Authoring project**. |
 
-Plain projects start read-only in QC; use Write or Transcribe to edit them. After you
-accept a review into your authoring project, you can edit it in QC too. The header says
-**Authoring project**. The reviewer’s permission does not restrict your project.
-Older QC packages without a saved permission open as comments-only. New packages need
-an updated Scribecue on both computers so the creator’s choice is respected.
+- When you change a block's words or speed, its end moves to where its reading finishes, up to
+  the start of the next block. Setting the end by hand stops this until the next change.
+- Older packages with no saved permission open as comments-only. New ones need an updated
+  Scribecue on both computers.
 
-To leave a review and start different work, click **File**, then **Close** (`Alt+Shift+W`).
-If you have unsaved changes, choose **Save and close** or **Close without saving**.
-A blank project opens in Write mode. Reopen your saved package to return to the review.
+### Starting different work
+
+Click **File**, then **Close** (`Alt+Shift+W`). With unsaved changes, choose **Save and close**
+or **Close without saving**. To return to the review, open your saved package again.
 
 A recording file (`.scribecuerec`) opens in Record mode. Click **Leave**, then open the
 project or QC package. [Recording narration](RECORDING.md) covers recording files.
@@ -85,15 +101,12 @@ In a [shared project](SHARING.md), there's no choice to make. Blocks are read wi
 project's voices, as in Write. To hear the programme alone, move the mix slider under the
 video all the way to **Video**.
 
-A plain project defaults to programme sound in QC. If a project’s voices are missing,
-Scribecue opens it in QC and shows the voice check. It keeps the saved timings instead
-of fitting them to a substitute voice. Nothing switches to an approximate preview
-without your choice.
+**If a project's voices are missing,** it opens in QC with the voice check showing. It keeps the
+saved timings, and only uses another voice if you choose to.
 
-Different voices can take different times to say the same words. An approximate
-preview helps check wording, but cannot establish the writer’s pacing. Listen to the
-whole gap, including the dialogue after it. For a timing decision, ask for original
-readings or a recorded review mix. Synthetic speech cannot approve a narrator’s delivery.
+**Checking the timing?** Use original readings or a recorded review mix. Another voice can take
+a different time to say the same words, so an approximate preview only helps check wording.
+It can't stand in for a narrator's delivery either.
 
 In a project with [Extended AD](WRITING.md#extended-ad), the video pauses while those
 blocks are read. Programme sound doesn't pause.
@@ -123,77 +136,75 @@ What happens to each voice:
 | **Piper** | No audio, so the file stays small. The reviewer's computer reads these blocks. |
 | Built-in and online browser voices | Can't be used. Choose another voice, or supply a recorded review mix. |
 
-If a reviewer doesn't have a package's Piper voice, Scribecue offers to download it when
-the package opens. Click **QC** under the video to get it later. Without it, those blocks
-say **Needs** and the voice's name. Both people need Scribecue 0.83 or later.
-
-Google Cloud and Amazon Polly packaging sends text to them and can use your quota or incur charges.
-The video is sent separately. Keys stay private unless you explicitly include a separate review key.
-
-Original readings keep their full length, including overlapping tails. Moving a block
-reuses its saved audio. Resizing also reuses it unless you change the reading speed;
-the inspector warns when a reading runs past the block’s end.
+- **Missing a Piper voice?** Scribecue offers to download it when the package opens. To get it
+  later, click **QC** under the video. Without it, those blocks say **Needs** and the voice's
+  name.
+- **Cost:** making the readings sends text to Google or Amazon, and can use your quota or cost
+  money.
+- **Your keys stay private,** unless you choose to include a separate review key.
+- **Moving or resizing a block** reuses its audio, unless you change the speed. The open block
+  warns when a reading runs past its end.
 
 ### New readings
 
-For an editable package with Google or Amazon Polly voices, a changed block is read when you finish
-editing it, as in Write mode. This covers new wording, a new speed, and blocks you add.
+In an editable package with Google or Amazon Polly voices, a changed block is read when you
+finish editing it, as in Write mode. This covers new wording, a new speed, and blocks you add.
 
-- The new reading uses the block’s original voice. Added blocks use the package’s.
-- Change the words back, and the block uses the original reading again, with its length.
-- The voice list is hidden for these blocks, since a new voice would need a fresh package.
-- Readings are saved, so they replay offline, after moving a block, or after reopening.
-- Deleting a block makes no request. Undo restores the original audio.
+- **The voice** is the block's original one. Added blocks use the package's.
+- **Changed the words back?** The block uses the original reading again, with its length.
+- **Readings are saved,** so they replay offline and after reopening.
+- **It needs the internet,** and sends the changed text to Google or Amazon. Playing, moving or
+  deleting a block sends nothing.
 
-Press V to hear a block. **Hear previous reading** plays the original alone.
+Press `V` to hear a block. **Hear previous reading** plays the original alone.
 
 ![A new reading beside the original reading](../docs/screenshots/qc-google-rewrite.png)
 
-Readings use the reviewer’s own key first. If it fails, Scribecue asks before using the
-writer’s separate key in the package. If there’s no key of your own, the package’s is used.
-Without either, the block says **Needs a Google key** or **Needs an AWS key**. Packages with
-readings for added blocks need Scribecue 0.72 or later. Packages with new Amazon Polly
-readings or an AWS key need the version that added them.
+**Whose key is used:** yours first. If it fails, Scribecue asks before using the writer's key in
+the package. With no key of your own, it uses the package's. Without either, the block says
+**Needs a Google key** or **Needs an AWS key**.
 
-To supply a key, turn on **Allow reviewers to edit blocks**, then **Include a separate
-Google review key** or **Include a separate Amazon Polly review key** during export. Paste a
-new key made for this review; your main key is never filled in. Anyone with the package can
-read the included key. Delete it when the review is done. See
-[Google keys](GOOGLE-VOICES.md#keys-for-qc-reviews) and
-[AWS keys](POLLY-VOICES.md#keys-for-qc-reviews).
+**To send a key with a package:**
 
-New readings send the changed text to Google or Amazon and need internet. Playing saved audio,
-moving a block, or changing its volume makes no request. A block changed to another voice
-says **New voice · needs a fresh package**. To hear it, ask the writer for a fresh package; the review key isn't used for it. Piper blocks are read again by your computer after any change. Kokoro blocks still need a fresh package
-or an explicitly chosen approximate preview after wording or speed changes.
+1. Make a new key just for this review. See [Google keys](GOOGLE-VOICES.md#keys-for-qc-reviews)
+   and [AWS keys](POLLY-VOICES.md#keys-for-qc-reviews).
+2. When exporting, turn on **Allow reviewers to edit blocks**, then **Include a separate Google
+   review key** or **Include a separate Amazon Polly review key**. Paste the key.
+3. Delete the key when the review is done. Anyone with the package can read it.
 
-Press **Save** as you work. When you're done, send the saved package back to the writer.
-It keeps your comments, fixes and new readings. If browser recovery can't restore its
-audio, reopen the package before saving.
+| Changed block | To hear it |
+| --- | --- |
+| Google or Amazon Polly | Read again with a key, as above |
+| Piper | Read again by your computer |
+| Kokoro | Ask for a fresh package, or choose an approximate preview |
+| Changed to another voice | Ask for a fresh package. It says **New voice · needs a fresh package** |
+
+Press **Save** as you work, then send the saved package back to the writer. It keeps your
+comments, fixes and new readings.
 
 ### Checking a narration WAV
 
-With the script open, open a narration WAV or zip exported by Scribecue. Scribecue compares the
-script and timings stored with the recording against the project you have open. It lists
-differences and says if the recording file was changed outside Scribecue.
+1. Open the script, then open the narration WAV or zip exported by Scribecue.
+2. Read the list. Scribecue compares the script and timings in the recording with the project
+   you have open. It also says if the file was changed outside Scribecue.
+3. To check that all the words were read, click **Check the words…**. Whisper lists blocks with
+   words missing, or with no narration.
+4. **Play** each one, then choose **Comment** to leave a note on its block.
 
-With extended blocks, the same window can make an extended video that stops for the
-narrator's own pauses. See [An extended video for the narration](RECORDING.md#an-extended-video-for-the-narration).
+- **Checking the words** needs [speech to text](TRANSCRIBING.md#setting-it-up) set up, and
+  understands English.
+- **Neither checks pronunciation or sound quality.** To listen against the video and comment, ask
+  for a review video with the narration mixed in.
+- **With extended blocks,** the same window can make
+  [an extended video](RECORDING.md#an-extended-video-for-the-narration) that stops for the
+  narrator's own pauses.
 
-**Were all the words read?** Click **Check the words…** there. Whisper listens to each block's
-narration and lists any with words missing, or with no narration. **Play** each one, then
-choose **Comment** to leave a note on its block. It needs
-[speech to text](TRANSCRIBING.md#setting-it-up) set up, and understands English.
-
-Neither checks pronunciation or sound quality.
-Opening that WAV runs the comparison rather than playing it against the video. For a
-listening pass with comments, ask for the review video with narration mixed in.
 See [Checking the narration](RECORDING.md#checking-the-narration).
 
 ## Work through the programme
 
 Play a scene before judging individual blocks, then return to anything that needs a
-closer listen. Read each block alongside the picture and sound.
+closer listen.
 
 | Check | Questions to ask |
 | --- | --- |
@@ -215,9 +226,10 @@ preference so the writer knows which changes matter.
 - **Keep up:** `F` turns Follow on or off. When it's on, the selected block changes as
   playback reaches each one. Pause before composing a block comment and check its target.
 
-Typing a comment uses the normal typing keys. `Space` inserts a space there. Use the
-play/pause control under the video, or close the drawer with `Esc` before using playback
-shortcuts. Finish with a pass at normal speed, even if you slowed down difficult sections.
+- **While typing a comment,** `Space` types a space. To use the playback keys, close the drawer
+  with `Esc`.
+
+Finish with a pass at normal speed, even if you slowed down difficult sections.
 
 ## Add useful comments
 
@@ -315,19 +327,12 @@ you spend time on it. See [Checking spelling and grammar](GETTING-STARTED.md#che
 3. Say which source project and picture cut you reviewed. State whether you changed
    the script or timings, and whether any checks remain unfinished.
 
-Chrome and Edge can save back to a chosen file. Other browsers download a copy on each
-save; return the newest download. Browser recovery alone doesn't give the next person a file.
-[Saving](GETTING-STARTED.md#saving) has the details.
-
-Keep each returned package until the findings are combined. Use
-[Compare a returned review](#compare-a-returned-review) to bring changes together.
-Opening a file normally replaces the current review.
-
-Files and comments stay on your computer until you share them. A person receiving a
-project can read its resolved comments and any saved programme notes too. Online voices
-send text to their provider, and AI help can send text and frames when you use it. Follow
-the programme's sharing rules; use local voices when needed. [Privacy](../README.md#privacy)
-explains what each optional service sends.
+- **In other browsers than Chrome and Edge,** each save downloads a copy. Return the newest one.
+  See [Saving](GETTING-STARTED.md#saving).
+- **Several reviewers?** Keep each returned package until you've
+  [combined the findings](#compare-a-returned-review). Opening a file replaces the current review.
+- **What others can read:** anyone you send a project to can read its resolved comments and notes
+  too. See [Privacy](../README.md#privacy) for what online voices and AI help send.
 
 ## Compare a returned review
 
@@ -343,50 +348,47 @@ explains what each optional service sends.
 7. Click **Accept review** (**Save combined review** for a QC package). Your choices and the
    reviewer's comments are applied together.
 
-Each change says who returned it, if they saved a name. After you accept, an open block
-shows who changed it last.
-
-Comments need a choice only if you and the reviewer changed the same comment.
-Changes marked **Both changed** are blocks you also edited.
-A split or merge shows as more than one change, so accept or reject them together.
-**Close** stops without changing anything. Switch to **Blocks** to check the script meanwhile.
-Choices aren't kept if you reload the page. Compare the review again to pick up where you left off.
+- **Each change says who returned it,** if they saved a name.
+- **Both changed** marks blocks you also edited. Comments need a choice only if you both changed
+  the same one.
+- **A split or merge** shows as more than one change. Accept or reject them together.
+- **Switch to Blocks** to check the script meanwhile.
+- **Close** stops without changing anything. Your choices aren't kept after that, or if you
+  reload the page.
 
 ![Pending review with a moved block outlined on the timeline](../docs/screenshots/qc-compare.png)
 
-Accepting saves the comments and permitted corrections into your authoring project.
-The header says **Authoring project**: you can make fixes in QC with the comments open,
-or switch to Write. The reviewer’s package keeps its original permission.
+### After you accept
+
+The comments and corrections are in your authoring project. The header says **Authoring
+project**: make fixes in QC with the comments open, or switch to Write.
 
 ![Accepting returned feedback into the authoring project](../docs/screenshots/qc-accept.png)
 
-Original readings stay available in QC on this computer. Changed wording keeps its
-previous reading until you make fresh audio. Save and Save As keep the readings reference.
-Keep the returned QC package: the authoring file does not contain its audio.
-
-If you reopen the project elsewhere, click **QC → Locate original readings** and choose
-that package. This restores the readings without replacing your current script or comments.
-The reference does not depend on the package’s filename.
+- **Keep the returned package.** Your project doesn't contain its readings.
+- **Reopening the project elsewhere?** Click **QC → Locate original readings** and choose that
+  package. Your script and comments stay as they are.
+- **Changed wording** keeps its previous reading until you make fresh audio.
 
 ![An editable authoring project with the reviewer’s comments](../docs/screenshots/qc-authoring.png)
 
-For combining two QC packages, open the original package instead. The final button is
-**Save combined review**. The result remains a QC package with its existing permission.
+### Combining two packages
 
-Cancelling or a failed save leaves your current work unchanged. In a browser that
-downloads files, open the accepted project or combined package yourself after saving.
-The reviewer’s listening preferences do not replace the writer’s settings.
+Open the original package instead of your project, then compare the other with it. The final
+button is **Save combined review**. The result is still a QC package, with the same permission.
 
-Both files need the same saved starting point. For an older package, or a review whose
-starting point is no longer kept in the working project, export a new QC package.
-Changed permission or original audio is refused. Comments-only returns can bring back
-comments, not script or timing changes. This checks the file handoff, not reviewer identity.
+### If it can't be compared
+
+- **Both files need the same saved starting point.** If it's an older package, or yours no longer
+  has it, export a new QC package.
+- **Changed permission or original audio** is refused.
+- **Comments-only packages** can bring back comments, but not changes to the script or timings.
+- **Cancelled, or a save failed?** Your current work is unchanged.
 
 ## QC keys
 
-These are the default keys when you're outside a text field. `Ctrl/Cmd` means Ctrl on
-Windows and Linux, and Cmd on Mac. Alt is Option on Mac. For custom layouts and keys
-while typing, see [Keyboard shortcuts](SHORTCUTS.md).
+These work outside a text field. For every key, and how to change them, see
+[Keyboard shortcuts](SHORTCUTS.md).
 
 | Key | Action |
 | --- | --- |
