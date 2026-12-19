@@ -64,6 +64,7 @@ takes them to another browser with your other settings.
 | `Ctrl/Cmd+Z` `Ctrl/Cmd+Shift+Z` | Undo / redo |
 | `Ctrl/Cmd+S` / `Ctrl/Cmd+Shift+S` | Save the project / save it as a new file. Only the owner, in a shared project |
 | `Alt+Shift+M` | [Add a script](GETTING-STARTED.md#adding-scripts-to-a-project): episodes or other scripts, each where it starts. Not in QC or Record mode |
+| `Alt+Shift+Z` | [Fit to a new cut](GETTING-STARTED.md#when-the-video-is-edited-again): move the blocks to match a video that was edited again. Not in QC or Record mode |
 | `Alt+Shift+R` | Recents: files you opened or saved lately |
 | `Alt+Shift+G` / `Alt+Shift+U` | Open a project from Google Drive / save the project to Google Drive. Saving is only for the owner, in a shared project |
 | `Alt+Shift+Y` | Add the project's video to Google Drive, or delete it there |

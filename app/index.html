@@ -66,6 +66,7 @@
           <button role="menuitem" data-tip="Open one kept in this browser again, without its link" data-act="sharedProjects" id="sharedBtn" class="not-record" hidden><span>Shared projects…</span></button>
           <hr class="menusep not-qc not-record">
           <button role="menuitem" data-tip="Episodes or other scripts, each where it starts in this video" data-act="addScript" class="not-qc not-record"><span>Add a script…</span><span data-keys="addScript"><kbd>⌥⇧M</kbd></span></button>
+          <button role="menuitem" data-tip="The video was edited again? This moves the blocks to where their scenes are now" data-act="fitCut" class="not-qc not-record"><span>Fit to a new cut…</span><span data-keys="fitCut"><kbd>⌥⇧Z</kbd></span></button>
           <button role="menuitem" data-tip="A broadcaster’s segment list: no blocks between segments" data-act="importZones" class="not-qc not-record"><span>Import no-go zones…</span><span data-keys="importZones"><kbd>⌥⇧N</kbd></span></button>
           <hr class="menusep record-only" id="takesSep" hidden>
           <button role="menuitem" data-tip="Takes you recorded in another DAW, as one WAV, or with another recording file" data-act="importTakes" id="importTakesItem" class="record-only" hidden><span>Import takes…</span><span data-keys="importTakes"><kbd>⌥⇧N</kbd></span></button>
@@ -1354,6 +1355,19 @@ docker compose up -d --build</code></pre>
   </dialog>
   <input type="file" id="fileAdd" accept=".srt,.vtt,.txt,.adc,.scribecue" multiple hidden>
 
+  <dialog id="cutDlg" class="updbox" aria-labelledby="cutTitle">
+    <h2 id="cutTitle">Fit to a new cut</h2>
+    <p id="cutIntro">Choose the version the script was written for, and the new one. Scribecue finds each scene by its sound, then moves the blocks to match.</p>
+    <p class="cutfile"><span>Old version</span><strong id="cutOldName"></strong><button id="cutOld">Choose…</button></p>
+    <p class="cutfile"><span>New version</span><strong id="cutNewName"></strong><button id="cutNew">Choose…</button></p>
+    <p id="cutWhat" role="status" hidden></p>
+    <progress id="cutBar" class="jobbar" max="1" value="0" aria-label="Progress" hidden></progress>
+    <ul id="cutList" class="offlinelist takeslist" aria-label="What to check" hidden></ul>
+    <p id="cutNote" class="dim small" hidden></p>
+    <div class="updbtns"><button id="cutGo" class="hl" disabled>Compare</button><button id="cutCancel">Cancel</button></div>
+  </dialog>
+  <input type="file" id="fileCut" accept="video/*,audio/*,.mkv,.mov,.m4a" hidden>
+
   <dialog id="bulkVoiceDlg" class="updbox" aria-labelledby="bulkVoiceTitle">
     <h2 id="bulkVoiceTitle">Voice for the ticked blocks</h2>
     <div class="ttsgrid">
@@ -2121,6 +2135,7 @@ docker compose up -d --build</code></pre>
             <dt><kbd><span class="mod"></span>O</kbd> <kbd><span class="mod"></span>⇧O</kbd></dt><dd>Open a project or SRT/VTT · open video/audio</dd>
             <dt class="save-key"><kbd><span class="mod"></span>S</kbd> <kbd><span class="mod"></span>⇧S</kbd></dt><dd class="save-key">Save project · save project as</dd>
             <dt data-keys="addScript"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></dt><dd>Add a script: episodes or other scripts, each where it starts</dd>
+            <dt data-keys="fitCut"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Z</kbd></dt><dd>Fit to a new cut: move the blocks to match a video that was edited again</dd>
             <dt data-keys="importZones"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd></dt><dd>Import no-go zones from a segment list</dd>
             <dt data-keys="recents"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>R</kbd></dt><dd>Recents: files opened or saved lately</dd>
             <dt data-keys="openDrive"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>G</kbd></dt><dd>Open a project from Google Drive</dd>

@@ -235,6 +235,8 @@ programme. `Ctrl/Cmd+O` opens it again.
   your notes and spelling words. The project you had open isn't changed.
 - **File, Add a script…** (`Alt+Shift+M`) adds episodes or other scripts to this project.
   See [Adding scripts to a project](#adding-scripts-to-a-project).
+- **File, Fit to a new cut…** (`Alt+Shift+Z`) moves the blocks to match a video that was
+  edited again. See [When the video is edited again](#when-the-video-is-edited-again).
 - **File, Close** (`Alt+Shift+W`) closes the project and the video, for different work.
   With unsaved changes, it asks whether to save first.
 - **File, Recents** (`Alt+Shift+R`) lists the last 20 projects, QC packages, recording
@@ -635,6 +637,34 @@ Use this to bring blocks from other scripts into this one. For example:
   [Changing several blocks at once](#changing-several-blocks-at-once).
 - **Blocks that land on others** are added anyway. A message says how many.
 - `Ctrl/Cmd+Z` takes it all back.
+
+## When the video is edited again
+
+Scribecue can move your blocks to match a new cut. It finds each scene by its sound.
+
+1. Open the project with its old video.
+2. Click **File**, then **Fit to a new cut…** (`Alt+Shift+Z`).
+3. Next to **New version**, click **Choose…** and pick the new video. Then click **Compare**.
+4. Read the list of what to check. Nothing has moved yet.
+5. Click **Fit the script**. The blocks move, and the new video opens.
+
+The **Bookmarks** drawer opens with one for each thing to check:
+
+| Bookmark | What it means |
+|---|---|
+| **Check block 12** | The cut goes through the block, or the scene or sound under it changed. |
+| **Cut: was block 12** | Its scene is gone, so the block was taken out. Its words are in the notes. |
+| **New in this cut** | A scene that wasn't in the old version, which may need describing. |
+
+- **Opened the new video already?** Choose the old one next to **Old version**. The open video
+  becomes the new version.
+- **Bookmarks, comments, no-go zones and scenes** move too. So does a dialogue lane from a
+  subtitle file or speech to text.
+- **The narrator's takes** move with their blocks when you send a new recording file.
+- **A change to the picture alone** doesn't show, because only sound is compared. Watch it
+  through once.
+- **It can't match** a version at another speed or in another language.
+- `Ctrl/Cmd+Z` puts the blocks back. Then open the old video again.
 
 ## Other handy features
 

@@ -57,6 +57,7 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 | A project's video in Google Drive, to open on any computer | ✓ | ✓ at `localhost:8484` |
 | Videos the browser plays: MP4, MOV, MKV, WebM | ✓ | ✓ |
 | AC-3 and E-AC-3 sound | ✓ | ✓ |
+| Fit a script to a new cut of its video, by sound | ✓ | ✓ |
 | **Make a copy that plays**, for videos or sound the browser can't play | No | `ffmpeg` container |
 
 ## Exporting
