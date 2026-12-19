@@ -1,5 +1,5 @@
 // Checking the words in takes, in headless, muted Chrome at 6× CPU slowdown: offered after an
-// import and before an export, and under Takes. Speech to text is made up here, so what it hears
+// import and before an export, and under Takes, and for a narration WAV opened with its script. Speech to text is made up here, so what it hears
 // is known: one take is missing a sentence, one is silent and one is another line.
 // Usage: node scripts/take-words-smoke.mjs <devtools port> <site url> <video path on the site> [screenshot.png]
 // Served without Docker, such as by python3 -m http.server. Chrome needs --autoplay-policy=no-user-gesture-required.
@@ -57,7 +57,7 @@ try {
   await send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await size(1440, 900);
   const start = async () => {
-    await js(`localStorage.clear();for(const [k,v] of Object.entries({welcome:'1',seenVersion:'999.0.0',updates:'0',mode:'write',setupModes:'{"write":true,"record":true}',loops:'{"write":true,"record":true}'}))localStorage.setItem('scribecue.'+k,v);navigator.storage.getDirectory().then(r=>r.removeEntry('sessions',{recursive:true})).catch(()=>{}).then(()=>location.reload());true`);
+    await js(`localStorage.clear();for(const [k,v] of Object.entries({welcome:'1',seenVersion:'999.0.0',updates:'0',mode:'write',setupModes:'{"write":true,"record":true,"qc":true}',loops:'{"write":true,"record":true,"qc":true}'}))localStorage.setItem('scribecue.'+k,v);navigator.storage.getDirectory().then(r=>r.removeEntry('sessions',{recursive:true})).catch(()=>{}).then(()=>location.reload());true`);
     await sleep(2500);
     await js(`window.showDirectoryPicker=undefined;window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
       window.__saved=[];HTMLAnchorElement.prototype.click=function(){if(this.download)__saved.push(this.download)};
@@ -141,6 +141,47 @@ try {
   await click('wordsNext'); await wait(`__saved.length===2`);
   await exp(); await wait(`__saved.length===3`);
   assert.equal(await isOpen(), false);
+  assert.deepEqual(await js('__errors'), []);
+
+  // A narration opened with its script: each block's part is found, past an extended block's
+  // pause too, and one with words missing can be asked for as a pickup, or commented on in QC.
+  await start();
+  const script = { scribecue: 1, projectId: 'f3b0c442-98fc-4c14-9afb-f4c8996fb924', app: '0.153.1', blocks: blocks.map((b, i) => ({ ...b, ...(i === 1 ? { extended: true } : {}) })) };
+  await js(`(()=>{const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(JSON.stringify(script))}],'door.scribecue'));window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return 1})()`);
+  await wait(`document.getElementById('subName').textContent.includes('door')`); await sleep(800);
+  await js(`document.querySelector('#modeSw [data-mode=write]').click();1`); await sleep(500);
+  const narration = () => js(`(async()=>{const B=await import('./js/bwf.js'),R=await import('./js/recording.js');const bl=${JSON.stringify(script.blocks)},t=Float32Array.from({length:48000*1.5},(_,i)=>0.3*Math.sin(i/30)||0.001);
+    const note=R.narrationNote({blocks:bl,pauses:[{at:6,secs:5}]});
+    const f=new File([B.buildBwf({takes:bl.filter((b,i)=>i!==4).map(b=>({start:b.start+(b.start>6?5:0),samples:t})),note,secs:45,startSecs:3600})],'door-narration.wav',{lastModified:1});
+    const dt=new DataTransfer();dt.items.add(f);window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return 1})()`);
+  await narration();
+  await wait(`document.getElementById('narrDlg').open`);
+  await shoot('narration');
+  asked = 0;
+  says = heard.filter((_, i) => i !== 4);
+  await click('narrWords');
+  await results();
+  assert.equal(await text('wordsWhat'), 'No narration for block 5. 3 blocks to look at:');
+  assert.deepEqual(await shown(), ['Block 1: Not heard: “She turns away.”', 'Block 3: Whisper heard no words',
+    'Block 4: It sounds like another line. Whisper heard “Meanwhile the dog sleeps by a fire.”']);
+  await js(`document.querySelector('#wordsList button:last-child').click();1`);
+  assert.equal(await js(`document.querySelector('#wordsList button:last-child').textContent+document.querySelector('#wordsList button:last-child').getAttribute('aria-pressed')`), 'Pickuptrue');
+  await shoot('narration-found');
+  await js(`document.querySelector('#wordsList button').click();1`);
+  await wait(`document.querySelector('#wordsList button').textContent==='Stop'`);
+  await js(`document.querySelectorAll('#wordsList li')[0].querySelectorAll('button')[1].click();1`);
+  await wait(`document.getElementById('edPickupNote').value==='Not heard: “She turns away.”'`);
+  // In QC: the same list, with nothing listened to again, and a comment instead.
+  await js(`document.querySelector('#modeSw [data-mode=qc]').click();1`); await sleep(800);
+  await narration(); await wait(`document.getElementById('narrDlg').open`);
+  await click('narrWords'); await results();
+  assert.equal(asked, 5, 'each block is listened to once');
+  await js(`document.querySelector('#wordsList button:last-child').click();1`);
+  assert.equal(await js(`document.querySelector('#wordsList button:last-child').textContent+document.querySelector('#wordsList button:last-child').getAttribute('aria-pressed')`), 'Commenttrue');
+  await click('wordsCancel');
+  await js(`document.getElementById('commentsBtn').click();1`); await sleep(400);
+  assert.match(await text('commentsDrawer'), /Narration: Not heard: “She turns away\.”/);
+  await shoot('narration-comment');
   assert.deepEqual(await js('__errors'), []);
   console.log(`Take words smoke passed at 6× slowdown. Longest task while listening: ${long} ms`);
 } finally { ws.close(); }

@@ -26,7 +26,9 @@ import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdr
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
 import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
-import { readNote, narrationSound } from './bwf.js';
+import { readNote, narrationSound, from24, wav24 } from './bwf.js';
+import { matchTakes } from './takeimport.js';
+import { prepareWords, syncWords, forWhisper } from './wordscheck.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
 import { toXlsx, scriptLanguage } from './xlsx.js';
@@ -7826,6 +7828,8 @@ function checkNarration(note, name, wav = null) {
   if (!S.cues.some((c) => c.text.trim())) return toast(`${name} is a narration. Open the script it was recorded from to check it against`);
   showNarrationVideo(note, name, wav);
   const r = compareScript(note, narratorBlocks());
+  $('narrWords').hidden = !wav;
+  $('narrWords').onclick = () => checkNarrationWords({ note, name, wav, same: r.same });
   const out = [];
   if (r.edited) out.push('The recording file was changed outside Scribecue before this was recorded.');
   out.push(r.same ? `All ${note.blocks.length} blocks match this script.`
@@ -7862,6 +7866,92 @@ function checkNarration(note, name, wav = null) {
   $('narrDlg').showModal();
 }
 $('narrClose').addEventListener('click', () => $('narrDlg').close());
+
+// Whether the words were read: Whisper listens to each block's part of the WAV, found as takes
+// from another DAW are (see takeimport.js). With the script as sent, a block with words missing
+// can be asked for as a pickup in Write mode, or given a comment in QC.
+const narrHeard = new Map(); // what was heard, by file and block, until the page closes
+async function checkNarrationWords({ note, name, wav, same }) {
+  if (!stt.ready && !await checkStt()) { $('narrDlg').close(); openStt(); return toast('Set up speech to text first'); }
+  $('narrDlg').close();
+  pause();
+  // The blocks this WAV should have, where its pauses put them.
+  const { blocks, pauses = [] } = note;
+  let added = 0, p = 0;
+  const all = blocks.map((b, i) => {
+    while (pauses[p] && pauses[p].at < b.start - 0.0005) added += pauses[p++].secs;
+    const own = b.extended && pauses[p] && Math.abs(pauses[p].at - b.start) < 0.0005 ? pauses[p].secs : 0;
+    const line = note.altOnly ? b.alt || '' : b.text;
+    return { n: i + 1, line, at: b.start, start: b.start + added, end: b.end + added + own, text: line };
+  });
+  const due = all.filter((b) => b.line.trim() && (!note.only || (note.picked || []).includes(b.n)));
+  if (!due.length) return toast(`${name} doesn’t say which blocks it holds`);
+  const w = new Worker(new URL('./takeimport-worker.js', import.meta.url), { type: 'module' }), asks = new Map();
+  let nextAsk = 0, sound = null; // sound: { item, audio } playing
+  const stopSound = () => { const s = sound; sound = null; if (s?.audio) { s.audio.pause(); URL.revokeObjectURL(s.audio.src); } syncWords(); };
+  const stop = () => { stopSound(); w.terminate(); for (const a of asks.values()) a.reject(new Error('stopped')); asks.clear(); };
+  const part = (t) => new Promise((resolve, reject) => { const id = nextAsk++; asks.set(id, { resolve, reject }); w.postMessage({ type: 'take', id, a: t.a, z: t.z }); });
+  const prepare = (progress) => new Promise((resolve, reject) => {
+    w.onerror = (e) => { e.preventDefault(); reject(new Error(e.message || 'the reader didn’t load')); };
+    w.onmessage = ({ data: m }) => {
+      if (m.type === 'progress') return progress(m.done);
+      const a = asks.get(m.id);
+      if (a) { asks.delete(m.id); return m.type === 'take' ? a.resolve(m) : a.reject(new Error(m.message)); }
+      if (m.type === 'error') return reject(new Error(m.message));
+      const { takes } = matchTakes({ runs: m.runs, levels: m.levels, blocks: due }), byBlock = new Map();
+      for (const t of takes) { const o = byBlock.get(t.block); byBlock.set(t.block, o ? { a: Math.min(o.a, t.a), z: Math.max(o.z, t.z) } : { a: t.a, z: t.z }); }
+      const none = due.filter((_, i) => !byBlock.has(i)).map((b) => b.n);
+      const key = (x) => `${name}|${wav.size}|${wav.lastModified || 0}|${x.n}`;
+      resolve({
+        noun: 'block', toast, listen: transcribe, done: stop,
+        also: none.length ? `No narration for block${none.length === 1 ? '' : 's'} ${listNums(none)}.` : '',
+        heard: (x) => narrHeard.get(key(x)) ?? null, keep: (x, text) => narrHeard.set(key(x), text),
+        items: [...byBlock].sort((x, y) => x[0] - y[0]).map(([i, t]) => {
+          const b = due[i], item = { n: b.n, name: `Block ${b.n}${note.altOnly ? ', alt' : ''}`, line: b.line };
+          const cue = () => (same ? S.cues.filter((c) => c.text.trim())[b.n - 1] : null);
+          return Object.assign(item, {
+            sound: async () => forWhisper(from24((await part(t)).pcm)),
+            playing: () => sound?.item === item, stop: stopSound,
+            play: async () => {
+              stopSound();
+              const s = sound = { item };
+              syncWords();
+              try {
+                const got = await part(t);
+                if (sound !== s) return;
+                s.audio = new Audio(URL.createObjectURL(wav24(got.pcm)));
+                s.audio.onended = () => { if (sound === s) stopSound(); };
+                await s.audio.play();
+              } catch (e) { if (sound === s) { stopSound(); toast(`Couldn’t play it: ${e.message}`); } }
+            },
+            go: () => { const c = cue(); if (c) select(c.id); seek(b.at); },
+            act: cue() ? wordsAsk(cue, b.n) : null,
+          });
+        }),
+      });
+    };
+    w.postMessage({ type: 'scan', file: wav });
+  });
+  try { await prepareWords(`Reading ${name}…`, prepare, stop); } catch (e) { stop(); toast(`Couldn’t check ${name}: ${e.message}`); }
+}
+// What to do about a block with words missing: ask for a pickup, or leave a comment.
+function wordsAsk(cue, n) {
+  const said = (r) => (r.kind === 'silent' ? 'No words heard' : r.kind === 'other' ? 'It sounds like another line' : `Not heard: ${r.missing.map((m) => `“${m}”`).join(', ')}`);
+  if (S.mode === 'write' && !sharedLimited()) {
+    return { text: 'Pickup', label: `Ask for block ${n} as a pickup`, tip: 'Ask for this block again in the next recording file, with a note of what’s missing', on: () => !!cue()?.pickup,
+      press: (r) => { const c = cue(); pushUndo(); if (c.pickup) delete c.pickup; else c.pickup = { note: said(r).slice(0, 200) }; changed(c.id); updateEditor(); } };
+  }
+  if (!canComment()) return null;
+  const words = (r) => `Narration: ${said(r)}`, left = (r) => (cue()?.comments || []).find((x) => x.text === words(r) && !x.resolved);
+  return { text: 'Comment', label: `Comment on block ${n}`, tip: 'Leave a comment on this block saying what wasn’t heard', on: (r) => !!left(r),
+    press: (r) => {
+      const c = cue(), was = left(r);
+      pushUndo();
+      if (was) c.comments = c.comments.filter((x) => x !== was);
+      else (c.comments ||= []).push({ id: newCommentId(), text: words(r), author: savedName(), created: new Date().toISOString(), resolved: false });
+      changed(); refreshComments();
+    } };
+}
 
 // An extended video from a narration WAV: the picture stops for the narrator's own pauses,
 // which the WAV keeps, rather than for the text to speech readings. So the WAV lines up with
