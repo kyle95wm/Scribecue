@@ -71,6 +71,21 @@ const AUDIT = `(() => {
     if (outside($('wordsCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Check the words');
     d.close();
   }
+  // Fit to a new cut, with long names and a long list.
+  {
+    const d = document.getElementById('cutDlg'), $ = (id) => document.getElementById(id);
+    for (const id of ['cutWhat', 'cutList', 'cutNote']) $(id).hidden = false;
+    $('cutOldName').textContent = $('cutNewName').textContent = 'A_Long_Name_For_A_Programme_S01E04_LOCKED_CUT_v12_textless_2398_ProRes_proxy.mov';
+    $('cutWhat').textContent = '1200 of 1500 blocks will move, and 120 stay where they are. To look at after:';
+    $('cutNote').textContent = 'Each gets a bookmark. The words of any block taken out are in its bookmark’s notes. Only sound is compared, so a change to the picture alone doesn’t show here.';
+    $('cutList').innerHTML = '<li><span class="what"><strong>New scene at 01:00:04:21</strong><span class="dim small">12.0 s that isn’t in the old version</span></span></li>'.repeat(60);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Fit to a new cut runs off the window when full');
+    if (sideways(d)) out.push('Fit to a new cut scrolls sideways when full');
+    $('cutCancel').focus();
+    if (outside($('cutCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Fit to a new cut');
+    d.close();
+  }
   // The File menu, opened as a person would, then down to its last item with the keys.
   const btn = document.getElementById('fileBtn'), menu = document.getElementById('fileMenu');
   for (const el of menu.querySelectorAll('[hidden]')) el.hidden = false; // the optional items too

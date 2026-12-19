@@ -8,7 +8,8 @@ import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
 import { cleanEdited, stampEdits, seedEdits, editorCount, editedLine, blockSig } from './edits.js';
 import { savedName, saveName, editorId, validEditorId } from './profile.js';
 import { initComments, toggleComments, refreshComments, openBlockComments, showName } from './commentsdrawer.js';
-import { bookmarksAllowed, cleanBookmarks, adcBookmarks, bookmarkNear, shownTitle, KINDS as BOOKMARK_KINDS } from './bookmarks.js';
+import { planCut, timeInCut, blocksInCut, stretchesInCut } from './cutmatch.js';
+import { bookmarksAllowed, cleanBookmarks, newBookmarkId, adcBookmarks, bookmarkNear, shownTitle, KINDS as BOOKMARK_KINDS } from './bookmarks.js';
 import { initBookmarks, toggleBookmarks, refreshBookmarks, addBookmark, revealBookmark, bookmarksOpen } from './bookmarksdrawer.js';
 import { parseSubs, parseAdc, tidyText, scriptVoices, scriptVoicesHere, swapVoices, toSRT, toVTT, fmtTC, fmtTime, parseTC } from './formats.js';
 import { initUpdates, openUpdates, updateChoice, renderUpdates, updateState } from './update.js';
@@ -3176,6 +3177,197 @@ document.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.key === 'Enter' && e.target.matches?.('#addList input')) { e.preventDefault(); addGo(); }
 }, true);
+
+// ---------------------------------------------------------------- fit to a new cut
+
+// File → Fit to a new cut…: the video was edited again, so each block moves to where its scene
+// is now. Both versions are compared by sound, off the page (see cutmatch.js). Nothing written
+// is lost: a block whose scene was cut leaves its words in a bookmark there, and the blocks to
+// check and the new scenes get one each too.
+const cutDlg = $('cutDlg');
+let fitting = null; // { old, next: { file, track, handle }, worker, fit: what Compare found }
+const cutFrame = () => (S.fpsKnown ? frame() : 0);
+function fitCut() {
+  if (!canTick() || sharedLimited()) return toast(qc() || sharedLimited() ? 'Blocks can’t be moved here. Switch to Write first' : 'Blocks can’t be moved in Record mode. Switch to Write first');
+  if (!S.cues.length) return toast('There are no blocks to move yet. Open the project or script first');
+  if (cutDlg.open) return;
+  pause();
+  fitting = { old: S.videoFile ? { file: S.videoFile, track: S.track } : null, next: null, worker: null, fit: null };
+  showCut();
+  cutDlg.showModal();
+  (fitting.old ? $('cutNew') : $('cutOld')).focus();
+}
+function showCut() {
+  const { old, next, fit, worker } = fitting;
+  $('cutOldName').textContent = old?.file.name || '';
+  $('cutNewName').textContent = next?.file.name || '';
+  $('cutOld').disabled = $('cutNew').disabled = !!worker;
+  $('cutBar').hidden = !worker;
+  $('cutIntro').hidden = !!fit;
+  $('cutWhat').hidden = !worker && !fit;
+  $('cutList').hidden = !fit?.look.length;
+  $('cutNote').hidden = !fit?.parts;
+  $('cutGo').hidden = !!worker || (!!fit && !fit.parts);
+  $('cutGo').disabled = !old || !next;
+  $('cutGo').textContent = fit ? 'Fit the script' : 'Compare';
+  $('cutCancel').textContent = worker ? 'Stop' : 'Cancel';
+}
+async function pickCut(which) {
+  const use = (file, handle = null) => {
+    if (!file || !fitting) return;
+    // The video that's open may be the new version already.
+    if (which === 'old' && !fitting.next && fitting.old && fitting.old.file === S.videoFile && !sameMedia(file, S.videoFile)) fitting.next = fitting.old;
+    fitting[which] = { file, handle, track: file === S.videoFile ? S.track : 0 };
+    fitting.fit = null;
+    showCut();
+    (fitting.old && fitting.next ? $('cutGo') : $(which === 'old' ? 'cutNew' : 'cutOld')).focus();
+  };
+  if (window.showOpenFilePicker) {
+    try { const [h] = await picker('video'); return use(await h.getFile(), h); } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (!refused(e)) return toast(`Couldn’t open the file: ${e.message}`);
+    }
+  }
+  $('fileCut').onchange = () => { use($('fileCut').files[0]); $('fileCut').value = ''; };
+  $('fileCut').click();
+}
+// One job for the sound reader: resolves with its last message. Stop ends it.
+function cutJob(f, message, from, to) {
+  return new Promise((resolve, reject) => {
+    const w = f.worker = new Worker('js/wave-worker.js');
+    f.stopped = () => reject(new Error('stopped'));
+    const end = (fn, v) => { w.terminate(); fn(v); };
+    w.onmessage = ({ data: m }) => {
+      if (m.type === 'progress') $('cutBar').value = from + (to - from) * m.done;
+      else if (m.type === 'unsupported' || m.type === 'error') end(reject, new Error(m.message));
+      else end(resolve, m);
+    };
+    w.onerror = (e) => { e.preventDefault(); end(reject, new Error('the sound reader crashed')); };
+    w.postMessage(message);
+  });
+}
+async function cutPrints({ file, track }, f, from, to) {
+  $('cutWhat').textContent = `Listening to ${file.name}…`;
+  try { return await cutJob(f, { cmd: 'prints', file, track }, from, to); } catch (e) {
+    throw e.message === 'stopped' ? e : new Error(`Couldn’t read the sound of ${file.name}: ${e.message}`);
+  }
+}
+async function compareCuts() {
+  const f = fitting;
+  if (!f.old || !f.next || f.worker) return;
+  f.worker = true;
+  $('cutBar').value = 0;
+  $('cutWhat').textContent = '';
+  showCut();
+  $('cutCancel').focus();
+  let error = '';
+  try {
+    const size = f.old.file.size / (f.old.file.size + f.next.file.size) * 0.95;
+    const a = await cutPrints(f.old, f, 0, size), b = await cutPrints(f.next, f, size, 0.95);
+    $('cutWhat').textContent = 'Finding each scene…';
+    const { runs } = await cutJob(f, { cmd: 'match', old: a.prints, next: b.prints }, 0.95, 1);
+    const plan = planCut(runs, a.secs, b.secs, a.fps && Math.abs(a.fps - b.fps) < 0.01 ? 1 / a.fps : 0);
+    if (runs.reduce((n, r) => n + r.z - r.a, 0) < Math.min(10, a.secs / 10)) plan.parts = [];
+    if (fitting === f) f.fit = plan.parts.length ? cutFound(plan, b.secs) : { look: [], parts: null };
+  } catch (e) { error = e.message; }
+  f.worker = null;
+  if (fitting !== f) return;
+  showCut();
+  if (error && error !== 'stopped') { $('cutWhat').hidden = false; $('cutWhat').textContent = `${error}.`; }
+  if (f.fit) tellCut(f.fit);
+}
+const CUT_WHY = { cut: 'The cut goes through it', sound: 'The sound under it changed', swapped: 'Its scene changed' };
+// What will happen to the script, and what to look at after.
+function cutFound(plan, secs) {
+  const cues = [...S.cues], at = blocksInCut(plan, cues, secs), tcOf = (t) => fmtTC(t, S.fps);
+  const look = [];
+  let moved = 0, gone = 0, check = 0;
+  at.forEach((b, i) => {
+    const n = idx(cues[i].id) + 1;
+    if (b.why === 'gone') { gone++; look.push({ t: b.start, name: `Block ${n}`, text: 'Its scene was cut, so it’s taken out', title: `Cut: was block ${n}`, notes: cues[i].text, kind: 'note' }); return; }
+    if (Math.abs(b.start - cues[i].start) > 0.0005) moved++;
+    if (b.why) { check++; look.push({ t: b.start, name: `Block ${n}`, text: CUT_WHY[b.why], cue: cues[i], notes: CUT_WHY[b.why], kind: 'note' }); }
+  });
+  const added = [...plan.added, ...plan.swapped.map((s) => s.to)].filter((s) => s.z - s.a >= 1);
+  // A scene that changed is told once, with its blocks, if it had any.
+  for (const s of added) {
+    if (at.some((b) => b.why === 'swapped' && b.start >= s.a - 0.01 && b.start <= s.z)) continue;
+    look.push({ t: s.a, name: `New scene at ${tcOf(s.a)}`, text: `${(s.z - s.a).toFixed(1)} s that isn’t in the old version`, title: 'New in this cut', notes: `${(s.z - s.a).toFixed(1)} s, to ${tcOf(s.z)}`, kind: 'scene' });
+  }
+  look.sort((x, y) => x.t - y.t);
+  return { ...plan, cues, at, look, moved, gone, check, fresh: look.filter((l) => l.kind === 'scene').length, gen: S.changeGen };
+}
+function tellCut(fit) {
+  if (!fit.parts) { $('cutWhat').textContent = 'These two don’t sound like the same programme, so nothing was moved. Check that you chose the right files, and that the new one isn’t in another language or at another speed.'; return; }
+  const stay = fit.at.length - fit.gone;
+  $('cutWhat').textContent = [
+    !fit.moved && !fit.look.length ? 'Every block is already in the right place.' : `${fit.moved} of ${plural(fit.at.length)} will move${stay > fit.moved ? `, and ${stay - fit.moved} stay${stay - fit.moved === 1 ? 's' : ''} where ${stay - fit.moved === 1 ? 'it is' : 'they are'}` : ''}.`,
+    fit.look.length ? 'To look at after:' : '',
+  ].filter(Boolean).join(' ');
+  $('cutList').replaceChildren(...fit.look.map((l) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="what"><strong></strong><span class="dim small"></span></span>';
+    li.querySelector('strong').textContent = l.name;
+    li.querySelector('.small').textContent = l.text;
+    return li;
+  }));
+  $('cutNote').textContent = `${fit.look.length ? 'Each gets a bookmark. The words of any block taken out are in its bookmark’s notes. ' : ''}Only sound is compared, so a change to the picture alone doesn’t show here.`;
+  $('cutGo').focus();
+}
+async function applyCut() {
+  const f = fitting, { fit, next } = f;
+  // Subtitles from a file, or heard by speech to text, aren't in the new video, so they move too.
+  const d = S.dialogue, key = dialogueKey(next.file), carry = !!d && (d.choice === 'file' || d.choice === 'heard') && !await loadDialogue(key);
+  if (fitting !== f) return;
+  if (fit.gen !== S.changeGen || fit.cues.some((c, i) => S.cues[i] !== c)) { // someone else changed the script meanwhile
+    f.fit = null; showCut();
+    return toast('The script changed while this was open. Click Compare again');
+  }
+  fitting = null;
+  cutDlg.close();
+  if (carry) {
+    const lines = stretchesInCut(fit, d.lines).flatMap((bits, i) => (bits[0] ? [{ ...bits[0], text: d.lines[i].text }] : [])).sort((a, z) => a.start - z.start);
+    saveDialogue(key, { choice: d.choice, label: d.label, lines, ...(d.choice === 'heard' ? { heardTo: timeInCut(fit, d.heardTo || 0) } : {}) });
+  }
+  pushUndo({ ...snapshot(), scenes: S.scenes, words: S.words });
+  const sel = S.sel, zones = stretchesInCut(fit, S.zones), scenes = stretchesInCut(fit, S.scenes);
+  S.cues = fit.cues.flatMap((c, i) => {
+    const b = fit.at[i];
+    if (b.why === 'gone') return [];
+    if (b.start !== c.start || b.end !== c.end) Object.assign(c, { start: b.start, end: b.end });
+    return [c];
+  }).sort((a, z) => a.start - z.start);
+  S.bookmarks = cleanBookmarks([...S.bookmarks.map((b) => ({ ...b, time: timeInCut(fit, b.time) })),
+    // A millisecond apart, so those at one cut keep their order.
+    ...fit.look.map((l, i) => ({ id: newBookmarkId(), time: l.t + i / 1000, title: l.title || `Check block ${idx(l.cue.id) + 1}`, notes: l.notes, kind: l.kind }))]);
+  S.comments = S.comments.map((c) => ({ ...c, time: timeInCut(fit, c.time) }));
+  S.zones = cleanZones(S.zones.flatMap((z, i) => zones[i].map((b, k) => ({ ...z, ...b, ...(k ? { id: undefined } : {}) }))));
+  S.scenes = cleanScenes(S.scenes.flatMap((s, i) => scenes[i].map((b) => ({ ...s, ...b }))));
+  if (carry) delete S.laneEdits[d.source]; // they're in its lines now
+  statsCheck(); // moving isn't writing
+  changed();
+  statsRebase();
+  if (S.videoFile !== next.file) {
+    loadVideoFile(next.file);
+    if (next.handle) rememberVideo(next.handle, next.file);
+  }
+  select(idx(sel) >= 0 ? sel : S.cues[0]?.id ?? null);
+  refreshBookmarks();
+  const n = fit.look.length;
+  if (n && !bookmarksOpen()) toggleBookmarks(true);
+  toast(`Fitted to ${next.file.name}: ${plural(fit.moved)} moved${fit.gone ? `, ${fit.gone} taken out` : ''}${n ? `. ${n === 1 ? 'A bookmark marks what' : `${n} bookmarks mark what`} to check` : ''} — ${undoHint()}`);
+}
+$('cutOld').addEventListener('click', () => pickCut('old'));
+$('cutNew').addEventListener('click', () => pickCut('next'));
+$('cutGo').addEventListener('click', () => (fitting.fit ? applyCut() : track(diagLog, 'Compare two cuts', compareCuts)));
+$('cutCancel').addEventListener('click', () => cutDlg.close());
+cutDlg.addEventListener('close', () => {
+  if (cutDlg.open) return;
+  const f = fitting;
+  fitting = null;
+  if (f?.worker) { f.worker.terminate?.(); f.stopped?.(); }
+});
+document.addEventListener('keydown', (e) => { if (cutDlg.open) e.stopPropagation(); }, true);
 
 // A voice for all of them, or the voice in Settings.
 const bulkVoiceDlg = $('bulkVoiceDlg'), bulkVoicePick = $('bulkVoicePick');
@@ -10115,6 +10307,7 @@ for (const b of document.querySelectorAll('#videoSide button')) b.addEventListen
 const actions = {
   openSubs: () => openAny(),
   addScript: () => addScript(),
+  fitCut: () => fitCut(),
   importZones: () => openZones(),
   saveProject: () => saveProject(),
   openVideo: () => openVideoPicker(),
@@ -10808,6 +11001,7 @@ const RUN = {
   exportDialog: () => openExport(),
   recents: () => openRecents(),
   addScript: () => addScript(),
+  fitCut: () => fitCut(),
   zoneMark: () => markZone(),
   importZones: () => openZones(),
   openDrive: () => openFromDrive(),

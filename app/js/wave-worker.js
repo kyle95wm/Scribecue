@@ -18,6 +18,9 @@
 //      { cmd: 'detail', file, track, from, to, rate } -> { type: 'detail', from, rate, data } (peaks from `from`)
 //      { cmd: 'subs', file, track }              -> { type: 'progress', done: 0..1 } ...
 //                                                   { type: 'subs', cues } ([{ start, end, text }]; end: null if unknown)
+//      { cmd: 'prints', file, track }            -> { type: 'progress', done: 0..1 } ...
+//                                                   { type: 'prints', prints, secs, fps } (see cutmatch.js)
+//      { cmd: 'match', old, next }               -> { type: 'progress', done: 0..1 } ... { type: 'matched', runs }
 //      any can end with { type: 'unsupported' | 'error', message }
 //      { cmd: 'pace', pace }                     -> nothing; see pace below
 
@@ -52,16 +55,26 @@ self.onmessage = async ({ data: job }) => {
     if (pace !== 'hold') { release?.(); release = null; }
     return;
   }
+  if (job.cmd === 'match') {
+    try {
+      const { matchCuts } = await import('./cutmatch.js');
+      postMessage({ type: 'matched', runs: matchCuts(job.old, job.next, (done) => postMessage({ type: 'progress', done })) });
+    } catch (err) { postMessage({ type: 'error', message: err.message || String(err) }); }
+    return;
+  }
+  const prints = job.cmd === 'prints' ? new Prints() : null;
   const detail = job.cmd === 'detail', clip = job.cmd === 'clip' || detail;
   const subs = job.cmd === 'subs';
-  const peaks = subs ? new SubCues() : detail ? new Detail(job.from, job.to, job.rate) : job.cmd === 'clip' ? new Clip(job.from, job.to) : new Peaks(job.rate || 200);
-  const ticker = job.cmd === 'build' || subs ? setInterval(() => peaks.post(), 250) : 0;
+  const peaks = prints || (subs ? new SubCues() : detail ? new Detail(job.from, job.to, job.rate) : job.cmd === 'clip' ? new Clip(job.from, job.to) : new Peaks(job.rate || 200));
+  const ticker = job.cmd === 'build' || subs || prints ? setInterval(() => peaks.post(), 250) : 0;
   try {
     let out;
+    if (prints) prints.to = (await import('./cutmatch.js')).createPrints();
     try { out = await parseMedia(job.file, peaks, job); } catch (err) { if (!(clip && err instanceof Enough)) throw err; }
     if (detail) { closeDecoders(); postMessage({ type: 'detail', from: job.from, rate: job.rate, data: peaks.out }, [peaks.out.buffer]); return; }
     if (clip) { closeDecoders(); postMessage({ type: 'clip', audio: peaks.out }, [peaks.out.buffer]); return; }
     if (job.cmd === 'probe') { postMessage({ type: 'tracks', tracks: out, fps: videoFps, video: videoCodec, subs: subTracks }); return; }
+    if (prints) { closeDecoders(); const p = prints.to.done(); postMessage({ type: 'prints', prints: p, secs: prints.cursor || 0, fps: videoFps }, [p.buffer]); return; }
     if (subs) { postMessage({ type: 'subs', cues: peaks.cues }); return; }
     peaks.progress = 1;
     peaks.post();
@@ -204,6 +217,44 @@ class Clip {
   }
 
   post() {}
+}
+
+// The whole of a file's sound, mixed to mono at 8 kHz, for its prints (see cutmatch.js), which
+// are what finds its scenes in another cut. Only the part being worked on is in memory.
+const PRINT_RATE = 8000;
+class Prints {
+  constructor() {
+    this.to = null; // createPrints()
+    this.n = 0; // samples given to it so far
+    this.cursor = null;
+    this.shift = 0;
+    this.progress = 0;
+    this.sent = -1;
+  }
+
+  add(t, planes, frames, sampleRate) {
+    t += this.shift;
+    if (this.cursor !== null && (t < this.cursor || t - this.cursor < 0.25)) t = this.cursor; // as in Peaks
+    this.cursor = t + frames / sampleRate;
+    const from = Math.max(this.n, Math.ceil(t * PRINT_RATE)), end = Math.ceil(this.cursor * PRINT_RATE);
+    for (let quiet = from - this.n; quiet > 0; quiet -= 1 << 16) this.to.add(new Float32Array(Math.min(quiet, 1 << 16)));
+    this.n = from;
+    if (end <= from) return;
+    const out = new Float32Array(end - from), half = Math.max(1, Math.round(sampleRate / PRINT_RATE / 2)), ch = planes.length;
+    for (let i = 0; i < out.length; i++) {
+      const k = Math.round(((from + i) / PRINT_RATE - t) * sampleRate), a = Math.max(0, k - half + 1), b = Math.min(frames, k + half);
+      let sum = 0;
+      for (const p of planes) for (let j = a; j < b; j++) sum += p[j];
+      if (b > a) out[i] = sum / ((b - a) * ch);
+    }
+    this.to.add(out);
+    this.n = end;
+  }
+
+  post() {
+    const p = Math.floor(this.progress * 100);
+    if (p !== this.sent) { this.sent = p; postMessage({ type: 'progress', done: p / 100 }); }
+  }
 }
 
 // A close-up waveform: peaks at a fine rate between two times, for the timeline zoomed in
