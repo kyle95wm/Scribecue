@@ -22,6 +22,7 @@ raw, for the mixer to work with.
   - [Levels](#levels)
   - [Takes](#takes)
   - [Takes from another DAW](#takes-from-another-daw)
+  - [Checking the words](#checking-the-words)
   - [Punching in](#punching-in)
   - [Editing a take](#editing-a-take)
   - [Keeping takes in sync](#keeping-takes-in-sync)
@@ -197,7 +198,8 @@ The writer's notes for a block, such as how to say a name, show above its text, 
 | A | Switch to the block's [alt](#alts), or back |
 | Z | [Zoom to the block's take](#editing-a-take), or back |
 | B | [Sound cues](#sound-cues) on or off |
-| Alt+Shift+M | Open **Takes**, to clean up or move your takes |
+| Alt+Shift+H | [Check the words](#checking-the-words) in your takes |
+| Alt+Shift+M | Open **Takes**, to check, clean up or move your takes |
 | Alt+Shift+N | [Import takes](#takes-from-another-daw) from another DAW, or another recording file |
 | Alt+Shift+T | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
 | Space | Play or pause, or stop recording |
@@ -312,6 +314,24 @@ If the lines don't match the blocks, change where **The file begins**:
 If it says the lines drift, the DAW is set to another frame rate. Fix that there, and export
 again.
 
+### Checking the words
+
+Missed a sentence? Whisper can listen to your takes and list any with words missing. It runs
+on your computer, and understands English.
+
+1. Set up [Whisper](TRANSCRIBING.md#setting-it-up) once, if you haven't.
+2. Choose **Takes → Check the words…**, under the video. It listens to the takes in the
+   export.
+3. For each take listed, **Play** it. Then **Go to** the block to record it again, or choose
+   **It's fine**.
+
+- Scribecue also offers this **after an import** and **before an export**.
+- It only suggests. A take it lists can still be exported.
+- It lists a whole sentence, or two or more words in a row, that it didn't hear. It also lists
+  takes with no words, or that sound like another line.
+- It doesn't list misheard names, or a single word left out.
+- Each take is listened to once. Press **Stop** at any time, and carry on later.
+
 ### Punching in
 
 Punch in to redo the end of a take, or to finish one you stopped early.
@@ -388,6 +408,8 @@ zip** instead.
   Scribecue lists the blocks to fix or retake.
 - Blocks with no take, takes that run long, and quiet takes don't stop it. Scribecue lists
   them: send that list with the WAV. A zip has it inside.
+
+- With Whisper set up, Scribecue offers to [check the words](#checking-the-words) first.
 
 ![The notes to send with the WAV](../docs/screenshots/recording-export.png)
 

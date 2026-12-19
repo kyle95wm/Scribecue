@@ -122,7 +122,7 @@ kbd + kbd { margin-left: 2px; }
 .record-only { display: none; }
 .mode-record .record-only { display: flex; }
 .mode-record .record-only[hidden] { display: none; }
-.mode-record .hint.record-only, .mode-record .setrec.record-only { display: block; }
+.mode-record .hint.record-only, .mode-record .setrec.record-only, .mode-record #sttDlg .record-only { display: block; }
 .mode-record dl.record-only { display: grid; } /* the shortcuts overlay's key lists */
 .mode-record .transcribe-only, .mode-record .write-only, .mode-record #modeSw { display: none; }
 .mode-record .not-record, .mode-qc .not-qc { display: none; }
@@ -1819,7 +1819,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 #qcPlaybackDlg { max-width: 720px; }
 #qcExportDlg { max-width: 680px; }
 #qcVoiceList, #qcExportVoices { font: 13px/1.5 var(--sans); max-height: 200px; overflow-y: auto; }
-#qcPlaybackDlg button[aria-pressed="true"], #burnDlg button[aria-pressed="true"], #dawDlg button[aria-pressed="true"], #wavInDlg button[aria-pressed="true"], #heardDlg button[aria-pressed="true"], #driveVideoDlg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+#qcPlaybackDlg button[aria-pressed="true"], #burnDlg button[aria-pressed="true"], #dawDlg button[aria-pressed="true"], #wavInDlg button[aria-pressed="true"], #wordsDlg button[aria-pressed="true"], #heardDlg button[aria-pressed="true"], #driveVideoDlg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 #qcExportProgress { width: 100%; }
 .mode-qc #edText { font-family: var(--sans); }
 

@@ -266,8 +266,9 @@
           <button id="recPunch" data-tip="Punch in: pick up the block's take from the playhead, keeping what's before it (Shift+Enter or Shift+R). E puts the playhead at the end of the take">Punch in</button>
           <button id="recMic" data-tip="Mic check: read a few lines and see where your peaks land, to set your gain">Mic check</button>
           <span class="navwrap">
-            <button id="takesBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="takesMenu" data-tip="Jobs for the takes you have, such as cleaning up (⌥⇧M)" hidden>Takes <span class="caret" aria-hidden="true">▾</span></button>
+            <button id="takesBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="takesMenu" data-tip="Jobs for the takes you have, such as checking their words or cleaning up (⌥⇧M)" hidden>Takes <span class="caret" aria-hidden="true">▾</span></button>
             <div class="navmenu clipmenu" id="takesMenu" role="menu" aria-labelledby="takesBtn" hidden>
+              <button role="menuitem" id="recWords" data-tip="Whisper listens to the takes in the export, and lists any with words missing (⌥⇧H)">Check the words…</button>
               <button role="menuitem" id="recClean" data-tip="List the takes no export uses, such as those not chosen for their block, and delete the ones you choose">Clean up takes…</button>
               <button role="menuitem" id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too" hidden>Move takes to a folder…</button>
               <button role="menuitem" id="recAllOrig" data-tip="Move every alt take to its block’s own takes, for alts recorded by mistake. Asks first" hidden>Make every alt original…</button>
@@ -1148,6 +1149,14 @@ docker compose up -d --build</code></pre>
     </div>
     <div class="updbtns"><button id="wavInGo" class="hl" hidden>Import</button><button id="wavInCancel">Cancel</button></div>
   </dialog>
+  <dialog id="wordsDlg" class="updbox" aria-labelledby="wordsTitle">
+    <h2 id="wordsTitle">Check the words</h2>
+    <p id="wordsWhat" role="status"></p>
+    <progress id="wordsBar" class="jobbar" max="1" value="0" aria-label="Progress" hidden></progress>
+    <ul id="wordsList" class="offlinelist takeslist" aria-label="Takes to look at" hidden></ul>
+    <p id="wordsNote" class="dim small"></p>
+    <div class="updbtns"><button id="wordsGo" class="hl">Check the words</button><button id="wordsNext" hidden></button><button id="wordsCancel">Cancel</button></div>
+  </dialog>
   <dialog id="cleanDlg" class="updbox" aria-labelledby="cleanTitle">
     <h2 id="cleanTitle">Clean up takes</h2>
     <p id="cleanIntro">These takes aren’t in the export. Choose the ones to delete.</p>
@@ -1761,9 +1770,10 @@ docker compose up -d --build</code></pre>
 
   <dialog id="sttDlg" class="updbox" aria-labelledby="sttTitle">
     <h2 id="sttTitle">Speech to text</h2>
-    <p>Whisper listens to each block you mark with <kbd>H</kbd> and types what the narrator says,
+    <p class="not-record">Whisper listens to each block you mark with <kbd>H</kbd> and types what the narrator says,
       ready for you to check. You still time every line yourself. It runs on your computer, so the
       audio never leaves it.</p>
+    <p class="record-only">Whisper turns speech into text. It runs on your computer, so the audio never leaves it.</p>
     <p id="sttBrowser" class="warnbox" hidden></p>
     <section id="sttWeb" hidden>
       <p class="small">Whisper is a one-time download into your browser, and then it works offline
@@ -1776,6 +1786,8 @@ docker compose up -d --build</code></pre>
     <section id="sttServer" hidden>
       <p id="sttServerStatus" class="small"></p>
     </section>
+    <p class="record-only">In Record mode, Whisper checks the words in your takes: choose <strong>Check the words…</strong> under <strong>Takes</strong>.</p>
+    <div class="not-record">
     <label class="updopt"><input type="checkbox" id="sttOn"> Fill in blocks as I mark them</label>
     <p class="dim small">When you let go of <kbd>H</kbd>, the block's text appears after a moment.
       If you start typing first, Whisper leaves the block to you.</p>
@@ -1791,6 +1803,7 @@ docker compose up -d --build</code></pre>
       choose it with <kbd>T</kbd>. Names are often misspelled, so check them.
       <a href="https://github.com/kyle95wm/Scribecue/blob/main/Guides/TRANSCRIBING.md" target="_blank" rel="noopener noreferrer">The transcribing guide</a>
       covers all of it.</p>
+    </div>
     <div class="updbtns">
       <button id="sttClose">Close</button>
     </div>
@@ -2130,7 +2143,8 @@ docker compose up -d --build</code></pre>
             <dt data-keys="recAlt"><kbd>A</kbd></dt><dd>Alt: switch between the block and your own wording for it</dd>
             <dt data-keys="recZoom"><kbd>Z</kbd></dt><dd>Zoom to the block's take, or back</dd>
             <dt data-keys="recCues"><kbd>B</kbd></dt><dd>Sound cues on or off: pips count you in to each take, and mark the end of its time</dd>
-            <dt data-keys="takesMenu"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></dt><dd>Takes: clean up, move to a folder, or make every alt original</dd>
+            <dt data-keys="checkWords"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>H</kbd></dt><dd>Check the words: list takes with words missing, with Whisper</dd>
+            <dt data-keys="takesMenu"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></dt><dd>Takes: check the words, clean up, move to a folder, or make every alt original</dd>
             <dt data-keys="importTakes"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd></dt><dd>Import takes from another DAW, or another recording file</dd>
             <dt data-keys="ownTiming"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>T</kbd></dt><dd>Start timecode and grace, when recording your own script</dd>
             <dt data-keys="play"><kbd>Space</kbd></dt><dd>Stop recording</dd>

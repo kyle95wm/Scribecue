@@ -56,6 +56,21 @@ const AUDIT = `(() => {
     if (outside($('wavInCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Import takes');
     d.close();
   }
+  // Check the words, with a long list and every button.
+  {
+    const d = document.getElementById('wordsDlg'), $ = (id) => document.getElementById(id);
+    $('wordsList').hidden = $('wordsNext').hidden = false;
+    $('wordsWhat').textContent = 'Whisper has heard 120 of 180 takes. 60 takes to look at:';
+    $('wordsNext').textContent = 'Export anyway';
+    $('wordsNote').textContent = 'Whisper can mishear, so play a take before you record it again.';
+    $('wordsList').innerHTML = '<li><span class="what"><strong>Block 100, alt, take 12</strong><span class="dim small">It sounds like another line. Whisper heard “Meanwhile, two police cars race across town towards the bridge, their lights flashing.”</span></span><button>Play</button><button>Go to</button><button>It’s fine</button></li>'.repeat(60);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Check the words runs off the window when full');
+    if (sideways(d)) out.push('Check the words scrolls sideways when full');
+    $('wordsCancel').focus();
+    if (outside($('wordsCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Check the words');
+    d.close();
+  }
   // The File menu, opened as a person would, then down to its last item with the keys.
   const btn = document.getElementById('fileBtn'), menu = document.getElementById('fileMenu');
   for (const el of menu.querySelectorAll('[hidden]')) el.hidden = false; // the optional items too
@@ -267,7 +282,7 @@ try {
   await send('Page.enable', {}, sessionId);
   await open(900, 500);
   const problems = await js(AUDIT);
-  report(!problems.length, `dialogs, a full Import takes window and the File menu fit 900 × 500${problems.length ? ':\n       ' + problems.join('\n       ') : ''}`);
+  report(!problems.length, `dialogs, full Import takes and Check the words windows and the File menu fit 900 × 500${problems.length ? ':\n       ' + problems.join('\n       ') : ''}`);
   await open(900, 500);
   const more = await js(AUDIT_MORE);
   report(!more.length, `drawers, Settings, the tour, menus and tooltips fit 900 × 500${more.length ? ':\n       ' + more.join('\n       ') : ''}`);

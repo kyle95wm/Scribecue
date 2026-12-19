@@ -8,6 +8,7 @@ import { storeZip } from './zip.js';
 import { blockToHold, stillHeard, pauseList } from './extended.js';
 import { fmtTime, fmtTC } from './formats.js';
 import { origins, matchTakes, drift, levelOf } from './takeimport.js';
+import { compareWords } from './takewords.js';
 import { to24, from24, wav24, buildBwf, fadeEnds24, WAV24_HEADER } from './bwf.js';
 import { listTakes, saveTake, chooseTake, editTake, deleteTake, restoreTake, takeAudio, takesWhere, relinkTakes, moveTakes, openSession, useSession, currentSession,
   rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder, readSession, sessionDirOf } from './takestore.js';
@@ -145,7 +146,7 @@ export function initRecord(h) {
     $('importTakesItem').hidden = keep !== 'ready';
     $('importTakesItem').disabled = busy;
     $('takesSep').hidden = keep !== 'ready' && !h.own?.();
-    cleanSync();
+    cleanSync(); wordsSync();
     const sn = currentSession()?.name;
     el.count.dataset.tip = where === 'folder' ? `Takes are kept in ${sn}, a folder you can copy to another computer`
       : currentSession() ? (canUseFolders() ? 'Takes are kept in this browser. Move them to a folder, under Takes, to copy them to another computer'
@@ -344,6 +345,159 @@ export function initRecord(h) {
     h.toast(`Brought back ${d.what}`);
     return true;
   }
+
+  // ---- Check the words: Whisper listens to takes, and the ones with words missing are listed
+  // (see compareWords). It only suggests: a take it lists can still be exported. What it heard
+  // is kept in this browser for the recording last checked, so a take is only listened to once.
+  const words = { dlg: $('wordsDlg'), title: $('wordsTitle'), what: $('wordsWhat'), bar: $('wordsBar'), list: $('wordsList'), note: $('wordsNote'), go: $('wordsGo'), next: $('wordsNext'), cancel: $('wordsCancel'), rows: [] };
+  let wj = null; // the window's job: { list, after, next, running, stop }
+  let heardBy = null; // { rec, takes: { [take id]: { cut, text, ok } } }; ok: the line it was said to be fine for
+  function heardIn() {
+    if (heardBy?.rec !== rec.id) {
+      try { heardBy = JSON.parse(get('heard')); } catch { heardBy = null; }
+      if (heardBy?.rec !== rec.id || !heardBy.takes) heardBy = { rec: rec.id, takes: {} };
+    }
+    return heardBy.takes;
+  }
+  function keepHeard() {
+    const all = heardIn(), ids = new Set(takes.map((t) => t.id));
+    for (const id of Object.keys(all)) if (!ids.has(id)) delete all[id];
+    put('heard', JSON.stringify(heardBy));
+  }
+  const cutOf = (t) => JSON.stringify(t.edit ?? null); // a take edited since sounds different
+  const heardFor = (t) => { const x = heardIn()[t.id]; return x?.cut === cutOf(t) ? x : null; };
+  const lineOf = (t) => (isAlt(t) ? t.alt : h.blocks()[t.block]?.text || '');
+  const unheard = (list) => list.filter((t) => !heardFor(t));
+  const wordsWrong = (list) => list.flatMap((t) => {
+    const x = heardFor(t), line = lineOf(t);
+    if (!x || x.ok === line) return [];
+    const c = compareWords(line, x.text);
+    return c.kind === 'ok' ? [] : [{ t, ...c, heard: x.text }];
+  });
+  function wordsName(t) {
+    const same = takes.filter((x) => x.block === t.block && isAlt(x) === isAlt(t)), side = isAlt(t) ? ', alt' : '';
+    return `Block ${t.block + 1}${side}${t.chosen ? '' : `, take ${same.findIndex((x) => x.id === t.id) + 1}`}`;
+  }
+  const wordsWhy = (x) => (x.kind === 'silent' ? 'Whisper heard no words'
+    : x.kind === 'other' ? `It sounds like another line. Whisper heard “${x.heard.length > 160 ? `${x.heard.slice(0, 160)}…` : x.heard}”`
+      : `Not heard: ${x.missing.map((m) => `“${m}”`).join(', ')}`);
+  // A take's sound as Whisper takes it: 16 kHz, as it plays after editing.
+  async function soundFor(t) {
+    const { pcm } = flatten(t, from24(new Uint8Array(await (await takeAudio(t)).arrayBuffer()).subarray(WAV24_HEADER)));
+    if (!pcm.length) return pcm;
+    const ctx = new OfflineAudioContext(1, Math.ceil(pcm.length / 3), 16000), b = ctx.createBuffer(1, pcm.length, RATE), src = ctx.createBufferSource();
+    b.copyToChannel(pcm, 0);
+    src.buffer = b; src.connect(ctx.destination); src.start();
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+  // Takes → Check the words…: the takes in the export.
+  async function checkWords() {
+    if (!rec || state !== 'idle' || keep !== 'ready') return;
+    const list = takes.filter((t) => t.chosen && t.block >= 0);
+    if (!list.length) return h.toast('There are no takes to check yet');
+    if (!await h.canListen()) { h.setUpListening(); return h.toast('Set up speech to text first'); }
+    openWords(list, {});
+    if (unheard(list).length) hearAll();
+  }
+  // after: 'import', 'export' (next carries on with it) or none, from the menu.
+  function openWords(list, { after = null, next = null }) {
+    if (words.dlg.open || !rec) return;
+    stopPlay(); silence();
+    wj = { list, after, next, running: false, stop: false };
+    words.dlg.showModal();
+    if (unheard(list).length) askWords(); else showWords();
+  }
+  function askWords() {
+    const n = unheard(wj.list).length, some = n < wj.list.length;
+    words.title.textContent = 'Check the words?';
+    words.what.textContent = `Whisper can listen to the ${s1(n, 'take')} ${some ? 'it hasn’t heard yet' : wj.after === 'import' ? 'you imported' : 'in the export'}, and list any with words missing.`;
+    words.note.textContent = 'It understands English, and runs on this computer. You can stop at any time.';
+    words.note.hidden = false;
+    words.bar.hidden = words.list.hidden = true;
+    words.go.hidden = false;
+    words.next.hidden = wj.after !== 'export';
+    words.next.textContent = 'Export without checking';
+    words.cancel.textContent = wj.after === 'import' ? 'Not now' : 'Cancel';
+    words.go.focus();
+  }
+  async function hearAll() {
+    const j = wj, todo = unheard(j.list), all = heardIn(), t0 = performance.now();
+    j.running = true; j.stop = false;
+    words.title.textContent = 'Check the words';
+    words.bar.hidden = false; words.bar.value = 0;
+    words.go.hidden = words.next.hidden = words.list.hidden = words.note.hidden = true;
+    words.cancel.textContent = 'Stop';
+    words.cancel.focus();
+    let done = 0;
+    try {
+      for (const t of todo) {
+        // How long is left, once there's something to go by.
+        const left = done >= 3 ? (performance.now() - t0) / done * (todo.length - done) / 1000 : 0;
+        words.what.textContent = `Listening to take ${done + 1} of ${todo.length}…${left > 60 ? ` About ${Math.ceil(left / 60)} minutes left.` : ''}`;
+        const cut = cutOf(t), text = await h.listen(await soundFor(t));
+        if (wj !== j || !rec) break;
+        all[t.id] = { cut, text };
+        words.bar.value = ++done / todo.length;
+        if (done % 10 === 0) keepHeard();
+        if (j.stop) break;
+      }
+    } catch (e) { if (wj === j) h.toast(`Couldn’t check every take: ${e.message}`); }
+    j.running = false;
+    if (rec && heardBy?.rec === rec.id) keepHeard();
+    if (wj === j && words.dlg.open) showWords();
+  }
+  function showWords() {
+    const j = wj, left = unheard(j.list).length, heard = j.list.length - left;
+    const rows = words.rows = wordsWrong(j.list).sort((x, y) => x.t.block - y.t.block || isAlt(x.t) - isAlt(y.t));
+    words.title.textContent = 'Check the words';
+    words.bar.hidden = true;
+    words.what.textContent = `${left ? `Whisper has heard ${heard} of ${s1(j.list.length, 'take')}. ` : ''}${rows.length ? `${s1(rows.length, 'take')} to look at:` : heard ? `No missing words found in ${s1(heard, 'take')}.` : ''}`;
+    words.list.hidden = !rows.length;
+    words.list.replaceChildren(...rows.map((x) => {
+      const li = document.createElement('li'), name = wordsName(x.t);
+      li.innerHTML = '<span class="what"><strong></strong><span class="dim small"></span></span><button data-play></button><button>Go to</button><button aria-pressed="false">It’s fine</button>';
+      li.querySelector('strong').textContent = name;
+      li.querySelector('.small').textContent = wordsWhy(x);
+      const [play, go, fine] = li.querySelectorAll('button');
+      play.setAttribute('aria-label', `Play ${name}`);
+      play.addEventListener('click', () => (playing?.t.id === x.t.id ? stopPlay() : playTake(x.t)));
+      go.setAttribute('aria-label', `Go to ${name}`);
+      go.addEventListener('click', () => { words.dlg.close(); setSide(isAlt(x.t)); h.select(x.t.block); h.seek(h.blocks()[x.t.block].start); });
+      fine.setAttribute('aria-label', `${name} is fine`);
+      fine.dataset.tip = 'Don’t list this take again, unless it or its line changes';
+      fine.addEventListener('click', () => {
+        const on = fine.getAttribute('aria-pressed') !== 'true', was = heardFor(x.t);
+        if (on) was.ok = lineOf(x.t); else delete was.ok;
+        fine.setAttribute('aria-pressed', String(on));
+        keepHeard();
+      });
+      return li;
+    }));
+    words.note.textContent = 'Whisper can mishear, so play a take before you record it again.';
+    words.note.hidden = !rows.length;
+    words.go.hidden = !left;
+    words.go.textContent = heard ? 'Check the rest' : 'Check the words';
+    words.next.hidden = j.after !== 'export';
+    words.next.textContent = rows.length ? 'Export anyway' : 'Export';
+    words.cancel.textContent = j.after === 'export' ? 'Cancel' : 'Close';
+    wordsSync();
+    (j.after === 'export' ? words.next : words.cancel).focus();
+  }
+  function wordsSync() {
+    if (words.dlg.open) words.list.querySelectorAll('button[data-play]').forEach((b, i) => { b.textContent = playing?.t.id === words.rows[i]?.t.id ? 'Stop' : 'Play'; });
+  }
+  words.go.addEventListener('click', hearAll);
+  words.next.addEventListener('click', () => { const n = wj?.next; words.dlg.close(); n?.(); });
+  words.cancel.addEventListener('click', () => {
+    if (!wj?.running) return words.dlg.close();
+    wj.stop = true; // after the take it's listening to
+    words.what.textContent = 'Stopping…';
+  });
+  words.dlg.addEventListener('close', () => {
+    if (words.dlg.open) return; // opened again before this came
+    wj = null; words.rows = []; stopPlay();
+  });
+  $('recWords').addEventListener('click', checkWords);
 
   // ---- Clean up takes: the takes no export uses (see unusedTakes), for the narrator to
   // choose which to delete. In a session they can be brought back with undo until the
@@ -1584,7 +1738,8 @@ export function initRecord(h) {
   // they land in place in the mixer's session.
   // With alts chosen, the narration is a package instead: a zip of the narration WAV, a WAV
   // of the alts alone as long as it, and the notes for the mixer.
-  async function exportWav(only = false) {
+  // checked: the words have been looked at already (see openWords), or the narrator chose not to.
+  async function exportWav(only = false, checked = false) {
     if (!rec) return;
     const blocks = h.blocks();
     if (only && !pickups().length) return h.toast('No blocks are asked for as pickups');
@@ -1597,6 +1752,11 @@ export function initRecord(h) {
     if (pack) { const a = checkAlts(blocks, altTakes, rec.grace, zones()); check.stop.push(...a.stop); check.warn.push(...a.warn); }
     const chosen = only ? check.takes : all;
     if (only && !chosen.some(Boolean)) return h.toast('None of the pickups is recorded yet');
+    // Nothing to retake first: the words, if there are takes nobody has checked, or with some missing.
+    const toHear = [...chosen, ...altTakes].filter(Boolean);
+    if (!checked && !check.stop.length && state === 'idle' && (unheard(toHear).length || wordsWrong(toHear).length) && await h.canListen()) {
+      return openWords(toHear, { after: 'export', next: () => exportWav(only, true) });
+    }
     const alts = altTakes.map((t) => t?.alt ?? null);
     // One WAV of the takes given, each in place, on a timeline as long as the programme.
     const wavOf = async (list, { markers, what, ...note }) => {
@@ -1863,6 +2023,7 @@ export function initRecord(h) {
     const what = s1(ids.length, 'take');
     deleted.push({ added: ids, what });
     h.toast(`Imported ${what} from ${j.file.name}. Undo: ⌘Z`, undoDelete);
+    if (await h.canListen()) openWords(takes.filter((t) => ids.includes(t.id)), { after: 'import' });
   });
   $('wavInCancel').addEventListener('click', () => daw.dlg.close());
   daw.dlg.addEventListener('close', () => {
@@ -1929,7 +2090,7 @@ export function initRecord(h) {
     // For Diagnostics: the last take's microphone, and the sync setting.
     get audio() { return { mic: lastMic && { ...lastMic }, sync: syncMs }; },
     get open() { return !!rec; },
-    toggle, punch, importTakes, exportWav, exportSession, chooseWhere, finish, render, nextPickup, undoDelete,
+    toggle, punch, importTakes, checkWords, exportWav, exportSession, chooseWhere, finish, render, nextPickup, undoDelete,
     get session() { return !!rec && !!currentSession(); },
     get pickups() { return rec ? pickups().length : 0; },
     // How many blocks have an alt in the export, and the Alt switch (A).
