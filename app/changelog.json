@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.153.1",
+    "date": "2026-12-19",
+    "notes": "## Check the words in your takes\n\n- Missed a sentence? In Record mode, choose **Takes → Check the words…** (`Alt+Shift+H`). Whisper listens to your takes and lists any with words missing.\n- It's also offered after you import takes, and before you export.\n- **Play** a take it lists, then choose **Go to** to record it again, or **It's fine**.\n- It can mishear, so it only suggests. You can always export anyway.\n- Each take is listened to once. Stop at any time, and carry on later.\n- You need speech to text set up once. It runs on your computer, and understands English."
+  },
+  {
     "version": "0.153.0",
     "date": "2026-12-19",
     "notes": "## Takes from another DAW\n\n- Started recording in another DAW? Export one WAV with each line in place. Then, in Record mode, choose **File → Import takes…** (`Alt+Shift+N`).\n- Each line becomes a take of its block, exactly where your DAW had it. Blocks you skipped stay empty, ready to record.\n- Before importing, you can play anything worth a look, such as lines that run over or are too loud.\n- A block that already has a take keeps it in the export.\n- Wrong file? `Ctrl/Cmd+Z` takes the whole import out again.\n\n## Record mode\n\n- A new **Takes** menu (`Alt+Shift+M`) holds **Clean up takes…**, **Move takes to a folder…** and **Make every alt original…**.\n- **Start timecode and grace…** for your own script is now in **File** (`Alt+Shift+T`). So is bringing in takes from a recording file, under **Import takes…**.\n- **Microphone, lead-in and sync** now has only those settings.\n\n## Fixes\n\n- The **Original | Alt** switch shows **Original** again in wider windows."
