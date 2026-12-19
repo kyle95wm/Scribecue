@@ -12,7 +12,12 @@ AWS's console changes often. If a screen doesn't match, look for the nearest equ
 
 - [Which voices](#which-voices)
 - [Setting up the key](#setting-up-the-key)
+  - [New AWS accounts](#new-aws-accounts)
 - [Stopping at a spending limit](#stopping-at-a-spending-limit)
+  - [1. Create the stop policy](#1-create-the-stop-policy)
+  - [2. Let budgets apply it](#2-let-budgets-apply-it)
+  - [3. Create the budget](#3-create-the-budget)
+  - [What happens from then on](#what-happens-from-then-on)
 - [What adds up](#what-adds-up)
 - [Privacy](#privacy)
 - [Keys for QC reviews](#keys-for-qc-reviews)

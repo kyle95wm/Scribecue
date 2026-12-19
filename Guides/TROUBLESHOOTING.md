@@ -124,14 +124,12 @@ Found a problem that isn't here? Report it with the diagnostics:
 
 ![Settings, at Diagnostics: the report, with buttons to include file names, save it or copy it](../docs/screenshots/diagnostics.png)
 
-They show your browser, the video, an outline of the project and how playback is going.
-With Docker, they say whether Piper, Kokoro, Whisper and ffmpeg are answering. They also
-list recent errors and what you did just before, such as opening a file or an export.
-Nothing is sent by Scribecue. File names are left out unless you click **Include file names**.
-Issues are public, so read the diagnostics before you post them.
-
-For a problem that happens while you work, such as a slow jump, open the diagnostics
-straight after it happens, before reloading the page.
-
-Using Claude Code or Codex in a copy of Scribecue? Paste the diagnostics and ask it to help
-you report the problem. It checks for known causes and drafts the report for you to approve.
+- **What they show:** your browser, the video, an outline of the project, how playback is going,
+  recent errors and what you did just before. With Docker, they also say whether Piper, Kokoro,
+  Whisper and ffmpeg are answering.
+- **Issues are public,** so read the diagnostics before you post them. Scribecue sends nothing
+  itself, and leaves file names out unless you click **Include file names**.
+- **A problem while you work,** such as a slow jump? Open the diagnostics straight after it
+  happens, before reloading the page.
+- **Using Claude Code or Codex** in a copy of Scribecue? Paste the diagnostics and ask it to help
+  you report the problem. You approve the report before it's sent.

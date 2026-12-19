@@ -58,18 +58,17 @@ and its voices.
 
 ## Keys for QC reviews
 
-An editable QC package can include a separate key for hearing corrections with the
-original Google voice. Create a new key using the restrictions above, including the
-address where the reviewer opens Scribecue. In **Export → QC package**, allow edits,
-then choose **Include a separate Google review key** and paste it. Keep your main key private.
+An editable QC package can include a separate key, so the reviewer hears corrections in the
+original Google voice.
 
-The reviewer’s own key takes priority. If it fails, Scribecue offers to retry that
-reading with the bundled key. New wording or speed needs internet; saved recordings
-play offline.
+1. Create a new key with the restrictions above, including the address where the reviewer
+   opens Scribecue. Keep your main key private.
+2. In **Export → QC package**, allow edits, then choose **Include a separate Google review
+   key** and paste it.
+3. Delete the key in Google Cloud when the review is done. Anyone with the package can read it.
 
-Anyone with the package can read its included key, including the copy sent back to you. Delete the review key in
-Google Cloud when it is no longer needed. A separate key in the same Google project
-uses that project’s allowance.
+- **The reviewer's own key** is used first. If it fails, Scribecue offers the one in the package.
+- **A separate key in the same Google project** uses that project's allowance.
 
 A shared project can have a separate key in the same way. See
 [Sharing a project](SHARING.md#voices).
@@ -100,10 +99,10 @@ or a team sharing a key, could get close, which is what the rest of this section
 - **A budget only warns.** Google Cloud budgets send emails as spending passes amounts you
   set, but they don't stop anything.
 - **Spend caps don't cover Text-to-Speech.** **Budgets & caps** offers **Spend cap
-  enforcement**, which does pause usage, but only for a few services, such as Cloud Run
-  and Gemini. Text-to-Speech isn't one of them, at least as of October 2026. If it's
-  offered when you set this up, a spend cap on the Cloud Text-to-Speech API does the whole
-  job, and you can skip the rest of this section.
+  enforcement**, which does pause usage, but only for a few services. Text-to-Speech wasn't
+  one of them in October 2026.
+- **Is it offered now?** Then a spend cap on the Cloud Text-to-Speech API does the whole job.
+  Skip the rest of this section.
 
 So the budget is connected to a small function, which turns billing off for the project
 as soon as the month's cost passes $1. With billing off, Google stops answering, and
@@ -268,10 +267,10 @@ in a month.
 ## What happens from then on
 
 - **Under $1 in a month:** nothing. The function logs **Under budget** a few times a day.
-- **Over $1:** you get the budget emails, and billing is turned off for the project. Google
-  reports costs a few hours late, so it turns off a little after the line, not on it: a
-  few cents at Standard voice prices, not dollars. Scribecue shows Google's error when it
-  tries a Google voice, and your other voices keep working.
+- **Over $1:** you get the budget emails, and billing is turned off for the project. Scribecue
+  shows Google's error when it tries a Google voice. Your other voices keep working.
+- **It turns off a little late,** as Google reports costs a few hours behind. At Standard voice
+  prices, that's a few cents, not dollars.
 - **Starting again:** link the billing account again, as in step 8, for example at the
   start of the next month. Within the same month, the function turns billing straight
   back off at the next budget message, since you're still over $1.

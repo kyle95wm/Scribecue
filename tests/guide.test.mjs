@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { renderMarkdown as md, inline, slug, guideLink, repoPath, tabScroll, GUIDES } from '../app/js/guide.js';
+import { guides, withContents } from '../scripts/guide-contents.mjs';
 
 test('headings get GitHub’s anchors, so links between the guides land', () => {
   assert.equal(slug('Speech to text with Whisper'), 'speech-to-text-with-whisper');
@@ -73,4 +75,33 @@ test('the row of guide tabs scrolls just enough to show the open guide', () => {
   assert.equal(tabScroll({ left: 100, width: 80, scroll: 500, view: 900 }), 80);
   // Never before the start.
   assert.equal(tabScroll({ left: 0, width: 80, scroll: 300, view: 900 }), 0);
+});
+
+test('every guide starts with a Contents list that matches its headings', () => {
+  for (const f of guides()) {
+    const text = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.match(text, /^## Contents$/m, `${f} has no Contents`);
+    assert.equal(withContents(text), text, `${f}: run node scripts/guide-contents.mjs`);
+    const heads = [...text.replace(/^\s*```[\s\S]*?^\s*```/gm, '').matchAll(/^#{2,3} (.+)$/gm)].map((m) => slug(m[1]));
+    assert.equal(new Set(heads).size, heads.length, `${f} has two headings with the same name, so one can't be linked to`);
+  }
+});
+
+test('a Contents list goes after the opening lines, and skips code', () => {
+  const now = withContents('# A\n\nAbout it.\n\n## One\n\n```bash\n## not a heading\n```\n\n### Part [x]\n\n## Two\n');
+  assert.equal(now, '# A\n\nAbout it.\n\n## Contents\n\n- [One](#one)\n  - [Part x](#part-x)\n- [Two](#two)\n\n## One\n\n```bash\n## not a heading\n```\n\n### Part [x]\n\n## Two\n');
+  assert.equal(withContents(now), now);
+});
+
+test('links to the guides from the app, its notes and the skills land on a heading', () => {
+  const files = execFileSync('git', ['ls-files', 'app', 'docs', '.claude', 'relay', '*.md', ':!app/vendor', ':!app/changelog.json'], { encoding: 'utf8' }).split('\n').filter((f) => /\.(md|js|html)$/.test(f));
+  for (const f of files) {
+    const text = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    const links = [...text.matchAll(/(?<!relay\/)\b([A-Z][A-Z-]*\.md)#([\w-]+)/g), ...text.matchAll(/openGuide\('([A-Z-]+\.md)', '([\w-]+)'/g)];
+    for (const [, g, hash] of links) {
+      if (!GUIDES[g]) continue;
+      const html = md(readFileSync(new URL(`../${repoPath(g)}`, import.meta.url), 'utf8'));
+      assert.ok(html.includes(`id="${hash}"`), `${f} links to ${g}#${hash}, which isn't there`);
+    }
+  }
 });

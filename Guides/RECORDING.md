@@ -17,6 +17,7 @@ raw, for the mixer to work with.
   - [Before you start](#before-you-start)
   - [A file sent through Google Drive](#a-file-sent-through-google-drive)
   - [Recording a block](#recording-a-block)
+  - [Slots and no-go zones](#slots-and-no-go-zones)
   - [Sound cues](#sound-cues)
   - [Extended blocks](#extended-blocks)
   - [Levels](#levels)
@@ -28,11 +29,15 @@ raw, for the mixer to work with.
   - [Keeping takes in sync](#keeping-takes-in-sync)
   - [Exporting the narration](#exporting-the-narration)
 - [Pickups](#pickups)
+  - [Asking for pickups](#asking-for-pickups)
+  - [Recording pickups](#recording-pickups)
 - [Alts](#alts)
 - [For the mixer](#for-the-mixer)
 - [Checking the narration](#checking-the-narration)
   - [An extended video for the narration](#an-extended-video-for-the-narration)
 - [Where takes are kept](#where-takes-are-kept)
+  - [Moving to another computer](#moving-to-another-computer)
+  - [Deleting takes](#deleting-takes)
 
 ## How it works
 
@@ -132,33 +137,36 @@ recording file, once. The video and every later version reach them through your 
 
 ### Before you start
 
-- **Open the recording file and the video.** Drag both onto Scribecue together.
-  Scribecue opens in Record mode. Reloading the page keeps you there.
-- **Choose where to keep the takes.** Scribecue asks the first time. See
-  [Where takes are kept](#where-takes-are-kept).
-- **Leave** closes the recording, and the script with it. Your takes are kept: open the
-  recording file again to carry on. Recording your own script, pick another mode instead.
-- **Use wired headphones.** Not Bluetooth.
+1. **Open the recording file and the video.** Drag both onto Scribecue together. It opens in
+   Record mode, and reloading the page keeps you there.
+2. **Choose where to keep the takes.** Scribecue asks the first time. See
+   [Where takes are kept](#where-takes-are-kept).
+3. **Follow the setup.** It helps you pick your microphone, set your [level](#levels) and choose
+   a lead-in: how many seconds of video play before each block, from 1 to 5. It starts at 3. To
+   change them later, use **Microphone, lead-in and sync**.
+
+**Leave** closes the recording, and the script with it. Your takes are kept: open the recording
+file again to carry on. Recording your own script, pick another mode instead.
+
+**What to use**
+
+- **Chrome, Edge, Firefox or Safari.**
+- **Wired headphones.** Not Bluetooth.
+- **A microphone or interface at 48 kHz,** if you can. Scribecue tells you if it's converting.
+
+**Sound and picture**
+
 - **To hear yourself,** plug your headphones into your audio interface, or into your USB
   microphone if it has a headphone socket. Scribecue doesn't play your voice back.
-- **No socket?** Slide one side of the headphones off your ear, so you hear your own voice.
-- **Set the video's sound** with **Video** under the video, from 0 dB (as it is) down to
+- **No socket?** Slide one side of the headphones off your ear.
+- **The video's sound:** set it with **Video** under the video, from 0 dB (as it is) down to
   −30 dB. It starts at −30 dB. Double-click it to go back there.
-- **Follow the setup.** The first time you use Record mode, it helps you pick your
-  microphone, set your [level](#levels) and choose a lead-in: how many seconds of video
-  play before each block, from 1 to 5. It starts at 3.
-- **Change them later** under **Microphone, lead-in and sync**.
-- **Put the picture where you read.** Double-click the video to float it. Drag it next to
-  the script, or make it bigger. With **In its own window** set under **Appearance**, it can
-  go on another screen (Chrome and Edge). Every key still works. See
-  [Floating the video](GETTING-STARTED.md#floating-the-video).
+- **The picture:** double-click it to float it, then drag it next to the script. It can go on
+  another screen too. See [Floating the video](GETTING-STARTED.md#floating-the-video).
+- **Return to start,** under **Settings → Editing**, puts the playhead back where you started
+  playing when you stop. `RETURN` shows under the video while it's on.
 
-  ![Record mode with the video floating beside the script, larger than its usual spot](../docs/screenshots/recording-floating.png)
-- **Set your microphone or interface to 48 kHz** if you can. Scribecue tells you if it's converting.
-- **Use Chrome, Edge, Firefox or Safari.**
-- **Return to start**, under **Settings → Editing**, puts the playhead back where you
-  started playing when you stop. It's off at first. `RETURN` shows under the video while
-  it's on.
+![Record mode with the video floating beside the script, larger than its usual spot](../docs/screenshots/recording-floating.png)
 
 ### A file sent through Google Drive
 
@@ -185,32 +193,39 @@ The writer's notes for a block, such as how to say a name, show above its text, 
 
 | Key | Does |
 |---|---|
-| Enter or R | Record the selected block, or stop |
-| Shift+Enter or Shift+R | [Punch in](#punching-in) from the playhead |
-| E / Shift+E | Playhead to the end of the next or previous part of the block's take |
-| X | Split the block's take at the playhead |
-| S | [Trim the silence](#editing-a-take) off the block's take and start it at the block |
-| Delete | Delete the part of a take you last clicked |
-| Ctrl/Cmd+Z | Bring back the take you deleted or discarded |
-| Esc | Stop recording, and discard the take |
-| V | Hear the block read by text to speech, as a guide |
-| P | Go to the next [pickup](#pickups) |
-| A | Switch to the block's [alt](#alts), or back |
-| Z | [Zoom to the block's take](#editing-a-take), or back |
-| B | [Sound cues](#sound-cues) on or off |
-| Alt+Shift+H | [Check the words](#checking-the-words) in your takes |
-| Alt+Shift+M | Open **Takes**, to check, clean up or move your takes |
-| Alt+Shift+N | [Import takes](#takes-from-another-daw) from another DAW, or another recording file |
-| Alt+Shift+T | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
-| Space | Play or pause, or stop recording |
-| Alt+Shift+Left / Right | Previous or next block |
+| `Enter` or `R` | Record the selected block, or stop |
+| `Shift+Enter` or `Shift+R` | [Punch in](#punching-in) from the playhead |
+| `E` / `Shift+E` | Playhead to the end of the next or previous part of the block's take |
+| `X` | Split the block's take at the playhead |
+| `S` | [Trim the silence](#editing-a-take) off the block's take and start it at the block |
+| `Delete` | Delete the part of a take you last clicked |
+| `Ctrl/Cmd+Z` | Bring back the take you deleted or discarded |
+| `Esc` | Stop recording, and discard the take |
+| `V` | Hear the block read by text to speech, as a guide |
+| `P` | Go to the next [pickup](#pickups) |
+| `A` | Switch to the block's [alt](#alts), or back |
+| `Z` | [Zoom to the block's take](#editing-a-take), or back |
+| `B` | [Sound cues](#sound-cues) on or off |
+| `Alt+Shift+H` | [Check the words](#checking-the-words) in your takes |
+| `Alt+Shift+M` | Open **Takes**, to check, clean up or move your takes |
+| `Alt+Shift+N` | [Import takes](#takes-from-another-daw) from another DAW, or another recording file |
+| `Alt+Shift+T` | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
+| `Space` | Play or pause, or stop recording |
+| `Alt+Shift+←` `Alt+Shift+→` | Previous or next block |
 
 To change these keys, see [Changing shortcuts](SHORTCUTS.md#changing-shortcuts). They're under
 **Record mode**.
 
-A block's **slot** runs from its start to the end of its grace. The writer picks the grace in the
-recording file, from none to 2 seconds. It's half a second unless they change it. A slot never runs into the
-next block, or into a no-go zone. A take that runs past it isn't cut off. It's marked in red until you [trim or move it](#editing-a-take).
+### Slots and no-go zones
+
+A block's **slot** is the time a take can use. It runs from the block's start to the end of its
+**grace**: the extra time after the block.
+
+- The writer picks the grace in the recording file, from none to 2 seconds. It's half a second
+  unless they change it.
+- A slot never runs into the next block, or into a no-go zone.
+- A take that runs past it isn't cut off. It's marked in red until you
+  [trim or move it](#editing-a-take).
 
 **No-go zones** are hatched in red, such as ad breaks. Takes can't go there:
 
