@@ -587,7 +587,7 @@ docker compose up -d --build</code></pre>
         <button id="narrExtVideo">Export extended video</button>
         <button id="narrPauses" data-tip="Save a list of the pauses, with their times and lengths, to place them in another editor">Export pause list</button></p>
     </div>
-    <div class="updbtns"><button id="narrClear" hidden></button><button id="narrClose" class="hl">Close</button></div>
+    <div class="updbtns"><button id="narrWords" data-tip="Whisper listens to each block’s narration, and lists any with words missing">Check the words…</button><button id="narrClear" hidden></button><button id="narrClose" class="hl">Close</button></div>
   </dialog>
 
   <dialog id="reviewCompareDlg" class="updbox wizard" aria-labelledby="reviewCompareHeading">
@@ -1800,7 +1800,7 @@ docker compose up -d --build</code></pre>
     <section id="sttServer" hidden>
       <p id="sttServerStatus" class="small"></p>
     </section>
-    <p class="record-only">In Record mode, Whisper checks the words in your takes: choose <strong>Check the words…</strong> under <strong>Takes</strong>.</p>
+    <p class="record-only">Whisper also checks the words in your takes: choose <strong>Check the words…</strong> under <strong>Takes</strong>.</p>
     <div class="not-record">
     <label class="updopt"><input type="checkbox" id="sttOn"> Fill in blocks as I mark them</label>
     <p class="dim small">When you let go of <kbd>H</kbd>, the block's text appears after a moment.

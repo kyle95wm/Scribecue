@@ -180,7 +180,12 @@ differences and says if the recording file was changed outside Scribecue.
 With extended blocks, the same window can make an extended video that stops for the
 narrator's own pauses. See [An extended video for the narration](RECORDING.md#an-extended-video-for-the-narration).
 
-This comparison doesn't check the words actually spoken, pronunciation or sound quality.
+**Were all the words read?** Click **Check the words…** there. Whisper listens to each block's
+narration and lists any with words missing, or with no narration. **Play** each one, then
+choose **Comment** to leave a note on its block. It needs
+[speech to text](TRANSCRIBING.md#setting-it-up) set up, and understands English.
+
+Neither checks pronunciation or sound quality.
 Opening that WAV runs the comparison rather than playing it against the video. For a
 listening pass with comments, ask for the review video with narration mixed in.
 See [Checking the narration](RECORDING.md#checking-the-narration).

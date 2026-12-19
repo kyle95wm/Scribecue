@@ -508,6 +508,11 @@ too.
 For a pickups WAV, it also says which pickups were recorded and which are still to do.
 A button there clears the **Pickup** marks of the blocks that are done.
 
+To check that every word was read, click **Check the words…**. Whisper listens to each block's
+narration, and lists any with words missing, as when [checking takes](#checking-the-words). In
+Write mode, **Pickup** asks for the block in the next recording file, with a note of what's
+missing. In QC, **Comment** leaves a comment instead.
+
 With alts, it lists each one. In Write mode, **Use** makes an alt the block's text. The
 block keeps its timing, since the alt was read in its slot.
 

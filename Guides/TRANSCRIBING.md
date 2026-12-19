@@ -98,7 +98,8 @@ It's used in Write mode too:
 
 - [Draft the script](AI.md#drafting-the-whole-script) listens for speech the subtitles miss.
 - For a video with no subtitles, it can [find the dialogue](GETTING-STARTED.md#no-subtitles).
-- In Record mode, it can [check the words](RECORDING.md#checking-the-words) in your takes.
+- In Record mode, it can [check the words](RECORDING.md#checking-the-words) in your takes. In Write and QC, it can check
+  a narrator's WAV.
 
 ### Setting it up
 
