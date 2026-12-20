@@ -167,6 +167,17 @@ const AUDIT_MORE = `(async () => {
     check(d, 'the window for the video in Google Drive');
     d.close();
   }
+  // The window for takes in Google Drive, with both buttons and its longest note.
+  {
+    const d = document.getElementById('takesDriveDlg');
+    d.showModal();
+    for (const el of d.querySelectorAll('[hidden]')) el.hidden = false;
+    document.getElementById('takesDriveNow').textContent = 'Not every take is in your Google Drive: Scribecue isn’t allowed to keep projects in your Drive. Connect Google Drive again. They’re safe on this computer.';
+    document.getElementById('takesDriveGo').textContent = 'Keep takes in Google Drive';
+    await wait(50);
+    check(d, 'the window for takes in Google Drive');
+    d.close();
+  }
   // Settings → Storage → Downloaded videos, with many long names.
   {
     const d = document.getElementById('videosDlg');

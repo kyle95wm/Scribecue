@@ -84,6 +84,40 @@ same Google account, and keeps projects in Drive to open on any computer.
   checked against real Drive).
 - QC packages, recording files and session packages stay as files: they can carry audio.
 
+## A project's takes
+
+**Takes → Takes in Google Drive…** keeps the takes of a writer's own script beside the project.
+Kyle's picks, 2026-12-20: turned on once for each project, then sent as they're recorded; only
+for a writer's own script, not narrators' recording files; offered as a download on the other
+computer.
+
+| File | Job |
+|---|---|
+| `app/js/drivetakes.js` | Bringing two copies together, and the words shown. No browser or network. |
+| `app/js/takesync.js` | When to send and fetch, for one open session. Drive is passed in. |
+| `driveTakes` in `app/js/googledrive.js` | The Drive calls. |
+| `tests/drivetakes.test.mjs` | Both, between two computers and a stand-in for Drive. |
+| `scripts/takes-drive-smoke.mjs` | The same in two Chromes, with a fake microphone. |
+
+- **Laid out as a session folder,** "Name takes" in the `Scribecue` folder: `session.json`, and
+  `takes/` with a WAV for each. Downloaded by hand, it opens as a session.
+- **Found by** the app property `takesOf`, the recording's key (`takesKey`). The project file
+  holds nothing about it, so it's saved to Drive on the way into Record mode
+  (`saveForRecording`): another computer needs its `ownRecording.id`.
+- **Not encrypted,** unlike videos. The project file beside them is readable too, so a key kept
+  in it would protect nothing. Plain WAVs are of use without Scribecue.
+- **`drive.json`** in the session's folder here keeps what the two sides last agreed on.
+  `mergeTakes` compares both with it, take by take and part by part.
+- **Deleted or lost?** Only ids in `gone`, in `session.json`, are deleted elsewhere. A take that's
+  merely missing is fetched again. Taken back in from a package, it gets a new id.
+- **Deleted takes** go to Drive's bin, not for good, once the recording closes.
+- **WAVs go first, then `session.json`,** so Drive never lists a take it doesn't have.
+- **Nothing moves during a take:** it waits between files while recording.
+- **Limits:** the same gap as projects, between reading the revision and writing. `session.json`
+  is checked just before each write, and read again if it changed.
+- **Not checked against real Drive:** finding the folder by `takesOf`, and uploading each WAV in
+  one resumable request from the page.
+
 ## A project's own video
 
 **File → Video in Google Drive…** keeps a project's video beside it. Kyle's picks,

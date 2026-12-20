@@ -393,6 +393,78 @@ export async function writeRecordingFile(id, bytes) {
   await drive(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/octet-stream' }, body: bytes });
 }
 
+// ---- a project's takes (drivetakes.js, takesync.js)
+//
+// A folder in the Scribecue folder, found by the recording's key, laid out as a session
+// folder: session.json, and takes/ with a WAV for each. Private to this Google account.
+const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+async function listAll(q, fields, more = '') {
+  const out = [];
+  for (let page = ''; ;) {
+    const r = await (await drive(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${fields})&pageSize=1000&spaces=drive${more}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`)).json();
+    out.push(...(r.files || []));
+    if (!(page = r.nextPageToken)) return out;
+  }
+}
+async function makeFolder(name, parent, props) {
+  const meta = { name, parents: [parent], mimeType: FOLDER_TYPE, ...(props ? { appProperties: props } : {}) };
+  const { id } = await (await drive(`${API}?fields=id`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meta) })).json();
+  if (!id) throw new SyncError('drive', 'Google Drive didn’t make the folder');
+  return id;
+}
+// Sends a file in one piece, in an upload Drive lets be any size. Its bytes go from the disk:
+// the page doesn't hold them. Resolves to the file as FIELDS gives it.
+async function sendFile(meta, blob) {
+  const r = await drive(`${UPLOAD}?uploadType=resumable&fields=${FIELDS}`, {
+    method: 'POST', body: JSON.stringify(meta),
+    headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': meta.mimeType, 'x-upload-content-length': String(blob.size) },
+  });
+  const session = r.headers.get('location');
+  if (!session) throw new SyncError('drive', 'Google Drive didn’t start the upload');
+  return (await drive(session, { method: 'PUT', headers: { 'content-type': meta.mimeType }, body: blob })).json();
+}
+export const driveTakes = {
+  // { folder, files, index } of the takes kept under key: the ids of their folder, of takes/
+  // and of session.json ('' if it isn't there yet). Null if there are none.
+  async find(key) {
+    const [f] = await listAll(`appProperties has { key='takesOf' and value='${key}' } and mimeType='${FOLDER_TYPE}' and trashed=false`, 'id', '&orderBy=createdTime');
+    if (!f) return null;
+    const kids = await listAll(`'${f.id}' in parents and trashed=false`, 'id,name,mimeType');
+    const files = kids.find((k) => k.name === 'takes' && k.mimeType === FOLDER_TYPE)?.id || await makeFolder('takes', f.id);
+    return { folder: f.id, files, index: kids.find((k) => k.name === 'session.json')?.id || '' };
+  },
+  async create(name, key) {
+    const folder = await makeFolder(name, await folderId(), { [MARK.key]: 'takes', takesOf: key });
+    return { folder, files: await makeFolder('takes', folder), index: '' };
+  },
+  // The takes with a WAV there: a Map of each one's name to its Drive id.
+  list: async (files) => new Map((await listAll(`'${files}' in parents and trashed=false`, 'id,name')).map((f) => [f.name, f.id])),
+  // The index's revision, or null when it's gone or in the bin.
+  async revision(index) {
+    const f = await projectInfo({ id: index });
+    return f && !f.trashed ? f.headRevisionId || '' : null;
+  },
+  read: async (index) => (await drive(`${API}/${encodeURIComponent(index)}?alt=media`)).json(),
+  // Writes session.json, new when index is ''. Resolves to { index, revision }.
+  async write(folder, index, text) {
+    const blob = new Blob([text], { type: 'application/json' });
+    const f = index ? await (await drive(`${UPLOAD}/${encodeURIComponent(index)}?uploadType=media&fields=${FIELDS}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: blob })).json()
+      : await sendFile({ name: 'session.json', parents: [folder], mimeType: 'application/json' }, blob);
+    return { index: f.id || index, revision: f.headRevisionId || '' };
+  },
+  async send(files, name, blob) {
+    const f = await sendFile({ name, parents: [files], mimeType: 'audio/wav' }, blob);
+    if (!f.id) throw new SyncError('drive', 'Google Drive didn’t finish the upload');
+    return f.id;
+  },
+  get: async (id) => (await drive(`${API}/${encodeURIComponent(id)}?alt=media`)).blob(),
+  // To Drive's bin, where it can be brought back for 30 days.
+  async bin(id) {
+    try { await drive(`${API}/${encodeURIComponent(id)}?fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); } catch (e) { if (e.code !== 'gone') throw e; }
+  },
+  space: () => driveSpace(),
+};
+
 // How much room is left in this Google account's storage: { limit, usage } in bytes, with
 // limit null for an account without one, or null if Drive won't say. Shared by Drive, Gmail
 // and Photos.

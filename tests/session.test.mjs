@@ -1,38 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toSession, fromSession, cleanTake, rebuild, takeNote, isSessionPackage, SESSION_FILE } from '../app/js/session.js';
-import { openSession, groupTakes, readSession } from '../app/js/takestore.js';
+import { openSession, groupTakes, readSession, unpackSession } from '../app/js/takestore.js';
 import { wav24, withTakeNote, readTakeNote, plainTake, readNote, WAV24_HEADER } from '../app/js/bwf.js';
 import { crc32, storeZip, readZip } from '../app/js/zip.js';
-
-// A folder in memory, with the parts of the File System Access API the session uses.
-let clock = 1;
-const notFound = () => Object.assign(new Error('not found'), { name: 'NotFoundError' });
-class FileH {
-  kind = 'file';
-  constructor(name) { this.name = name; this.data = new File([], name, { lastModified: clock++ }); }
-  async getFile() { return this.data; }
-  async createWritable() {
-    const parts = [];
-    return { write: async (d) => { parts.push(d); }, close: async () => { this.data = new File(parts, this.name, { lastModified: clock++ }); }, abort: async () => {} };
-  }
-}
-class DirH {
-  kind = 'directory';
-  constructor(name) { this.name = name; this.kids = new Map(); }
-  async getFileHandle(n, { create = false } = {}) {
-    let h = this.kids.get(n);
-    if (!h) { if (!create) throw notFound(); h = new FileH(n); this.kids.set(n, h); }
-    return h;
-  }
-  async getDirectoryHandle(n, { create = false } = {}) {
-    let h = this.kids.get(n);
-    if (!h) { if (!create) throw notFound(); h = new DirH(n); this.kids.set(n, h); }
-    return h;
-  }
-  async removeEntry(n) { if (!this.kids.delete(n)) throw notFound(); }
-  async *entries() { yield* this.kids.entries(); }
-}
+import { DirH } from './memdir.mjs';
 
 const KEY = 'abcdefghijklmnop-0';
 const recording = { scribecueRecording: 1, project: 'abcdefghijklmnop', version: 1, blocks: [{ start: 1, end: 3, text: 'She opens the door.' }] };
@@ -232,4 +204,28 @@ test('takes kept in the browser are grouped by recording, to choose which to del
     [['x', 'y'], null, null, 4, 31, true, true], // older takes have no name, so they go together
   ]);
   assert.deepEqual(groupTakes([], []), [], 'nothing kept, nothing to choose');
+});
+
+test('a take deleted for good stays deleted, and can still be brought in again', async () => {
+  const dir = new DirH('n'), other = new DirH('o');
+  const a = take(), b = take();
+  const o = await openSession(other, { key: KEY, recording });
+  await o.save(a, true); await o.save(b, true);
+  const pack = await o.files();
+  const s = await openSession(dir, { key: KEY, recording });
+  await s.save(a, true); await s.save(b, true);
+  await s.remove(KEY, a.id); await s.purge();
+  assert.deepEqual(s.now().gone, [a.id]);
+  // A WAV left behind for it isn't taken for a new take.
+  await s.putWav(a.id, sound());
+  const again = await openSession(dir, { key: KEY, recording });
+  assert.equal(again.found, 0);
+  assert.deepEqual((await again.list(KEY)).map((t) => t.id), [b.id]);
+  // Asked for again, from a package: it comes in under a new id.
+  await unpackSession(dir, pack);
+  const back = await openSession(dir, { key: KEY, recording });
+  const ids = (await back.list(KEY)).map((t) => t.id);
+  assert.equal(ids.length, 2);
+  assert.ok(ids.includes(b.id) && !ids.includes(a.id));
+  for (const t of await back.list(KEY)) assert.ok((await back.audio(t)).size > 0);
 });

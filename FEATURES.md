@@ -66,6 +66,7 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 | Recents: projects and packages opened lately, in Chrome and Edge | ✓ | ✓ |
 | Projects in Google Drive, with autosave in any browser | ✓ | ✓ at `localhost:8484` |
 | A project's video in Google Drive, to open on any computer | ✓ | ✓ at `localhost:8484` |
+| Takes of your own script in Google Drive, to carry on on any computer | ✓ | ✓ at `localhost:8484` |
 | Videos the browser plays: MP4, MOV, MKV, WebM | ✓ | ✓ |
 | AC-3 and E-AC-3 sound | ✓ | ✓ |
 | Fit a script to a new cut of its video, by sound | ✓ | ✓ |

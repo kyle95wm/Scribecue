@@ -121,7 +121,7 @@ export const STEPS = [
     target: '#takesBtn',
     only: 'record',
     title: 'Looking after your takes',
-    text: () => `Takes (${keyFor('takesMenu')}) has jobs for the takes you already have. Check the words has Whisper listen for anything you missed, and Clean up takes deletes the ones you didn’t use. Your microphone, lead-in and sync are just below it.`,
+    text: () => `Takes (${keyFor('takesMenu')}) has jobs for the takes you already have. Check the words has Whisper listen for anything you missed, and Clean up takes deletes the ones you didn’t use. For your own script, in a project in Google Drive, it can keep your takes there too, for your other computers. Your microphone, lead-in and sync are just below it.`,
   },
   {
     target: '#fileBtn',
@@ -133,7 +133,7 @@ export const STEPS = [
   },
   {
     title: 'Your work stays yours',
-    text: () => `Your video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first. Your work is kept in this browser and in the project files you save. ${HOSTED ? 'Only the app itself is downloaded, from Scribecue’s site. ' : ''}Scribecue only contacts anything else when you turn it on: online voices, AI help, sharing${HOSTED ? '' : ' or update checks'}. A shared project is encrypted on your computer first, so the sharing service can’t read it.`,
+    text: () => `Your video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first. Takes you record go to your own Google Drive only if you turn that on. Your work is kept in this browser and in the project files you save. ${HOSTED ? 'Only the app itself is downloaded, from Scribecue’s site. ' : ''}Scribecue only contacts anything else when you turn it on: online voices, AI help, sharing${HOSTED ? '' : ' or update checks'}. A shared project is encrypted on your computer first, so the sharing service can’t read it.`,
   },
   {
     target: 'nav [data-act="help"]',

@@ -156,7 +156,7 @@ test('Record mode: looking after takes is in Takes, importing is in File, and th
   assert.match(file, /data-act="importTakes" id="importTakesItem" class="record-only"/);
   assert.match(file, /data-act="ownTiming" id="ownTiming" class="own-only"/);
   const takes = html.slice(html.indexOf('id="takesMenu"'), html.indexOf('</div>', html.indexOf('id="takesMenu"')));
-  assert.deepEqual([...takes.matchAll(/role="menuitem" id="(\w+)" data-tip="[^"]+"/g)].map((m) => m[1]), ['recWords', 'recClean', 'recMove', 'recAllOrig']);
+  assert.deepEqual([...takes.matchAll(/role="menuitem" id="(\w+)" data-tip="[^"]+"/g)].map((m) => m[1]), ['recWords', 'recClean', 'recMove', 'recDriveItem', 'recAllOrig']);
   const opts = html.slice(html.indexOf('<details class="recopts">'), html.indexOf('</details>', html.indexOf('<details class="recopts">')));
   assert.deepEqual([...opts.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]), ['recTest']);
 });

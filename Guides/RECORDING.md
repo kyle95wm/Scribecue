@@ -36,6 +36,7 @@ raw, for the mixer to work with.
 - [Checking the narration](#checking-the-narration)
   - [An extended video for the narration](#an-extended-video-for-the-narration)
 - [Where takes are kept](#where-takes-are-kept)
+  - [Takes in Google Drive](#takes-in-google-drive)
   - [Moving to another computer](#moving-to-another-computer)
   - [Deleting takes](#deleting-takes)
 
@@ -75,16 +76,14 @@ Writing and narrating it yourself? You don't need a recording file.
 - **To change the timecode or grace,** choose **File → Start timecode and grace…**.
 - **Not in QC packages or shared projects.** Record doesn't show on the switch there.
 
-To move to another computer, take the project file and the video, and your takes:
+To move to another computer with a project in Google Drive, keep your
+[takes there too](#takes-in-google-drive). Otherwise take the project file, the video and your
+takes:
 
 - **Takes in a folder:** copy the folder too. Pick **Record**, then choose that folder.
 - **Takes in the browser:** choose **Export → Session package** and take it too. Open it,
   then open the project and pick **Record**.
 - **Save the project first.** The takes belong to it.
-- **Project in Google Drive?** Don't copy it. Pick **Write** so it saves there, then open it
-  from Google Drive on the other computer. Is its
-  [video there too](GETTING-STARTED.md#the-video-in-google-drive)? Click **Download the
-  video**.
 
 ## Making the recording file
 
@@ -207,7 +206,7 @@ The writer's notes for a block, such as how to say a name, show above its text, 
 | `Z` | [Zoom to the block's take](#editing-a-take), or back |
 | `B` | [Sound cues](#sound-cues) on or off |
 | `Alt+Shift+H` | [Check the words](#checking-the-words) in your takes |
-| `Alt+Shift+M` | Open **Takes**, to check, clean up or move your takes |
+| `Alt+Shift+M` | Open **Takes**, to check, clean up or move your takes, or keep them in Google Drive |
 | `Alt+Shift+N` | [Import takes](#takes-from-another-daw) from another DAW, or another recording file |
 | `Alt+Shift+T` | Change the start timecode and grace, for [your own script](#recording-your-own-script) |
 | `Space` | Play or pause, or stop recording |
@@ -576,7 +575,42 @@ takes uses about 8.6 MB.
 - **Takes from earlier versions** of Scribecue, kept in the browser, move into the folder
   you choose.
 
+### Takes in Google Drive
+
+For [your own script](#recording-your-own-script), in a project saved to Google Drive. Your
+takes come with the project to any computer you connect.
+
+1. Pick **Record**, then click the message that offers it. Or choose **Takes → Takes in Google
+   Drive…**, under the video.
+2. Click **Keep takes in Google Drive**.
+
+New takes then go there by themselves. So do your choices, trims and deletions. Wait for
+**Takes in Drive**, under the video, before you close Scribecue.
+
+On the other computer:
+
+1. Open the project from Google Drive. If its
+   [video is there too](GETTING-STARTED.md#the-video-in-google-drive), click **Download the
+   video**.
+2. Pick **Record**, and choose where to keep the takes.
+3. Click **Download takes**. Later ones come by themselves.
+
+- **Recording never waits for Drive.** Each take is saved on this computer first.
+- **Offline?** Carry on. They go when you're back online.
+- **Left some behind?** Takes not sent when you closed Scribecue go the next time you pick
+  **Record** there.
+- **Record on one computer at a time.** If you do use two, every take is kept.
+- **Only you can get them.** They're in the **Scribecue** folder in your Drive, as ordinary WAV
+  files. Unlike the video, they aren't encrypted.
+- **They use your Drive space,** about 8.6 MB a minute.
+- **A take you delete** goes to Drive's bin when you leave Record mode.
+- **To stop,** click **Delete from Drive…** in the same window. The takes on your computers stay.
+  On a new computer, download them first: the button shows once it has them all.
+
 ### Moving to another computer
+
+Recording your own script, with the project in Google Drive? Use
+[Takes in Google Drive](#takes-in-google-drive) instead.
 
 **Takes in a folder:** copy the recording file, the video and the takes folder. Open the
 recording file on the other computer, and choose the copied folder. Video sent through
