@@ -179,6 +179,10 @@ try {
   await until(() => saved().ownRecording?.id, 'the project in Drive names its recording, without leaving Record');
   await a.toast(/^This project is in Google Drive\. Click to keep its takes there too$/);
   assert.equal(wavs().length, 0);
+  // There straight away, before a take is recorded or another block is picked.
+  await a.click('#takesBtn');
+  assert.equal(await a.js(`document.getElementById('recDriveItem').checkVisibility()`), true, 'Takes in Google Drive… is in the menu as Record opens');
+  await a.click('#takesBtn');
   await a.record(0);
   await a.count(/^1 of 2 blocks have a take/);
   await sleep(2500);
