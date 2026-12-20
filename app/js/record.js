@@ -1293,6 +1293,7 @@ export function initRecord(h) {
       changed: async () => { if (sync === mine && rec === r) await reload(true); },
       tell: (t) => { if (state === 'idle') h.toast(t); }, // never over a take being read
     });
+    showSync(); // the Takes menu offers it now: looking says nothing if there's nothing in Drive
     const ask = !!h.ownInDrive?.() && canProjects();
     mine.look(ask).then(() => {
       if (sync !== mine || state !== 'idle' || !ask) return;
