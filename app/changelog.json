@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.155.0",
+    "date": "2026-12-20",
+    "notes": "## Your takes in Google Drive\n\n- Narrating your own script, with the project in Google Drive? Your takes can go there too, so you can carry on on another computer. In Record mode, choose **Takes → Takes in Google Drive…**, under the video.\n- Turn it on once for each project. New takes then go by themselves while you're not recording, and so do your choices, trims and deletions.\n- Wait for **Takes in Drive**, under the video, before you close Scribecue.\n- On the other computer, open the project from Google Drive, pick **Record**, then click **Download takes**.\n- If takes go missing from your computer, they stay in Drive. Takes you delete in Scribecue go to Drive's bin.\n- They're private to your Google account, as ordinary WAV files. Unlike the video, they aren't encrypted.\n\n## Also\n\n- A project in Google Drive now saves there when you pick **Record**, not only when you leave it."
+  },
+  {
     "version": "0.154.0",
     "date": "2026-12-19",
     "notes": "## QC notes in a spreadsheet\n\n- Is your reviewer not using Scribecue? Choose **File → Export…**, then **QC notes as Excel**. They get the script with a row for each block, ready for notes.\n- They pick who each note is for from a menu: the writer, narrator, mixer, or any combination. A note with nobody picked shows in orange.\n- To see one person's notes, search for their role in the **Who it's for** filter. Notes they share with others show too.\n- There are empty rows at the end for anything that isn't about a block, such as a missing description.\n- Your own block notes are left out. The reviewer's notes stay in the spreadsheet, and don't come back into Scribecue as comments."
