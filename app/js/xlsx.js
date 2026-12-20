@@ -40,7 +40,7 @@ export const scriptRows = (cues, fps = 25) =>
 const xml = (s) => String(s).replace(/[^\t\n\x20-퟿-�\u{10000}-\u{10FFFF}]/gu, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const COLS = 'ABCDE';
+const COLS = 'ABCDEF';
 // Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text.
 const STYLES = { header: 1, cell: 2, text: 3 };
 // Column widths, in characters: narrow for the number and times, wide for the text.
@@ -55,23 +55,53 @@ function row(r, values, style) {
     values.map((v, i) => cell(`${COLS[i]}${r}`, v, style(i))).join('') + '</row>';
 }
 
-export function sheetXml(rows, text = 'Description') {
-  const body = [row(1, headers(text), () => STYLES.header),
-    ...rows.map((values, i) => row(i + 2, values, (col) => (col >= 3 ? STYLES.text : STYLES.cell)))];
+// A sheet with its header row in view, printed one page wide. after: what Excel wants
+// between the rows and the page's margins, such as a filter.
+function worksheet(widths, body, after = '') {
+  const last = COLS[widths.length - 1];
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-    `<dimension ref="A1:E${rows.length + 1}"/>` +
+    `<dimension ref="A1:${last}${body.length}"/>` +
     // The header row stays in view while scrolling.
     '<sheetViews><sheetView tabSelected="1" workbookViewId="0">' +
     '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
     '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="21"/>' +
-    '<cols>' + WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' +
-    `<sheetData>${body.join('')}</sheetData>` +
+    '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' +
+    `<sheetData>${body.join('')}</sheetData>${after}` +
     // Printed one page wide, as many pages down as it takes.
     '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
     '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+}
+
+export const sheetXml = (rows, text = 'Description') => worksheet(WIDTHS, [row(1, headers(text), () => STYLES.header),
+  ...rows.map((values, i) => row(i + 2, values, (col) => (col >= 3 ? STYLES.text : STYLES.cell)))]);
+
+// ---------------------------------------------------------------- QC notes
+// The script for a reviewer to write notes against, in a spreadsheet: a row for each block,
+// who the note is for, picked from a menu, and the note. Spare rows at the end are for notes
+// that aren't about a block, such as a description that's missing.
+export const QC_SHEET = 'QC notes';
+export const QC_SPARE = 30;
+export const QC_HEADERS = ['Block', 'Start', 'End', 'Description', 'Who it’s for', 'QC note'];
+// The menu. Excel splits it at commas, so none has one. Searching the filter for "narrator"
+// finds each that names them.
+export const QC_WHO = ['Writer', 'Narrator', 'Mixer', 'Writer + narrator', 'Writer + mixer', 'Narrator + mixer', 'Writer + narrator + mixer'];
+const QC_WIDTHS = [9, 15, 15, 55, 30, 60];
+export const qcRows = (cues, fps = 25) => [
+  ...scriptRows(cues, fps).map((r) => [...r.slice(0, 4), '', '']),
+  ...Array.from({ length: QC_SPARE }, () => QC_HEADERS.map(() => '')),
+];
+export function qcSheetXml(rows) {
+  const last = rows.length + 1, who = `E2:E${last}`;
+  const rule = (priority, dxf, formula) => `<cfRule type="expression" dxfId="${dxf}" priority="${priority}"><formula>${xml(formula)}</formula></cfRule>`;
+  return worksheet(QC_WIDTHS, [row(1, QC_HEADERS, () => STYLES.header),
+    ...rows.map((values, i) => row(i + 2, values, (col) => (col >= 3 ? STYLES.text : STYLES.cell)))],
+  `<autoFilter ref="A1:F${last}"/>` +
+    // Blue once picked, and orange while there's a note with nobody to send it to.
+    `<conditionalFormatting sqref="${who}">${rule(1, 0, 'LEN(TRIM($E2))>0')}${rule(2, 1, 'AND(LEN(TRIM($F2))>0,LEN(TRIM($E2))=0)')}</conditionalFormatting>` +
+    `<dataValidations count="1"><dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick from the list, so this note shows when someone looks for theirs. Keep what you typed?" promptTitle="Who it’s for" prompt="Click the arrow and pick who should act on this note." sqref="${who}"><formula1>"${xml(QC_WHO.join(','))}"</formula1></dataValidation></dataValidations>`);
 }
 
 const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
@@ -86,7 +116,10 @@ const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom"/></xf>' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>' +
-  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+  // For QC notes: who one is for, and one with nobody picked.
+  '<dxfs count="2"><dxf><font><b/></font><fill><patternFill><bgColor rgb="FFCFE5FF"/></patternFill></fill></dxf>' +
+  '<dxf><fill><patternFill><bgColor rgb="FFFFD9A8"/></patternFill></fill></dxf></dxfs></styleSheet>';
 
 const PARTS = {
   '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
@@ -109,16 +142,26 @@ const PARTS = {
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // The workbook, naming its one sheet. The header row is printed at the top of every page.
-export const workbookXml = (name) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+// filter: the cells with filter arrows, if any. Excel keeps them under a name of its own.
+export const workbookXml = (name, filter = '') => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
   `<sheets><sheet name="${xml(name)}" sheetId="1" r:id="rId1"/></sheets>` +
-  `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${xml(name)}'!$1:$1</definedName></definedNames></workbook>`;
+  '<definedNames>' + (filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${xml(name)}'!${filter}</definedName>` : '') +
+  `<definedName name="_xlnm.Print_Titles" localSheetId="0">'${xml(name)}'!$1:$1</definedName></definedNames></workbook>`;
+
+async function workbook(book, sheet, date) {
+  const files = { ...PARTS, 'xl/workbook.xml': book, 'xl/worksheets/sheet1.xml': sheet };
+  const zip = await storeZip(Object.entries(files).map(([name, text]) => ({ name, blob: new Blob([text]) })), { date });
+  return new Blob([zip], { type: XLSX_TYPE });
+}
 
 // The workbook for cues (each { start, end, text, notes? }), as a Blob. text is the text
 // column's header.
-export async function toXlsx(cues, { fps = 25, lang = 'en', text = 'Description', date } = {}) {
-  const files = { ...PARTS, 'xl/workbook.xml': workbookXml(sheetName(lang)),
-    'xl/worksheets/sheet1.xml': sheetXml(scriptRows(cues, fps), text) };
-  const zip = await storeZip(Object.entries(files).map(([name, text]) => ({ name, blob: new Blob([text]) })), { date });
-  return new Blob([zip], { type: XLSX_TYPE });
+export const toXlsx = (cues, { fps = 25, lang = 'en', text = 'Description', date } = {}) =>
+  workbook(workbookXml(sheetName(lang)), sheetXml(scriptRows(cues, fps), text), date);
+
+// The same for a reviewer's notes.
+export function toQcXlsx(cues, { fps = 25, date } = {}) {
+  const rows = qcRows(cues, fps);
+  return workbook(workbookXml(QC_SHEET, `$A$1:$F$${rows.length + 1}`), qcSheetXml(rows), date);
 }

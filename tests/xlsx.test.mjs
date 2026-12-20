@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readZip } from '../app/js/zip.js';
-import { toXlsx, scriptRows, sheetXml, headers, sheetName, scriptLanguage, XLSX_TYPE } from '../app/js/xlsx.js';
+import { toXlsx, toQcXlsx, qcRows, qcSheetXml, QC_HEADERS, QC_SPARE, QC_WHO, scriptRows, sheetXml, headers, sheetName, scriptLanguage, XLSX_TYPE } from '../app/js/xlsx.js';
 
 const cues = [
   { start: 1.5, end: 4, text: 'A door opens.\n\nSam walks in.', notes: 'Sign reads <EXIT> & "Way out"' },
@@ -61,4 +61,33 @@ test('the workbook is a zip with the parts Excel needs', async () => {
   const book = await files.find((f) => f.name === 'xl/workbook.xml').blob.text();
   assert.match(book, /<sheet name="Script – English"/);
   assert.match(book, /'Script – English'!\$1:\$1/, 'the header row prints on every page');
+});
+
+test('QC notes have the script filled in, with the rest left for the reviewer', () => {
+  const rows = qcRows(cues, 25);
+  assert.deepEqual(rows[0], [1, '00:00:01:12', '00:00:04:00', 'A door opens.\nSam walks in.', '', '']);
+  assert.equal(rows.length, cues.length + QC_SPARE, 'with spare rows for notes not about a block');
+  assert.ok(rows.every((r) => r.length === QC_HEADERS.length));
+  assert.ok(!JSON.stringify(rows).includes('Way out'), 'the writer’s own notes stay out of it');
+});
+
+test('who a note is for is picked from a menu of every combination, and one for nobody shows', () => {
+  const sheet = qcSheetXml(qcRows(cues, 25)), last = cues.length + QC_SPARE + 1;
+  assert.equal(new Set(QC_WHO).size, 7);
+  for (const w of ['writer', 'narrator', 'mixer']) assert.equal(QC_WHO.filter((x) => x.toLowerCase().includes(w)).length, 4, `searching for ${w} finds each of theirs`);
+  assert.ok(QC_WHO.every((w) => !w.includes(',')), 'a comma would split a choice in two');
+  assert.ok(QC_WHO.join(',').length <= 255, 'Excel’s limit for a menu');
+  assert.ok(sheet.includes(`<autoFilter ref="A1:F${last}"/>`));
+  assert.ok(sheet.includes(`sqref="E2:E${last}"><formula1>"Writer,Narrator,Mixer,`));
+  assert.match(sheet, /LEN\(TRIM\(\$F2\)\)&gt;0,LEN\(TRIM\(\$E2\)\)=0/);
+  // Excel refuses a sheet with these out of order.
+  const order = ['<sheetData>', '<autoFilter', '<conditionalFormatting', '<dataValidations', '<pageMargins', '<pageSetup'].map((t) => sheet.indexOf(t));
+  assert.ok(order.every((n, i) => n > (order[i - 1] ?? 0)), String(order));
+});
+
+test('the QC notes workbook names its sheet and filter', async () => {
+  const files = await readZip(await toQcXlsx(cues, { fps: 25, date: new Date(2026, 10, 17) }));
+  const book = await files.find((f) => f.name === 'xl/workbook.xml').blob.text();
+  assert.match(book, /<sheet name="QC notes"/);
+  assert.match(book, /_FilterDatabase" localSheetId="0" hidden="1">'QC notes'!\$A\$1:\$F\$33</);
 });
