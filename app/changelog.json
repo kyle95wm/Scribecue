@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.153.3",
+    "date": "2026-12-19",
+    "notes": "## Tidier guides\n\n- Every guide now starts with a table of contents. Click a heading to go straight to it.\n- Getting started is in clearer sections, so it's easier to find what you need.\n- The shortcuts guide has a table for each task, with a few keys that were missing.\n- The QC guide is now short steps and tables.\n- Guides are easier to read in the app, with clearer headings and lighter tables."
+  },
+  {
     "version": "0.153.2",
     "date": "2026-12-19",
     "notes": "## Fit to a new cut\n\n- Was the video edited again? In Write or Transcribe, choose **File → Fit to a new cut…** (`Alt+Shift+Z`). Scribecue finds each scene by its sound, and moves your blocks to match.\n- Choose the old and new versions, and click **Compare**. You see what to check before anything moves.\n- A block whose scene was cut is taken out, with its words kept in a bookmark. New scenes and blocks to check get bookmarks too.\n- Bookmarks, comments and no-go zones move with the blocks.\n- It compares sound only, so watch for changes to the picture alone.\n- `Ctrl/Cmd+Z` puts the blocks back.\n\n## Check a narrator's words\n\n- Open a narrator's WAV with its script, then click **Check the words…**. Whisper lists blocks with words missing, or with no narration.\n- **Play** each one. In Write, **Pickup** asks for it again, with a note of what's missing. In QC, **Comment** leaves a comment.\n- It can mishear, so it only suggests. You need speech to text set up once."
