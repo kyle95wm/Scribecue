@@ -138,16 +138,17 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
   const takesDir = await dir.getDirectoryHandle(TAKES_DIR, { create: true });
   const files = [];
   const listed = new Set((was?.takes || []).map((t) => t.id));
+  const gone = new Set(was?.gone || []); // the ids of takes deleted for good
   for await (const [name, h] of takesDir.entries()) {
     const id = takeIdOf(name);
-    if (h.kind !== 'file' || !id) continue;
+    if (h.kind !== 'file' || !id || gone.has(id)) continue;
     files.push({ id, note: listed.has(id) ? null : await readTakeNote(await h.getFile()) });
   }
   const { takes, found, missing } = rebuild(was?.takes || [], files);
   let drafts = was?.drafts || {}, stamp = 0;
   recording ||= was?.recording;
   if (!recording) throw new Error('the recording file is missing');
-  const index = (list = takes) => JSON.stringify(toSession({ key, recording, takes: list, drafts, app }), null, 1);
+  const index = (list = takes) => JSON.stringify(toSession({ key, recording, takes: list, drafts, gone: [...gone], app }), null, 1);
   // session.json is written after every change, one write at a time, and changes made while
   // one is waiting go in it. If another copy of Scribecue changed it since (a synced folder),
   // its takes that this one doesn't know come in first.
@@ -159,14 +160,17 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
       if (stamp && f.lastModified !== stamp) {
         const theirs = fromSession(JSON.parse(await f.text()));
         const mine = new Set(takes.map((t) => t.id));
-        for (const t of theirs.takes) if (!mine.has(t.id)) takes.push(t);
+        for (const id of theirs.gone) if (!mine.has(id)) gone.add(id);
+        for (const t of theirs.takes) if (!mine.has(t.id) && !gone.has(t.id)) takes.push(t);
       }
     } catch { /* not there yet, or not readable: write ours */ }
     stamp = (await (await writeFile(dir, SESSION_FILE, index())).getFile()).lastModified;
+    s.onsave?.();
   }));
   const find = (id) => takes.find((t) => t.id === id);
   const s = {
     where, key, name: dir.name, found, missing,
+    onsave: null, // called after each save, for keeping the takes in Google Drive too (takesync.js)
     get drafts() { return drafts; },
     async setDrafts(d) { drafts = d; await save(); },
     async setRecording(r) { recording = r; await save(); },
@@ -193,14 +197,15 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
     async restore(rec, id) { const t = find(id); if (t?.deleted) { delete t.deleted; await save(); } return !!t; },
     // Deletes the WAVs of the takes marked deleted, for good.
     async purge() {
-      const gone = takes.filter((t) => t.deleted);
-      if (!gone.length) return 0;
-      for (const t of gone) {
+      const old = takes.filter((t) => t.deleted);
+      if (!old.length) return 0;
+      for (const t of old) {
         try { await takesDir.removeEntry(takeFile(t.id)); } catch (e) { if (!NOT_FOUND(e)) throw e; }
         takes.splice(takes.indexOf(t), 1);
+        gone.add(t.id);
       }
       await save();
-      return gone.length;
+      return old.length;
     },
     async relink(rec, changes) {
       for (const { id, block, start, line, chosen, alt } of changes) {
@@ -242,8 +247,10 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
           const wav = await from.audio(t);
           if (wav) {
             const { rec, chosen, ...meta } = t;
-            await s.save({ ...meta, wav }, false);
-            find(t.id).chosen = !!chosen && t.block >= 0;
+            // Deleted here before, and wanted again: a take of its own, as the old id is gone.
+            const id = gone.has(t.id) ? crypto.randomUUID() : t.id;
+            await s.save({ ...meta, id, wav }, false);
+            find(id).chosen = !!chosen && t.block >= 0;
             n++;
           }
         }
@@ -265,6 +272,32 @@ export async function openSession(dir, { key, recording, where = 'folder', app =
       return out;
     },
     flush: () => save(),
+    // ---- for a copy of the session elsewhere (takesync.js)
+    // What session.json holds now. Copies, so a change here doesn't reach them.
+    now: () => fromSession(JSON.parse(index())),
+    wavFile: async (id) => {
+      try { return await (await takesDir.getFileHandle(takeFile(id))).getFile(); } catch (e) { if (NOT_FOUND(e)) return null; throw e; }
+    },
+    // A take's WAV from the other copy, as it was kept there. It's listed by take().
+    putWav: (id, blob) => writeFile(takesDir, takeFile(id), blob),
+    // Takes in what the other copy has: the takes as they should be now (those without a WAV
+    // here are left out), and the ids deleted for good, which go when the recording closes.
+    async take({ takes: theirs, gone: dead = [], drafts: d = drafts }) {
+      for (const t of theirs) {
+        const was = find(t.id);
+        if (was) { for (const k of Object.keys(was)) delete was[k]; Object.assign(was, t); }
+        else if (!gone.has(t.id) && await s.wavFile(t.id)) takes.push({ ...t });
+      }
+      for (const id of dead) {
+        const t = find(id);
+        if (t) { t.deleted = true; t.chosen = false; } else gone.add(id);
+      }
+      drafts = d;
+      await save();
+    },
+    // A small file of its own in the session's folder: what the two copies last agreed on.
+    readNote: (name) => readJson(dir, name).catch(() => null),
+    writeNote: async (name, json) => { await writeFile(dir, name, JSON.stringify(json)); },
     // After Settings deleted the takes kept in the browser, this one's among them.
     reset() { takes.length = 0; },
   };
@@ -335,11 +368,14 @@ export async function unpackSession(dir, files, progress = () => {}) {
   const mine = json ? fromSession(json) : null;
   if (mine && mine.key !== theirs.key) throw new Error(`${dir.name} holds the takes of another recording`);
   const takesDir = await dir.getDirectoryHandle(TAKES_DIR, { create: true });
+  // Takes deleted here before come in under new ids, as the old ones are gone.
+  const fresh = new Map((mine?.gone || []).filter((id) => theirs.takes.some((t) => t.id === id)).map((id) => [id, crypto.randomUUID()]));
+  for (const t of theirs.takes) t.id = fresh.get(t.id) || t.id;
   const wavs = files.filter((f) => f.name.startsWith(`${TAKES_DIR}/`) && takeIdOf(f.name.slice(TAKES_DIR.length + 1)));
   const total = wavs.reduce((n, f) => n + f.blob.size, 0);
   let done = 0;
   for (const f of wavs) {
-    const name = f.name.slice(TAKES_DIR.length + 1);
+    const id = takeIdOf(f.name.slice(TAKES_DIR.length + 1)), name = takeFile(fresh.get(id) || id);
     let have = null;
     try { have = await (await takesDir.getFileHandle(name)).getFile(); } catch (e) { if (!NOT_FOUND(e)) throw e; }
     if (have?.size !== f.blob.size) await writeFile(takesDir, name, f.blob);
@@ -348,7 +384,7 @@ export async function unpackSession(dir, files, progress = () => {}) {
   const known = new Set((mine?.takes || []).map((t) => t.id));
   const takes = [...(mine?.takes || []), ...theirs.takes.filter((t) => !known.has(t.id))];
   await writeFile(dir, SESSION_FILE, JSON.stringify(toSession({ key: theirs.key, recording: mine?.recording || theirs.recording,
-    takes, drafts: { ...theirs.drafts, ...mine?.drafts } }), null, 1));
+    takes, gone: mine?.gone || [], drafts: { ...theirs.drafts, ...mine?.drafts } }), null, 1));
   return theirs;
 }
 

@@ -62,9 +62,13 @@ export const takeNote = (t) => {
 const cleanDrafts = (d) => Object.fromEntries(Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {})
   .filter(([k, v]) => typeof k === 'string' && k.length <= 200 && typeof v === 'string' && v.length <= MAX_TEXT));
 
+const cleanGone = (g) => [...new Set((Array.isArray(g) ? g : []).filter((id) => typeof id === 'string' && ID.test(id)))];
+
 // session.json. recording: the recording file, as toRecordingFile made it. key: where its
 // takes are kept (takesKey in recording.js), so a folder can't be used for another recording.
-export function toSession({ key, recording, takes = [], drafts = {}, app = '' }) {
+// gone: the ids of takes deleted for good, so a copy of the session elsewhere, such as in
+// Google Drive, knows they were deleted rather than lost.
+export function toSession({ key, recording, takes = [], drafts = {}, gone = [], app = '' }) {
   return {
     scribecueSession: SESSION_FORMAT,
     app,
@@ -72,6 +76,7 @@ export function toSession({ key, recording, takes = [], drafts = {}, app = '' })
     key,
     recording,
     drafts: cleanDrafts(drafts),
+    ...(cleanGone(gone).length ? { gone: cleanGone(gone) } : {}),
     takes: takes.map(cleanTake).filter(Boolean).map((t) => (t.peak === -Infinity ? { ...t, peak: null } : t)),
   };
 }
@@ -85,8 +90,9 @@ export function fromSession(json) {
   }
   if (typeof json.key !== 'string' || !json.key || !json.recording || typeof json.recording !== 'object') throw new Error('the session is damaged');
   const seen = new Set();
-  const takes = (Array.isArray(json.takes) ? json.takes : []).map(cleanTake).filter((t) => t && !seen.has(t.id) && seen.add(t.id));
-  return { key: json.key, recording: json.recording, drafts: cleanDrafts(json.drafts), takes };
+  const gone = cleanGone(json.gone), dead = new Set(gone);
+  const takes = (Array.isArray(json.takes) ? json.takes : []).map(cleanTake).filter((t) => t && !dead.has(t.id) && !seen.has(t.id) && seen.add(t.id));
+  return { key: json.key, recording: json.recording, drafts: cleanDrafts(json.drafts), takes, gone };
 }
 
 // Takes of the same block and side (the original, or its alt) have one chosen between them.

@@ -521,6 +521,7 @@ Keep a project in Google Drive to open it on any computer.
   back to it. It opens the newer version and says so.
 - **Changes in both places?** Choose **Open the newer version** or **Keep mine**. Either way,
   this window's changes are saved beside it as "Name (2)", so nothing is lost.
+- **Recording your own script?** Its [takes](RECORDING.md#takes-in-google-drive) can go there too.
 - **Renaming** a project in Drive is fine. Scribecue keeps saving to it.
 - **Deleting** the project you have open? Close it first. Otherwise Scribecue saves it to Drive
   again, so your work isn't lost.
@@ -587,7 +588,7 @@ Your project is your master copy, so keep it. The other files are made for one p
 | A reviewer who doesn't use Scribecue | [QC notes as Excel](QC.md#notes-in-a-spreadsheet) | **Export → QC notes as Excel** |
 | The writer, after a review | The package or project you were sent, saved with your review | `Ctrl/Cmd+S` |
 | A narrator | [Recording file](RECORDING.md#making-the-recording-file) (`.scribecuerec`) | **Export → Recording file** |
-| Your other computer, partway through recording | [Session package](RECORDING.md#moving-to-another-computer) (`.scribesession`) | **Export → Session package** |
+| Your other computer, partway through recording | [Session package](RECORDING.md#moving-to-another-computer) (`.scribesession`) | **Export → Session package**, or keep [takes in Google Drive](RECORDING.md#takes-in-google-drive) |
 | A mixer | [Narration WAV](MIXING.md#the-narration-wav), or a Narration zip with alts | **Export**, in Record mode |
 | Someone using another tool | SRT, WebVTT or Excel | **Export** |
 

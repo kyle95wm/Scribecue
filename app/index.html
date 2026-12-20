@@ -272,6 +272,7 @@
               <button role="menuitem" id="recWords" data-tip="Whisper listens to the takes in the export, and lists any with words missing (⌥⇧H)">Check the words…</button>
               <button role="menuitem" id="recClean" data-tip="List the takes no export uses, such as those not chosen for their block, and delete the ones you choose">Clean up takes…</button>
               <button role="menuitem" id="recMove" data-tip="Takes are only in this browser. Move them to a folder, which you can copy to another computer. New takes are saved there too" hidden>Move takes to a folder…</button>
+              <button role="menuitem" id="recDriveItem" data-tip="Keep your takes in your Google Drive too, so they come with the project to your other computers" hidden>Takes in Google Drive…</button>
               <button role="menuitem" id="recAllOrig" data-tip="Move every alt take to its block’s own takes, for alts recorded by mistake. Asks first" hidden>Make every alt original…</button>
             </div>
           </span>
@@ -282,6 +283,7 @@
           <span id="recStatus"></span>
           <span id="recCount" class="dim"></span>
           <button id="recSession" hidden></button>
+          <button id="recDrive" hidden></button>
         </div>
         <details class="recopts">
           <summary>Microphone, lead-in and sync</summary>
@@ -560,7 +562,7 @@ docker compose up -d --build</code></pre>
 
   <dialog id="recPackFolderDlg" class="updbox" aria-labelledby="recPackFolderTitle">
     <h2 id="recPackFolderTitle">You may not need a session package</h2>
-    <p>Your takes are already in a folder, <strong id="recPackFolderName"></strong>. To carry on on another computer:</p>
+    <p><span id="recPackFolderIn">Your takes are already in a folder, <strong id="recPackFolderName"></strong>.</span><span id="recPackDriveIn" hidden>Your takes are already in your Google Drive.</span> To carry on on another computer:</p>
     <ol id="recPackFolderSteps"></ol>
     <div class="updbtns"><button id="recPackAnyway">Make a package anyway</button><button id="recPackFolderOk" class="hl">OK</button></div>
   </dialog>
@@ -1008,6 +1010,17 @@ docker compose up -d --build</code></pre>
     </div>
     <p class="dim small">It's encrypted first, and only your Google account can download it, unless you send it to others from Share. It uses your Drive space. For a narrator, use a recording file.</p>
     <div class="updbtns"><button id="driveVidDelete" class="danger" hidden data-tip="Only the video goes. The project and its script stay in Google Drive">Delete the video from Drive</button><button id="driveVidClose">Close</button><button id="driveVidGo" class="hl" hidden>Add the video</button></div>
+  </dialog>
+  <dialog id="takesDriveDlg" class="updbox" aria-labelledby="takesDriveTitle">
+    <h2 id="takesDriveTitle">Takes in Google Drive</h2>
+    <p>Keep your takes in your Google Drive, and they come with the project to any computer you connect.</p>
+    <p id="takesDriveNow" role="status"></p>
+    <ul class="dim small">
+      <li>Each take is saved on this computer first, then sent while you're not recording. Choices, trims and deletions follow.</li>
+      <li>They use your Drive space, about 8.6 MB a minute.</li>
+      <li>They're private to your Google account, as ordinary WAV files in the Scribecue folder. They aren't encrypted.</li>
+    </ul>
+    <div class="updbtns"><button id="takesDriveDelete" class="danger" hidden data-tip="Moves them to Drive’s bin, and stops sending new ones. The takes on your computers stay">Delete from Drive…</button><button id="takesDriveClose">Close</button><button id="takesDriveGo" class="hl" hidden></button></div>
   </dialog>
   <dialog id="newerDlg" class="updbox" aria-labelledby="newerTitle">
     <h2 id="newerTitle">Changed on another computer</h2>

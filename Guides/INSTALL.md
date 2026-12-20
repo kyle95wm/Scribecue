@@ -428,7 +428,8 @@ files.
    anywhere. Blocks you haven't saved stay behind.
 2. **Back up your settings:** **Settings → Storage → Export settings…**. Turn on
    **Include API keys** to take your Google, Amazon Polly, AI, TMDB and OpenSubtitles keys too.
-3. **Recordings:** **Export → Session package**, or copy the takes folder. See
+3. **Recordings:** **Export → Session package**, or copy the takes folder. Takes
+   [in Google Drive](RECORDING.md#takes-in-google-drive) are there already. See
    [Moving to another computer](RECORDING.md#moving-to-another-computer).
 4. **Projects you share:** connect Google Drive, or make a
    [recovery link](SHARING.md#recovery-link). Otherwise only this browser can change the links.
@@ -477,7 +478,8 @@ in a hidden Scribecue folder in your Drive. Scribecue can't see your other files
 - **Projects** can live in Google Drive too: **File → Save to Google Drive**. See
   [Saving](GETTING-STARTED.md#saving).
 - **Videos** only go to Drive if you [add them](GETTING-STARTED.md#the-video-in-google-drive).
-- **Recordings** don't sync. Move them as above.
+- **Takes** of your own script go to Drive only if you
+  [turn it on](RECORDING.md#takes-in-google-drive). Move other recordings as above.
 
 It works in the web version, and in Docker at `http://localhost:8484/` and
 `http://localhost:9484/`. At another address, Google refuses to connect.

@@ -1144,5 +1144,8 @@ test('moving to another computer: the steps fit the project, and where the video
   // Its video in Drive too: downloaded there rather than copied.
   assert.deepEqual(movingSteps({ name: 'Pilot session', own: true, inDrive: true, driveVideo: true }),
     ['Copy the Pilot session folder.', 'Open the project from Google Drive there, click Download the video, and pick Record.', ask]);
+  // The takes in Drive as well: there's no folder to copy.
+  assert.deepEqual(movingSteps({ name: 'Pilot session', own: true, inDrive: true, driveVideo: true, takesInDrive: true }),
+    ['Open the project from Google Drive there, click Download the video, and pick Record.', 'Choose where to keep the takes, then click Download takes, under the video.']);
   assert.equal(movingSteps({ name: 'x', own: true, inDrive: true }).length, 3, 'saved already: no first step');
 });

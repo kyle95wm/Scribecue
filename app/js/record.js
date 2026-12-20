@@ -13,6 +13,9 @@ import { to24, from24, wav24, buildBwf, fadeEnds24, WAV24_HEADER } from './bwf.j
 import { listTakes, saveTake, chooseTake, editTake, deleteTake, restoreTake, takeAudio, takesWhere, relinkTakes, moveTakes, openSession, useSession, currentSession,
   rememberedSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser, sessionFolder, unpackSession, forgetBrowserFolder, readSession, sessionDirOf } from './takestore.js';
 import { SESSION_EXT } from './session.js';
+import { takeSync } from './takesync.js';
+import { buttonText, windowText, takesText, totalSize } from './drivetakes.js';
+import { driveTakes, canConnect, canProjects } from './googledrive.js';
 import { noteTake } from './stats.js';
 import { picker } from './pickers.js';
 
@@ -44,6 +47,7 @@ export function initRecord(h) {
   let where = 'browser';     // where takes are kept: 'folder' or 'browser' (a session)
   let keep = 'none';         // the session: ready | choose (no folder yet) | paused (the browser asks again) | moving
   let paused = null;         // the folder the browser asks about again, while paused
+  let sync = null;           // keeps the writer's own takes in their Google Drive too (takesync.js)
   let raw = null;            // the recording file as it was opened, kept in the session
   let editing = null;        // the take open in the list to fine-tune, always the chosen one: { id }
   let side = false;          // the Alt switch: true works on the selected block's alt, its wording and takes
@@ -142,13 +146,15 @@ export function initRecord(h) {
     $('takesBtn').hidden = !rec || keep !== 'ready';
     $('takesBtn').disabled = busy;
     $('recMove').hidden = currentSession()?.where !== 'browser' || !canUseFolders();
+    showSync();
     $('recAllOrig').hidden = !takes.some((t) => isAlt(t) && t.block >= 0);
     $('importTakesItem').hidden = keep !== 'ready';
     $('importTakesItem').disabled = busy;
     $('takesSep').hidden = keep !== 'ready' && !h.own?.();
     cleanSync(); syncWords();
     const sn = currentSession()?.name;
-    el.count.dataset.tip = where === 'folder' ? `Takes are kept in ${sn}, a folder you can copy to another computer`
+    el.count.dataset.tip = sync?.on ? `Takes are kept in ${where === 'folder' ? sn : 'this browser'}, and in your Google Drive`
+      : where === 'folder' ? `Takes are kept in ${sn}, a folder you can copy to another computer`
       : currentSession() ? (canUseFolders() ? 'Takes are kept in this browser. Move them to a folder, under Takes, to copy them to another computer'
         : 'Takes are kept in this browser. Export a session package to move them to another computer, or before clearing its data')
       : 'Takes are kept in this browser. Clearing its data for Scribecue loses them';
@@ -1159,7 +1165,7 @@ export function initRecord(h) {
     sd.intro.textContent = intro || (own ? 'Choose a folder for your takes. Each take is saved there as you record it.'
       : 'Choose a folder for this recording. Each take is saved there as you record it.');
     sd.move.textContent = own && h.own?.() && h.ownInDrive?.()
-      ? 'To carry on on another computer, open the project from Google Drive there. Take the folder with you, or a session package if your takes are kept in this browser.'
+      ? 'To carry on on another computer, open the project from Google Drive there. Your takes can go there too: once you’re recording, choose Takes, then Takes in Google Drive.'
       : own ? 'To carry on on another computer, take the project file with the folder, or with a session package if your takes are kept in this browser.'
       : 'To carry on on another computer, copy the folder, or export a session package.';
     sub = `${name || h.baseName() || 'Recording'} session`;
@@ -1231,6 +1237,7 @@ export function initRecord(h) {
     if (s.missing) h.toast(`${s.missing} take${s.missing === 1 ? '' : 's'} listed in ${s.name} ${s.missing === 1 ? 'has' : 'have'} no WAV file there any more`);
     keep = 'ready';
     await reload(true);
+    startSync();
   }
   el.where.addEventListener('click', async () => {
     if (!rec) return;
@@ -1263,12 +1270,84 @@ export function initRecord(h) {
       return h.toast(`Couldn’t move the takes to ${dir.name}: ${e.message}. They’re still in this browser`);
     }
     await rememberSession(r.id, dir);
+    if (sync) { await sync.copyTo(moved).catch(() => {}); sync.close({ send: false }); sync = null; }
     try { await forgetBrowserFolder(r.id); } catch { /* the folder has them: the browser's copy can be cleared in Settings */ }
     if (rec !== r) return;
     useSession(moved); where = 'folder'; keep = 'ready'; status('');
     await reload();
+    startSync();
     h.toast(`Moved the takes to ${dir.name}. New takes are saved there too`);
   });
+
+  // ---- a writer's own takes in their Google Drive too, beside a project kept there
+  const td = { dlg: $('takesDriveDlg'), now: $('takesDriveNow'), go: $('takesDriveGo'), del: $('takesDriveDelete'), btn: $('recDrive') };
+  function startSync() {
+    sync?.close({ send: false });
+    sync = null;
+    const s = currentSession(), r = rec;
+    if (!s || !r || !h.own?.()) return showSync();
+    const mine = sync = takeSync({
+      s, key: r.id, name: h.baseName(), app: h.app, drive: driveTakes,
+      busy: () => state !== 'idle',
+      show: () => { if (sync === mine) showSync(); },
+      changed: async () => { if (sync === mine && rec === r) await reload(true); },
+      tell: (t) => { if (state === 'idle') h.toast(t); }, // never over a take being read
+    });
+    const ask = !!h.ownInDrive?.() && canProjects();
+    mine.look(ask).then(() => {
+      if (sync !== mine || state !== 'idle' || !ask) return;
+      const st = mine.state;
+      if (st.kind === 'offer') return h.toast(`${takesText(st.count)} from another computer ${st.count === 1 ? 'is' : 'are'} in your Google Drive. Click to download ${st.count === 1 ? 'it' : 'them'}`, () => mine.start());
+      // Offered once for each project.
+      if (st.kind !== 'none' || get(`driveAsked.${r.id}`)) return;
+      put(`driveAsked.${r.id}`, '1');
+      h.toast('This project is in Google Drive. Click to keep its takes there too', openTakesDrive);
+    });
+  }
+  function showSync() {
+    const own = !!rec && keep === 'ready' && !!h.own?.() && !!sync;
+    $('recDriveItem').hidden = !own || !canConnect();
+    const st = sync?.state || { kind: 'none' }, text = own ? buttonText(st) : '';
+    td.btn.hidden = !text;
+    td.btn.textContent = text;
+    td.btn.disabled = state !== 'idle';
+    td.btn.dataset.tip = st.kind === 'offer' ? 'Takes from another computer, in your Google Drive. Click to download them'
+      : st.kind === 'error' ? `${st.text}. They’re safe on this computer` : 'Your takes are kept in your Google Drive too. Click to see more';
+    if (td.dlg.open) paintTakesDrive();
+  }
+  function paintTakesDrive() {
+    if (!sync) return td.dlg.close();
+    const live = takes, t = windowText(sync.state, { here: { count: live.length, bytes: totalSize(live) }, inDrive: !!h.ownInDrive?.() || sync.on });
+    td.now.textContent = t.now;
+    td.go.textContent = t.go;
+    td.go.hidden = !t.go;
+    td.del.hidden = !t.remove;
+  }
+  function openTakesDrive() {
+    if (!rec || !sync || state !== 'idle') return;
+    paintTakesDrive();
+    if (!td.dlg.open) td.dlg.showModal();
+  }
+  // From a click: Google's window may have to open first.
+  async function syncGo() {
+    const mine = sync;
+    if (!mine || !(await h.driveReady())) return;
+    if (sync === mine) await mine.start();
+  }
+  $('recDriveItem').addEventListener('click', openTakesDrive);
+  td.btn.addEventListener('click', () => { td.btn.blur(); if (sync?.state.kind === 'offer') syncGo(); else openTakesDrive(); });
+  td.go.addEventListener('click', syncGo);
+  $('takesDriveClose').addEventListener('click', () => td.dlg.close());
+  td.dlg.addEventListener('click', (e) => { if (e.target === td.dlg) td.dlg.close(); });
+  td.del.addEventListener('click', async () => {
+    const mine = sync;
+    if (mine?.state.kind !== 'saved' || !confirm('Delete this project’s takes from your Google Drive? They go to Drive’s bin, and new takes aren’t sent any more. The takes on this computer stay.')) return;
+    td.del.disabled = true;
+    try { await mine.remove(); h.toast('Deleted the takes from your Google Drive. The ones on this computer are still here'); td.dlg.close(); } catch (e) { h.toast(`Couldn’t delete the takes from Google Drive: ${e.message}`); }
+    td.del.disabled = false;
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync?.refresh(); });
+  addEventListener('online', () => sync?.refresh(true));
 
   // The session as one file, to move it to another computer: a zip of its folder.
   // Every take, or only those in the export: the chosen ones, and the take each pickup
@@ -1284,12 +1363,15 @@ export function initRecord(h) {
   // Takes in a folder: copying it, with the project or the recording file, does the same more
   // simply. A narrator has nothing to save first: their alt wording is kept in the folder.
   const packNote = $('recPackFolderDlg');
-  const folderSteps = (name) => movingSteps({ name, own: !!h.own?.(), inDrive: !!h.ownInDrive?.(), unsaved: !!h.projectUnsaved?.(), driveVideo: h.own?.() ? !!h.ownVideoInDrive?.() : !!(rec?.drive && rec?.video) });
+  const takesInDrive = () => sync?.state.kind === 'saved' && !!h.ownInDrive?.();
+  const folderSteps = (name) => movingSteps({ name, takesInDrive: takesInDrive(), own: !!h.own?.(), inDrive: !!h.ownInDrive?.(), unsaved: !!h.projectUnsaved?.(), driveVideo: h.own?.() ? !!h.ownVideoInDrive?.() : !!(rec?.drive && rec?.video) });
   function exportSession() {
     if (!rec || state !== 'idle') return;
     if (!currentSession()) return h.toast(keep === 'ready' ? 'This browser keeps takes where they can’t be packaged. Use Chrome or Edge, or Firefox' : 'Choose where to keep the takes first');
-    if (where === 'folder') {
+    if (where === 'folder' || takesInDrive()) {
       const name = currentSession().name || 'takes';
+      $('recPackFolderIn').hidden = takesInDrive();
+      $('recPackDriveIn').hidden = !takesInDrive();
       $('recPackFolderName').textContent = name;
       $('recPackFolderSteps').replaceChildren(...folderSteps(name).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
       packNote.showModal();
@@ -2093,6 +2175,16 @@ export function initRecord(h) {
       if (s && Object.keys(drafts).length) await s.setDrafts({ ...drafts }).catch(() => {});
       // Takes deleted while it was open go for good now.
       await s?.purge().catch(() => {});
+      if (td.dlg.open) td.dlg.close();
+      // Takes not in Google Drive yet still go, while Scribecue is open.
+      if (sync) {
+        const { left, done } = sync.close();
+        sync = null;
+        if (left) {
+          h.toast(`Sending ${takesText(left)} to Google Drive. Keep Scribecue open until ${left === 1 ? 'it’s' : 'they’re'} there`);
+          done.then((n) => h.toast(n == null ? 'Some takes aren’t in Google Drive yet. They go the next time you pick Record' : `Sent ${takesText(n)} to Google Drive`));
+        }
+      }
       deleted = [];
       useSession(null);
       keep = 'none'; paused = null; raw = null;

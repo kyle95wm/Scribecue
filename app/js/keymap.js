@@ -110,7 +110,7 @@ export const GROUPS = [
     ['recZoom', 'Zoom to the block’s take, or back', ['KeyZ']],
     ['recCues', 'Sound cues on / off: pips count you in to each take, and mark the end of its time', ['KeyB']],
     ['checkWords', 'Check the words: list takes with words missing, with Whisper', ['Alt+Shift+KeyH']],
-    ['takesMenu', 'Takes: check the words, clean up, move to a folder, or make every alt original', ['Alt+Shift+KeyM']],
+    ['takesMenu', 'Takes: check the words, clean up, move to a folder, keep in Google Drive, or make every alt original', ['Alt+Shift+KeyM']],
     ['importTakes', 'Import takes from another DAW, or another recording file', ['Alt+Shift+KeyN']],
     ['ownTiming', 'Start timecode and grace, when recording your own script', ['Alt+Shift+KeyT']],
   ]],

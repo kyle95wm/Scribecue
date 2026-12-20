@@ -64,9 +64,11 @@ test('the tour covers sharing, comments, exports and what sharing sends', () => 
   const takes = STEPS.find((s) => s.target === '#takesBtn');
   assert.equal(takes.only, 'record');
   assert.match(takes.text('record'), /^Takes \(.+\) has jobs for the takes you already have/);
+  assert.match(takes.text('record'), /project in Google Drive, it can keep your takes there too/);
   const privacy = STEPS.find((s) => s.title === 'Your work stays yours').text('write');
   assert.match(privacy, /sharing/);
   assert.match(privacy, /encrypted on your computer/);
+  assert.match(privacy, /Takes you record go to your own Google Drive only if you turn that on/);
   // Scripts can be shared now; video and audio never leave the computer.
   assert.doesNotMatch(privacy, /scripts are opened/);
   assert.match(privacy, /video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first/);

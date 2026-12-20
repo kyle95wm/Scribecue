@@ -51,6 +51,7 @@ for its part of Scribecue: see [More help](#more-help).
 | A project in Google Drive was saved as "Name (2)" | It changed on another computer, and this window had changes it didn't. The copy has this window's changes. Updating from 0.134.1 or older also makes one copy. Open each, and keep the one you want. See the next row to tidy up. |
 | A copy you deleted in Google Drive comes back | Scribecue saved your work there again, so it isn't lost. To tidy up, start with **File → Close**. Then delete the copies you don't want in Drive, and rename the one you keep. Open it with **File → Open from Google Drive**. |
 | "Its video isn't in the Google Drive connected here" | It was deleted, or it's in another Google account. Connect that account in **Settings → Google Drive**, or open your own copy of the video. |
+| "Takes not in Drive", in Record mode | Click it to see why, then **Try again**. Your takes are safe on this computer. Is your Drive full? Free up space first. |
 | Settings from another browser haven't arrived | They're used when Scribecue opens again. In **Settings → Google Drive**, click **Reload now**. |
 | Worried the browser may clear your work | In **Settings → Offline and storage**, click **Keep it safe**. Saving a project keeps it safe either way. |
 | Started a new project by mistake | Press `Ctrl/Cmd+Z` to bring the blocks back, or open the project again from **File, Recents**. |

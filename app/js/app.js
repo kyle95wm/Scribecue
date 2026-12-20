@@ -8288,6 +8288,7 @@ recorder = initRecord({
   ownFrom: () => ownFrom, // the takes key of the recording file their project sent, if any
   ownInDrive: () => ownInDrive, // their project is saved in Google Drive
   ownVideoInDrive: () => ownVideoInDrive, // and its video
+  driveReady: () => driveForProjects(), // connects Google Drive first, if it isn't
   projectUnsaved: () => recOwn && S.dirty, // the project's own changes: see enterRecording
   video, toast, notice,
   announce: (text) => announce(text, IS_MAC),
@@ -8491,6 +8492,7 @@ async function recordOwn() {
   if (S.mode === 'record') return; // something else opened Record mode meanwhile
   if (own !== S.ownRec) { S.ownRec = own; S.dirty = true; scheduleAutosave(); }
   save(); // the project as it is now, for Leave to bring back
+  saveForRecording();
   const { start, grace } = own;
   const m = S.videoFile ? { name: S.videoFile.name, size: S.videoFile.size, duration: S.hasVideo ? duration() : null } : S.projectMedia;
   const raw = toRecordingFile({ app: VERSION, blocks, media: m, start, fps: S.fps, grace, project: own.id, version: own.version, sent: own.before, zones: S.zones, own: true });
@@ -8503,6 +8505,27 @@ async function recordOwn() {
   await enterRecording(r, S.subName, raw, true);
   const n = recorder.pickups, picks = n ? `, with ${n} pickup${n === 1 ? '' : 's'}` : '';
   if (!first) toast(`Record mode: you’re recording your own script${picks}. For another narrator, export a recording file instead`);
+}
+// A project in Google Drive is saved there on the way into Record mode, as saving waits until
+// you leave it. Its takes may go to Drive as they're recorded, and another computer finds them
+// by what the project says. Not if it changed there meanwhile: that's asked about on leaving.
+let recSave = null; // while it's being written, which leaving waits for
+function saveForRecording() {
+  const h = S.handle;
+  if (!inDrive() || !S.dirty || !canProjects() || !canMakeFiles() || AUTO.held) return;
+  const data = projectFileData(), kept = localStorage.getItem(STORE_KEY);
+  clearTimeout(AUTO.timer);
+  recSave = (async () => {
+    const meta = await projectInfo(h);
+    if (newerInDrive(h.revision, meta, true) !== 'same' || meta.name !== h.name) return;
+    await writeFile(h, data);
+    await handleStore.set(h); // with the revision just written
+    // Nothing changed since: it's saved, so it isn't written again on leaving.
+    if (!recOwn || localStorage.getItem(STORE_KEY) !== kept) return;
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...JSON.parse(kept), dirty: false }));
+    S.dirty = false;
+    showDocName();
+  })().catch(() => {}); // offline: it saves on leaving
 }
 // The start timecode and grace to offer: the project's own, or else the last ones used in the
 // Recording file window.
@@ -8586,6 +8609,7 @@ async function endOwn(to = 'write', quiet = true) {
   S.dirty = S.savedDirty;
   showDocName();
   select(S.cues[0]?.id ?? null, { seek: false });
+  if (recSave) { await Promise.race([recSave, new Promise((ok) => setTimeout(ok, 5000))]); recSave = null; }
   const h = await handleStore.get().catch(() => null);
   if (h && h.name === S.subName && !recOwn) { S.handle = h; if (h.kind === 'drive') await lookForNewer(true); checkWrite(); }
   showAutosave();
