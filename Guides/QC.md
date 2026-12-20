@@ -23,6 +23,7 @@ one project with your findings. You don't need an AI provider or a paid voice to
 - [Check fixes and resolve comments](#check-fixes-and-resolve-comments)
 - [Check spelling and grammar first](#check-spelling-and-grammar-first)
 - [Save and return the review](#save-and-return-the-review)
+- [Notes in a spreadsheet](#notes-in-a-spreadsheet)
 - [Compare a returned review](#compare-a-returned-review)
   - [After you accept](#after-you-accept)
   - [Combining two packages](#combining-two-packages)
@@ -333,6 +334,28 @@ you spend time on it. See [Checking spelling and grammar](GETTING-STARTED.md#che
   [combined the findings](#compare-a-returned-review). Opening a file replaces the current review.
 - **What others can read:** anyone you send a project to can read its resolved comments and notes
   too. See [Privacy](../README.md#privacy) for what online voices and AI help send.
+
+## Notes in a spreadsheet
+
+For a reviewer who doesn't use Scribecue, or for notes to the narrator and mixer as well as
+the writer.
+
+**To make it:** in Write or QC mode, choose **Export → QC notes as Excel**. Send it with the video,
+or the finished mix.
+
+**To fill it in:**
+
+1. Find the block the note is about. Each has a row, with its times and words.
+2. Click the cell under **Who it’s for**, then its arrow. Pick who should act on the note, such as
+   **Writer** or **Narrator + mixer**. It's orange while there's a note with nobody picked.
+3. Write the note under **QC note**.
+4. For a note that isn't about a block, such as a missing description, use an empty row at the
+   end. Type its time under **Start**.
+
+**To see one person's notes:** click the arrow beside **Who it’s for**, type their role, such as
+`narrator`, in the search box, then click **OK**. That includes notes they share with others.
+
+The notes stay in the spreadsheet. They don't come back into Scribecue as comments.
 
 ## Compare a returned review
 

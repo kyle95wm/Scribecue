@@ -75,7 +75,8 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 
 | Export | Web version | Docker |
 |---|---|---|
-| Scripts: SRT and WebVTT | ✓ | ✓ |
+| Scripts: SRT, WebVTT and Excel | ✓ | ✓ |
+| QC notes as Excel | ✓ | ✓ |
 | Description track, WAV or MP3 | ✓ | ✓ |
 | Full mix, WAV or MP3, with stems and loudness | ✓ | ✓ |
 | **Full mix as AAC, AC-3 or E-AC-3** | No | `ffmpeg` container |

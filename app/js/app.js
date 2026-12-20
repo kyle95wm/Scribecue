@@ -32,7 +32,7 @@ import { matchTakes } from './takeimport.js';
 import { prepareWords, syncWords, forWhisper } from './wordscheck.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
-import { toXlsx, scriptLanguage } from './xlsx.js';
+import { toXlsx, toQcXlsx, scriptLanguage } from './xlsx.js';
 import { initRecord } from './record.js';
 import { takesInfo, takeGroups, deleteTakesOf, unpackSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser } from './takestore.js';
 import { isSessionPackage, fromSession, SESSION_FILE } from './session.js';
@@ -8810,7 +8810,7 @@ function exportSubs(fmt) {
   if (S.mode === 'record') return toast('The script is locked in Record mode');
   if (qc() && S.reviewId) return toast('To send your review back, save the QC package and send that file');
   if (!S.cues.length) return toast('Nothing to export yet');
-  act(`Export ${fmt}`);
+  act(`Export ${fmt === 'notes' ? 'QC notes' : fmt}`);
   checkFirst(() => writeSubs(fmt));
 }
 // Blocks marked extended are short on the timeline, but not in another tool. pauses: timed
@@ -8823,8 +8823,9 @@ async function writeSubs(fmt) {
   const blob = fmt === 'xlsx'
     ? await toXlsx(cues, { fps: S.fps, lang: scriptLanguage(chosenVoiceInfo(), chosenVoice()),
       text: S.mode === 'transcribe' ? 'Transcript' : 'Description' })
+    : fmt === 'notes' ? await toQcXlsx(cues, { fps: S.fps })
     : new Blob([fmt === 'vtt' ? toVTT(cues) : toSRT(cues)], { type: 'text/plain;charset=utf-8' });
-  const name = `${baseName()}.${fmt}`;
+  const name = fmt === 'notes' ? `${baseName()} QC notes.xlsx` : `${baseName()}.${fmt}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -10404,6 +10405,7 @@ const actions = {
   exportSrt: () => exportSubs('srt'),
   exportVtt: () => exportSubs('vtt'),
   exportXlsx: () => exportSubs('xlsx'),
+  exportQcNotes: () => exportSubs('notes'),
   exportTrack: () => {
     if (!writing()) return modeOnly('The description track', 'write');
     openTts();
