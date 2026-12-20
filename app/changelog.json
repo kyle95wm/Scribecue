@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.154.0",
+    "date": "2026-12-19",
+    "notes": "## QC notes in a spreadsheet\n\n- Is your reviewer not using Scribecue? Choose **File → Export…**, then **QC notes as Excel**. They get the script with a row for each block, ready for notes.\n- They pick who each note is for from a menu: the writer, narrator, mixer, or any combination. A note with nobody picked shows in orange.\n- To see one person's notes, search for their role in the **Who it's for** filter. Notes they share with others show too.\n- There are empty rows at the end for anything that isn't about a block, such as a missing description.\n- Your own block notes are left out. The reviewer's notes stay in the spreadsheet, and don't come back into Scribecue as comments."
+  },
+  {
     "version": "0.153.3",
     "date": "2026-12-19",
     "notes": "## Tidier guides\n\n- Every guide now starts with a table of contents. Click a heading to go straight to it.\n- Getting started is in clearer sections, so it's easier to find what you need.\n- The shortcuts guide has a table for each task, with a few keys that were missing.\n- The QC guide is now short steps and tables.\n- Guides are easier to read in the app, with clearer headings and lighter tables."
