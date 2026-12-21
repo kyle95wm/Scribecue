@@ -2,9 +2,10 @@
 # full mix, from a mix (a WAV) and, to put the mix into the video, the video; or a copy
 # of a video that a browser without H.264 or AAC can play:
 #
-#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true}
+#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true, "ahead": true}
 #                                narrator: it makes the narrator's smaller copy (the burn
-#                                job's "crf"). Older servers leave it out.
+#                                job's "crf"). ahead: it takes a burn's "lead" and "ahead".
+#                                Older servers leave them out.
 #   POST   /jobs                {"codec": "aac" | "ac3" | "eac3", "video": "mp4" | null,
 #                                "replace": false, "name": "Film - full mix"} -> {"id": "..."}
 #                                or {"copy": "webm" | "mp4", "video": "mp4", "name": "Film"}
@@ -16,9 +17,14 @@
 #                                    "track": 0, "name": "Film"},
 #                                    for a copy of the video with the script and the timecode
 #                                    burnt in, as an MP4. With neither, only "height" and
-#                                    "crf": 26, a smaller copy for a narrator to record against
+#                                    "crf": 26, a smaller copy for a narrator to record against.
+#                                    "lead": true, the script faded before each block, and
+#                                    "ahead": 3 or 5, the next block's timecode and a
+#                                    countdown at the top right: the script is then an ASS
+#                                    file with its own styles
 #   PUT    /jobs/<id>/mix       the mix, a WAV, for the full mix
-#   PUT    /jobs/<id>/subs      the script, an SRT, for a burn with subs
+#   PUT    /jobs/<id>/subs      the script, an SRT (ASS with "lead" or "ahead"), for a burn
+#                                with subs or ahead
 #   PUT    /jobs/<id>/video     the video, with video set
 #   POST   /jobs/<id>/start
 #   GET    /jobs/<id>           -> {"state": "waiting" | "running" | "done" | "failed",
@@ -54,6 +60,7 @@ VIDEOS = {"mp4", "m4v", "mov", "mkv", "webm"}
 # plays it but not its sound. Either way the sound becomes Opus, in stereo.
 COPIES = {"webm", "mp4"}
 HEIGHTS = (0, 480, 720, 1080)
+AHEADS = (0, 3, 5)  # a burn's countdown, in seconds; 0 for none
 CRFS = (20, 26)  # a burnt-in copy's quality; 26 for a narrator's copy, which can be smaller  # the most lines a burnt-in copy keeps; 0: the video's own
 
 
@@ -140,12 +147,14 @@ def frame_rate(path):
 
 
 def good_burn(burn):
-    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf"}
-            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode"))
+    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf", "lead", "ahead"}
+            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode", "lead"))
+            and burn.get("ahead", 0) in AHEADS and type(burn.get("ahead", 0)) is int
             and burn.get("height", 0) in HEIGHTS and type(burn.get("height", 0)) is int
             and burn.get("crf", 20) in CRFS and type(burn.get("crf", 20)) is int
             # Something to do: text to burn in, or a smaller picture.
-            and bool(burn.get("subs") or burn.get("timecode") or burn.get("height")) and burn.get("size", "m") in SIZES
+            and bool(burn.get("subs") or burn.get("timecode") or burn.get("height") or burn.get("ahead"))
+            and burn.get("size", "m") in SIZES
             and burn.get("bg", "none") in BOXES and burn.get("pos", "bottom") in ("bottom", "top"))
 
 
@@ -155,6 +164,19 @@ def script_style(burn):
             else ["BorderStyle=3", f"OutlineColour=&H{box}000000&", "BackColour=&HFF000000&", "Outline=2", "Shadow=0"])
     return ["PrimaryColour=&H00FFFFFF&", *look, f"Alignment={8 if burn.get('pos') == 'top' else 2}",
             "MarginV=50", "MarginL=12", "MarginR=12"]
+
+
+def uses_ass(burn):
+    """Whether the script is an ASS file with its own styles: for a heads-up."""
+    return bool((burn.get("subs") and burn.get("lead")) or burn.get("ahead"))
+
+
+def needs_subs(burn):
+    return bool(burn.get("subs") or burn.get("ahead"))
+
+
+def subs_file(burn):
+    return "subs.ass" if uses_ass(burn) else "subs.srt"
 
 
 def burn_filter(burn, rate, subs):
@@ -171,7 +193,9 @@ def burn_filter(burn, rate, subs):
         parts.append(
             f"drawtext=fontfile={MONO}:timecode='00\\:00\\:00\\{';' if drop else ':'}00':rate={rate}"
             ":fontsize=h/24:fontcolor=white:x=h/72:y=h/72:box=1:boxcolor=black@0.67:boxborderw=6")
-    if burn.get("subs"):
+    if uses_ass(burn):
+        parts.append(f"subtitles=filename={subs}")
+    elif burn.get("subs"):
         style = "\\,".join(["FontName=DejaVu Sans", f"FontSize={SIZES[burn.get('size', 'm')]}", *script_style(burn)])
         parts.append(f"subtitles=filename={subs}:force_style='{style}'")
     parts.append("format=yuv420p")
@@ -218,7 +242,7 @@ def command(job):
         # can play silent in QuickTime or in the wrong speakers elsewhere.
         video = os.path.join(folder, "video." + job["video"])
         return [
-            "-i", video, "-vf", burn_filter(job["burn"], frame_rate(video), os.path.join(folder, "subs.srt")),
+            "-i", video, "-vf", burn_filter(job["burn"], frame_rate(video), os.path.join(folder, subs_file(job["burn"]))),
             "-map", "0:v:0", "-map", f"0:a:{job.get('track') or 0}?",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", str(job["burn"].get("crf", 20)), "-ac", "2", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", "-map_metadata", "0", os.path.join(folder, "out.mp4"),
@@ -304,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True})
+            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True, "ahead": True})
         job, part = self.job()
         if not job:
             return self.reply(404, {"error": "no such job"})
@@ -352,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
         job, part = self.job()
         if not job or part != "/start":
             return self.reply(404, {"error": "no such job"})
-        need = (["subs.srt"] if (job["burn"] or {}).get("subs") else [] if job["burn"] or job["copy"] else ["mix.wav"]) + (
+        need = ([subs_file(job["burn"])] if needs_subs(job["burn"] or {}) else [] if job["burn"] or job["copy"] else ["mix.wav"]) + (
             ["video." + job["video"]] if job["video"] else [])
         if job["state"] != "waiting" or not all(os.path.exists(os.path.join(job["dir"], f)) for f in need):
             return self.reply(409, {"error": "the files haven't all arrived"})
@@ -363,7 +387,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         job, part = self.job()
         if (not job or part not in ("/mix", "/video", "/subs") or (part == "/video" and not job["video"])
-                or (part == "/mix" and (job["copy"] or job["burn"])) or (part == "/subs" and not (job["burn"] or {}).get("subs"))):
+                or (part == "/mix" and (job["copy"] or job["burn"])) or (part == "/subs" and not needs_subs(job["burn"] or {}))):
             return self.reply(404, {"error": "no such job"})
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0:
@@ -373,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
         # Room for this file and what ffmpeg makes from it, with some to spare.
         if shutil.disk_usage(WORK).free < size * 2 + (512 << 20):
             return self.reply(507, {"error": f"Docker has too little disk space for a {size / 1e9:.1f} GB file"})
-        name = {"/mix": "mix.wav", "/subs": "subs.srt"}.get(part) or "video." + job["video"]
+        name = {"/mix": "mix.wav", "/subs": subs_file(job["burn"] or {})}.get(part) or "video." + job["video"]
         path, left = os.path.join(job["dir"], name), size
         with open(path + ".part", "wb") as f:
             while left:

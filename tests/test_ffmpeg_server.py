@@ -209,6 +209,23 @@ class Burning(unittest.TestCase):
                     {"subs": True, "height": "720"}, {"subs": True, "small": True}, "subs", None):
             self.assertFalse(server.good_burn(bad), bad)
 
+    def test_a_heads_up_burns_an_ass_file_with_its_own_styles(self):
+        for burn in ({"subs": True, "lead": True}, {"subs": True, "ahead": 3}, {"subs": False, "ahead": 5},
+                     {"subs": True, "lead": True, "ahead": 5, "timecode": True, "height": 720}):
+            self.assertTrue(server.good_burn(burn), burn)
+            vf = after(self.burn(burn)[0], "-vf")[0]
+            self.assertIn("subtitles=filename=/work/j/subs.ass,", vf, burn)
+            self.assertNotIn("force_style", vf, burn)
+        # Without the script, an early script is nothing to burn in.
+        vf = after(self.burn({"subs": False, "lead": True, "timecode": True})[0], "-vf")[0]
+        self.assertNotIn("subtitles", vf)
+        self.assertIn("subs.srt", after(self.burn({"subs": True, "lead": False, "ahead": 0})[0], "-vf")[0])
+        self.assertTrue(server.needs_subs({"ahead": 3}))
+        self.assertFalse(server.needs_subs({"lead": True}))
+        for bad in ({"subs": True, "ahead": 4}, {"subs": True, "ahead": "3"}, {"subs": True, "ahead": True},
+                    {"subs": True, "lead": 1}, {"lead": True}):
+            self.assertFalse(server.good_burn(bad), bad)
+
     def test_a_narrators_copy_is_only_smaller(self):
         burn = {"subs": False, "timecode": False, "height": 720, "crf": 26}
         self.assertTrue(server.good_burn(burn))
