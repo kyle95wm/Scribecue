@@ -101,6 +101,7 @@ See [Exporting](Guides/GETTING-STARTED.md#exporting) and [Mixing](Guides/MIXING.
 | Draft the whole script | ✓ | ✓ |
 | Review the script, as comments | ✓ | ✓ |
 | Look up the cast with TMDB | ✓ | ✓ |
+| Characters, with pictures from the video | ✓ | ✓ |
 
 See [AI help](Guides/AI.md).
 

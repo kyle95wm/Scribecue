@@ -25,6 +25,7 @@ starting point. You're still the describer.
   - [Ollama models, by computer](#ollama-models-by-computer)
 - [Getting the best descriptions](#getting-the-best-descriptions)
   - [Look up the cast](#look-up-the-cast)
+  - [Characters](#characters)
 - [Privacy](#privacy)
 - [Costs](#costs)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -46,6 +47,8 @@ out beside the video.
 - **Notes:** tell the AI what the frames can't show, such as who's who. Every draft and
   message includes them, and they're saved with the project. **Scenes**, under the notes,
   holds [scene summaries](#scene-summaries).
+- **Characters:** a picture of each person from the video, with their name, so the AI knows
+  who's who. See [Characters](#characters).
 - **Style:** AI help follows common audio description practice: present tense, what can be
   seen rather than opinion, no names before the story gives them, and nothing said over
   dialogue that matters. Your notes can change any of it.
@@ -150,7 +153,7 @@ AI help only sees the project that's open. To carry what it knows into the next 
 
 The new project keeps:
 
-- your notes and spelling words;
+- your notes, characters and spelling words;
 - the story so far, at the top of the notes, under **Previously**.
 
 AI help writes the story so far from the one before and this episode's scene summaries, in
@@ -362,16 +365,18 @@ script around a block. A model that needs more can take a higher `OLLAMA_CONTEXT
    "Don't describe the opening or closing credits. Spell out numbers under ten."
 
    To fill in the character names, use [Look up the cast](#look-up-the-cast).
-2. **Send enough frames.** With 3 frames, something that happens briefly in the block can be
+2. **Add the main characters.** If the AI mixes people up, give it a picture of each, as in
+   [Characters](#characters).
+3. **Send enough frames.** With 3 frames, something that happens briefly in the block can be
    missed; try 5 for busy scenes. Frames are taken from inside the block, so time the block
    to the gap you're describing first.
-3. **Correct it, then try again.** The drawer keeps the conversation, so tell it what it got
+4. **Correct it, then try again.** The drawer keeps the conversation, so tell it what it got
    wrong ("that's a man, and he's holding a phone, not a gun") and click **Try again**.
-4. **Ask instead of drafting.** For a tricky shot, chat first: "what's changed since the
+5. **Ask instead of drafting.** For a tricky shot, chat first: "what's changed since the
    last shot?", "what does the sign say?". Then draft.
-5. **Keep the script tidy around the block.** The AI reads the blocks before and after, so
+6. **Keep the script tidy around the block.** The AI reads the blocks before and after, so
    good descriptions there help it match your style and not repeat itself.
-6. **Mind the word count.** Each draft is told how many words fit, from the block's length
+7. **Mind the word count.** Each draft is told how many words fit, from the block's length
    and the voice's speed, with a little to spare. The voice's speed is learned from its
    readings, so make a few readings first. Afterwards, check the reading time: red means
    it runs over.
@@ -390,6 +395,31 @@ The names come from [TMDB](https://www.themoviedb.org/), a free film and TV data
 your own free key: the first time, Scribecue asks for it, with a link to
 [get one](https://www.themoviedb.org/settings/api). Only the link or title goes to TMDB.
 
+### Characters
+
+A picture of each main character helps the AI keep track of who's who.
+
+1. Pause on a clear shot of the person.
+2. Press Shift+P, or click **Add a character** under the notes.
+3. Drag a box round the person on the video. **Whole frame**, or Enter, takes all of it.
+4. Type their name, and who they are if it helps: "Mara", "the sister".
+
+| To | Do this |
+| --- | --- |
+| Add a second picture, such as in other clothes or older | Click **+** next to their picture. |
+| Go to where a picture was taken | Click the picture. |
+| Remove a picture | Point at it, and click **×**. |
+| Remove a character | Click **Remove**. The message that follows brings them back. |
+
+- Every draft and message sends the pictures, at the start, each with its name.
+- A character is only sent once it has a name and a picture. A box with a dashed outline
+  still needs a name.
+- A face close up works best. Pictures are kept small, so the box needn't be exact.
+- Knowing a face doesn't mean the AI names someone early. It still waits for the story to.
+- Keep to the people who matter. Over 12, small Ollama models start to mix people up.
+- Characters are saved with the project, and go with it to the next episode. QC packages
+  and share links leave them out.
+
 ## Privacy
 
 - Nothing is sent anywhere until you connect a provider and send a message or ask for a
@@ -404,6 +434,7 @@ your own free key: the first time, Scribecue asks for it, with a link to
 - **Review the script** sends each block with a still or two from it, the blocks around it,
   its subtitles, its scene's summary and your notes.
 - **Next episode** sends the story so far, the scene summaries and your notes.
+- Every request also sends your characters' pictures and names, if you've added any.
 - With Ollama, everything stays on your computer.
 - Keys stay in your browser, and only go to their own provider. Your TMDB key, if you look
   up a cast, only goes to TMDB, with the IMDb link or title you looked up. Your OpenSubtitles
@@ -427,6 +458,8 @@ provider's dashboard shows the real figures.
 - **Draft the script** makes one draft per gap, so a whole film costs a few hundred drafts.
 - **Scene summaries** add about 50 requests for a two-hour film.
 - **Chats** cost more as they grow, though only the latest messages resend their frames.
+- **Characters** add a little to every request: each picture costs about as much as a few
+  lines of text.
 - **Check with AI** sends the whole script, so a long script costs more than a draft.
 - **Review the script** sends up to 8 blocks a request, so a film is a few dozen requests.
 - **Find dialogue with OpenAI** costs about 36 cents an hour of programme. Its window shows
