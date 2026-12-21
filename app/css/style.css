@@ -1363,6 +1363,9 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 /* Settings, under Appearance: a row of choices, the one in use pressed. */
 .lookrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lookrow > span[data-look] { display: contents; }
+/* A group of choices inside a row, shown with what turns it on (Heads-up's countdown). */
+.lookrow > span[role="group"] { display: contents; }
+.lookrow > span[role="group"][hidden] { display: none; }
 .cutfile { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .cutfile strong { overflow-wrap: anywhere; }
 .cutfile strong:empty::before { content: 'None yet'; color: var(--dim); font-weight: normal; }

@@ -577,6 +577,12 @@ When the script is finished, or to share it with someone who doesn't use Scribec
 **Video with subtitles** needs [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg).
 Without it, you get the script and an ffmpeg command to [run yourself](#running-ffmpeg-yourself).
 
+For a narrator reading to picture, turn on **Heads-up** in **Video with subtitles**:
+
+- Each block shows faded for up to 3 seconds before it starts, once the block before it has ended.
+- The top right shows the next block's timecode between blocks.
+- A countdown comes before each block, even over the block before it. Pick **3 s** or **5 s**.
+
 ### Which file to send
 
 Your project is your master copy, so keep it. The other files are made for one person and one job.

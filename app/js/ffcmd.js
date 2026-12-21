@@ -2,6 +2,8 @@
 // their own computer: the same as ffmpeg/server.py does in Docker. The picture, subtitles
 // and other tracks are copied; only the mix is encoded.
 
+import { fmtTC } from './formats.js';
+
 export const CMD_VIDEOS = ['mp4', 'm4v', 'mov', 'mkv', 'webm'];
 
 // A file name quoted for the shell of the computer it's shown on. On a Mac or Linux, single
@@ -68,6 +70,13 @@ export function scriptStyle({ size = 'm', bg = 'none', pos = 'bottom' }) {
   return [`FontSize=${BURN_SIZES[size] ?? 20}`, 'PrimaryColour=&H00FFFFFF&', ...look, `Alignment=${pos === 'top' ? 8 : 2}`,
     'MarginV=50', 'MarginL=12', 'MarginR=12'];
 }
+// A heads-up burnt in: lead, the script showing faded up to LEAD seconds before its block;
+// ahead (3 or 5, 0 for off), the next block's timecode at the top right, with a countdown
+// for its last seconds. Either needs the script as an ASS file (see burnASS), not an SRT.
+export const LEAD = 3;
+export const AHEADS = [3, 5];
+export const needsASS = (opts) => !!((opts.subs && opts.lead) || AHEADS.includes(opts.ahead));
+export const needsSubs = (opts) => !!(opts.subs || AHEADS.includes(opts.ahead));
 export function burnFilter(opts, rate, srt) {
   const { subs, timecode, height } = opts;
   const parts = [];
@@ -77,13 +86,65 @@ export function burnFilter(opts, rate, srt) {
     parts.push(`drawtext=font=monospace:timecode='00\\:00\\:00\\${drop ? ';' : ':'}00':rate=${rate}` +
       ':fontsize=h/24:fontcolor=white:x=h/72:y=h/72:box=1:boxcolor=black@0.67:boxborderw=6');
   }
-  if (subs) {
+  if (needsASS(opts)) parts.push(`subtitles=filename='${srt}'`); // its styles are in it
+  else if (subs) {
     const style = scriptStyle(opts).join('\\,');
     parts.push(`subtitles=filename='${srt}':force_style='${style}'`);
   }
   parts.push('format=yuv420p');
   return parts.join(',');
 }
+// The script as an ASS file, for a heads-up (see LEAD). It has the same screen as ffmpeg
+// gives an SRT, 384 × 288, so the script looks the same as without one. blocks: { start,
+// end, text }, in seconds; fps: for the timecodes, which count from 0, as the burnt-in one.
+// A faded block waits for the one before it to end, so two never share the picture. The
+// corner shows the next block from when the one before it ends, or earlier, for the
+// countdown, but never before the one before it starts.
+const assTime = (t) => {
+  const cs = Math.round(Math.max(0, t) * 100);
+  return `${Math.floor(cs / 360000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, '0')}:${String(Math.floor(cs / 100) % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
+};
+// Block text as ASS: italic, bold and underline tags as ASS tags; braces and backslashes,
+// which ASS reads as codes, made harmless.
+export const assText = (text) => String(text).replace(/\n{2,}/g, '\n').trim()
+  .replace(/\\/g, '\\\u2060').replace(/[{}]/g, (c) => (c === '{' ? '(' : ')'))
+  .replace(/<(\/?)([ibu])>/gi, (m, close, k) => `{\\${k.toLowerCase()}${close ? 0 : 1}}`)
+  .replace(/\n/g, '\\N');
+const FADED = '{\\alpha&H80&}';
+export function burnASS(blocks, opts, fps = 25) {
+  const { subs, lead } = opts, ahead = AHEADS.includes(opts.ahead) ? opts.ahead : 0;
+  const style = Object.fromEntries(scriptStyle(opts).map((kv) => kv.split('=')));
+  const fields = (name, font, size, s) => [name, font, size, s.PrimaryColour, '&H000000FF&', s.OutlineColour, s.BackColour,
+    0, 0, 0, 0, 100, 100, 0, 0, s.BorderStyle, s.Outline, s.Shadow, s.Alignment, s.MarginL, s.MarginR, s.MarginV, 1].join(',');
+  // The corner as the burnt-in timecode at the top left: a twenty-fourth of the height, on a box.
+  const corner = { PrimaryColour: '&H00FFFFFF&', OutlineColour: '&H55000000&', BackColour: '&HFF000000&', BorderStyle: 3, Outline: 2,
+    Shadow: 0, Alignment: 9, MarginL: 4, MarginR: 6, MarginV: 6 };
+  const out = ['[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 384', 'PlayResY: 288', 'ScaledBorderAndShadow: yes', 'WrapStyle: 0', '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    `Style: ${fields('Script', 'DejaVu Sans', style.FontSize, style)}`,
+    `Style: ${fields('Next', 'DejaVu Sans Mono', 12, corner)}`, '',
+    '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'];
+  const line = (from, to, name, text) => {
+    if (assTime(to) !== assTime(from) && to > from) out.push(`Dialogue: 0,${assTime(from)},${assTime(to)},${name},,0,0,0,,${text}`);
+  };
+  const sorted = blocks.filter((b) => String(b.text).trim()).slice().sort((a, b) => a.start - b.start);
+  sorted.forEach((b, i) => {
+    const prev = sorted[i - 1];
+    if (subs) {
+      if (lead) line(Math.max(0, b.start - LEAD, prev ? prev.end : 0), b.start, 'Script', FADED + assText(b.text));
+      line(b.start, b.end, 'Script', assText(b.text));
+    }
+    if (ahead) {
+      const from = prev ? Math.max(prev.start, Math.min(prev.end, b.start - ahead)) : 0;
+      const next = `Next ${fmtTC(b.start, fps)}`;
+      line(from, Math.min(b.start, Math.max(from, b.start - ahead)), 'Next', next);
+      for (let k = ahead; k >= 1; k--) line(Math.max(from, b.start - k), b.start - k + 1, 'Next', `${next} · ${k}`);
+    }
+  });
+  return out.join('\n') + '\n';
+}
+
 // The sound in stereo, as the server makes it (see ffmpeg/server.py). opts.crf: 26 for a
 // narrator's smaller copy, with nothing burnt in; 20 otherwise.
 export function burnCommand({ video, srt, out, opts, rate, track = 0 }) {

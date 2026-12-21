@@ -75,7 +75,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -8942,13 +8942,16 @@ $('dawGo').addEventListener('click', () => {
 
 // Video with subtitles: the script and the timecode burnt into a copy of the video, by
 // ffmpeg in Docker (see ffmpeg/server.py). Without it, the script and a command to run.
-const BURN_DEFAULTS = { subs: true, timecode: true, height: 720 };
+// heads: the heads-up, the script early and the next block (see LEAD in ffcmd.js); ahead:
+// its countdown's seconds.
+const BURN_DEFAULTS = { subs: true, timecode: true, height: 720, heads: false, ahead: 3 };
 let burnOpts = (() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('scribecue.burn') || '{}') || {}; } catch {}
   const o = { ...BURN_DEFAULTS };
-  for (const k of ['subs', 'timecode']) if (typeof saved[k] === 'boolean') o[k] = saved[k];
+  for (const k of ['subs', 'timecode', 'heads']) if (typeof saved[k] === 'boolean') o[k] = saved[k];
   if (BURN_HEIGHTS.includes(saved.height)) o.height = saved.height;
+  if (AHEADS.includes(saved.ahead)) o.ahead = saved.ahead;
   return o;
 })();
 let burnStopped = false;
@@ -8956,6 +8959,9 @@ const burnBar = $('burnBar'), burnStatus = $('burnStatus'), burnGo = $('burnGo')
 function showBurn() {
   $('burnSubs').setAttribute('aria-pressed', String(!!burnOpts.subs));
   $('burnTc').setAttribute('aria-pressed', String(!!burnOpts.timecode));
+  $('burnHeads').setAttribute('aria-pressed', String(!!burnOpts.heads));
+  $('burnAhead').hidden = !burnOpts.heads;
+  for (const b of $('burnAhead').querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.ahead === burnOpts.ahead));
   // Only resolutions that make this video smaller. The choice is kept for the next video.
   const fits = burnHeights(video.videoHeight), height = burnHeight(burnOpts.height, video.videoHeight);
   for (const b of $('burnHeight').querySelectorAll('button')) {
@@ -8970,7 +8976,12 @@ function showBurn() {
     ? 'outlined' : `on a ${name('subBg')} background`}, at the ${look.subPos}. Change it in Settings, under Appearance.` : '';
 }
 const burnLook = () => { const s = shownAppearance(look); return { size: s.subSize, bg: s.subBg, pos: s.subPos }; };
-const burnJob = () => ({ ...burnOpts, height: burnHeight(burnOpts.height, video.videoHeight), ...burnLook() });
+// What the server is sent: lead and ahead only when on, so an older one still takes the rest.
+function burnJob() {
+  const { subs, timecode, heads, ahead } = burnOpts;
+  return { subs, timecode, height: burnHeight(burnOpts.height, video.videoHeight), ...burnLook(),
+    ...(heads ? { ahead, ...(subs ? { lead: true } : {}) } : {}) };
+}
 function setBurn(k, v) {
   burnOpts = { ...burnOpts, [k]: v };
   try { localStorage.setItem('scribecue.burn', JSON.stringify(burnOpts)); } catch {}
@@ -8978,13 +8989,18 @@ function setBurn(k, v) {
 }
 $('burnSubs').addEventListener('click', () => setBurn('subs', !burnOpts.subs));
 $('burnTc').addEventListener('click', () => setBurn('timecode', !burnOpts.timecode));
+$('burnHeads').addEventListener('click', () => setBurn('heads', !burnOpts.heads));
+$('burnAhead').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBurn('ahead', +b.dataset.ahead); });
 $('burnHeight').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBurn('height', +b.dataset.height); });
-// Whether ffmpeg in Docker can burn in: an older image has no fonts for it.
-async function ffmpegBurns() {
+// Whether ffmpeg in Docker can burn in: an older image has no fonts for it. 'old' when it
+// can, but not the heads-up that's chosen.
+async function ffmpegBurns(job) {
   if (HOSTED) return null;
   try {
     const r = await fetch('ffmpeg/status', { cache: 'no-store' });
-    return r.ok ? !!(await r.json()).burn : null;
+    if (!r.ok) return null;
+    const status = await r.json();
+    return !status.burn ? false : job && needsASS(job) && !status.ahead ? 'old' : true;
   } catch { return null; }
 }
 // Whether ffmpeg in Docker makes a narrator's smaller copy: true, false (none), or 'old',
@@ -9020,9 +9036,10 @@ burnGo.addEventListener('click', () => { act('Make video with burned-in text'); 
 async function makeBurn() {
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(burnStatus, 'Open the programme’s video first.');
-  if (!burnOpts.subs && !burnOpts.timecode) return report(burnStatus, 'Choose the script, the timecode or both.');
+  if (!burnOpts.subs && !burnOpts.timecode && !burnOpts.heads) return report(burnStatus, 'Choose the script, the timecode or the heads-up.');
   if (ffJob) return report(burnStatus, 'Wait for ffmpeg to finish the other file first.');
-  const srt = toSRT(dawBlocks()), base = baseName(), name = `${base} - subtitles`;
+  const job = burnJob(), ass = needsASS(job), base = baseName(), name = `${base} - subtitles`;
+  const srt = ass ? burnASS(dawBlocks(), job, S.fps) : toSRT(dawBlocks());
   const ext = file.name.split('.').pop().toLowerCase();
   burnStopped = false;
   busy(burnGo, burnBar, true);
@@ -9030,17 +9047,19 @@ async function makeBurn() {
   $('burnCmds').hidden = true;
   const show = (f, text) => { if (burnStopped) throw stopped(); burnBar.value = f; burnStatus.textContent = text; };
   try {
-    if (!(await ffmpegBurns())) {
-      const srtName = `${plainName(base)} - script.srt`;
+    const can = await ffmpegBurns(job);
+    if (can === 'old') throw new Error('ffmpeg in Docker needs updating for the heads-up: run docker compose up -d --build');
+    if (!can) {
+      const srtName = `${plainName(base)} - script.${ass ? 'ass' : 'srt'}`;
       saveBlob(new Blob([srt], { type: 'text/plain;charset=utf-8' }), srtName);
-      $('burnCmd').textContent = burnCommand({ video: file.name, srt: srtName, out: `${name}.mp4`, opts: burnJob(), rate: ffRate(S.fps), track: S.track });
+      $('burnCmd').textContent = burnCommand({ video: file.name, srt: srtName, out: `${name}.mp4`, opts: job, rate: ffRate(S.fps), track: S.track });
       $('burnCmds').hidden = false;
       return report(burnStatus, `Saved ${srtName}.`);
     }
     if (!FF_VIDEOS.includes(ext)) throw new Error(`ffmpeg can make it from an MP4, MOV, MKV or WebM video, not a .${ext} file`);
-    const { id } = await ffCall('POST', 'jobs', { burn: burnJob(), video: ext, track: S.track || 0, name });
+    const { id } = await ffCall('POST', 'jobs', { burn: job, video: ext, track: S.track || 0, name });
     ffJob = id;
-    if (burnOpts.subs) await ffPut(`jobs/${id}/subs`, new Blob([srt], { type: 'text/plain' }), () => {});
+    if (needsSubs(job)) await ffPut(`jobs/${id}/subs`, new Blob([srt], { type: 'text/plain' }), () => {});
     const gb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
     await ffPut(`jobs/${id}/video`, file, (f) => show(0.2 * f, `Sending to ffmpeg: ${gb(f * file.size)} of ${gb(file.size)}`));
     await ffResult(id, (f) => show(0.2 + 0.8 * f, `Making the video: ${Math.round(f * 100)}%`));
