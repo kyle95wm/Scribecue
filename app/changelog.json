@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.156.1",
+    "date": "2026-12-20",
+    "notes": "## Fixed\n\n- A project could open with the voice from the last project you worked on, instead of its own. It now keeps its own voice, base speed and Skip notes.\n- If one of your projects already shows the wrong voice, set the right one again. It stays from then on.\n- Autosave could, rarely, save a project you'd just opened into the previous project's file. That can't happen now."
+  },
+  {
     "version": "0.156.0",
     "date": "2026-12-20",
     "notes": "## Characters for AI help\n\n- Does the AI mix people up? Give it a picture of each main character. In AI help's **Notes**, click **Add a character**, or press Shift+P.\n- Drag a box round the person on the paused video, then type their name, and who they are if it helps.\n- Add a second picture with **+**, such as in other clothes.\n- The pictures go with every draft and message. They're saved with the project and carried to the next episode, but left out of QC packages and share links.\n\n## A heads-up for narrators\n\n- **Video with subtitles** has a **Heads-up** switch. Each block shows faded up to 3 seconds before it starts.\n- With it on, the top right shows when the next block starts, with a 3 or 5 second countdown. Back-to-back blocks get their countdown too.\n- In Record, a take's lead-in now shows the block faded, and counts down to it in the top right, such as **Block 12 · 3**.\n- To turn that off, open Settings, then Appearance, and turn off **Heads-up**."
