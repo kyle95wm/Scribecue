@@ -1,7 +1,7 @@
 # AI help
 
-An AI model can draft a block from stills of the video, draft a whole script, or answer
-questions about a scene.
+An AI model can draft a block from stills of the video, draft a whole script, answer
+questions about the script, or suggest changes to it.
 
 **AI can't write audio description on its own yet.** It misreads scenes, misses what
 matters, and sometimes describes things that aren't there. Treat every draft as a
@@ -10,6 +10,7 @@ starting point. You're still the describer.
 ## Contents
 
 - [What it does](#what-it-does)
+  - [Chat](#chat)
 - [Drafting the whole script](#drafting-the-whole-script)
   - [Pace](#pace)
   - [Scene summaries](#scene-summaries)
@@ -42,8 +43,7 @@ out beside the video.
   draft in the block, and **Try again** asks for another.
 - **Pace:** a draft that needs a little more room may be read faster, as
   [below](#pace). Its button then shows the speed, such as **Use for block #4 at +12%**.
-- **Chat:** ask about the scene, such as "what's on the sign behind her?". Tick **Send the
-  frame at the playhead** so it sees the frame you're on.
+- **Chat:** ask about the scene or the whole script, or ask for changes. See [Chat](#chat).
 - **Notes:** tell the AI what the frames can't show, such as who's who. Every draft and
   message includes them, and they're saved with the project. **Scenes**, under the notes,
   holds [scene summaries](#scene-summaries).
@@ -57,10 +57,31 @@ out beside the video.
   them. Where they disagree with a project's notes, the project's notes win.
 - **Spelling:** AI help writes American, British or Canadian English, with its spelling and
   words, as chosen under **Spelling** in Settings, under Editing.
-- **New chat** starts again.
 - **Check with AI:** in the [spelling and grammar check](GETTING-STARTED.md#checking-spelling-and-grammar).
   It suggests fixes for mistakes the offline check misses, and for clear breaks of style,
   such as "we see" or the past tense. Nothing changes until you choose a fix.
+
+### Chat
+
+Type in the box at the bottom of the drawer, and press Enter.
+
+| Ask, for example | What happens |
+|---|---|
+| "What's on the sign behind her?" | Tick **Send the frame at the playhead** so it sees the frame you're on. |
+| "What happens between 12:30 and 12:45?" | It looks at 6 stills from that stretch. |
+| "Is Mara named the same way everywhere?" | It reads the whole script and the dialogue. |
+| "Make the blocks in this scene shorter." | It suggests new words for those blocks. |
+
+- It sees the selected block and the blocks around it. It asks Scribecue for more of the
+  script, or for stills, when the question needs them. The drawer says what was sent.
+- Suggested changes show each block's words now and the new ones, with how long they take to
+  read. Click **Apply** or **Skip**, or **Apply all**.
+- Nothing changes until you apply it. `Ctrl/Cmd+Z` takes back each Apply, or a whole Apply
+  all.
+- A block you've changed since the suggestion is left alone.
+- Times and block numbers in a reply are links. Click one to go there.
+- With Ollama, a long script is cut short to fit the model. Ask about part of it instead.
+- **New chat** starts again.
 
 ## Drafting the whole script
 
@@ -427,6 +448,8 @@ A picture of each main character helps the AI keep track of who's who.
 - With an online provider, each message or draft sends the frames it uses, the selected
   block and those around it, and your notes, to that provider only, under its terms.
   Scribecue's own server never sees them.
+- In the chat, the AI can also ask for more of the script, with its subtitles, or for stills
+  from a stretch of the video. The drawer says each time what was sent.
 - **Summarise scenes** sends 8 stills from each scene, its subtitles and the summaries
   before it. Drafts and chat then send their scene's summary too.
 - **Find dialogue with OpenAI** sends the programme's audio to OpenAI.
@@ -458,6 +481,7 @@ provider's dashboard shows the real figures.
 - **Draft the script** makes one draft per gap, so a whole film costs a few hundred drafts.
 - **Scene summaries** add about 50 requests for a two-hour film.
 - **Chats** cost more as they grow, though only the latest messages resend their frames.
+  A question about the whole script of a film costs about as much as **Check with AI**.
 - **Characters** add a little to every request: each picture costs about as much as a few
   lines of text.
 - **Check with AI** sends the whole script, so a long script costs more than a draft.

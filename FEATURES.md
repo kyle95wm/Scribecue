@@ -98,6 +98,7 @@ See [Exporting](Guides/GETTING-STARTED.md#exporting) and [Mixing](Guides/MIXING.
 | AI providers, with your own key | ✓ | ✓ |
 | **Ollama app on your computer** | ✓ Once `OLLAMA_ORIGINS` allows the web version | ✓ Nothing extra |
 | **Ollama in a container** | No | `ollama` container |
+| Chat about the script, with changes to apply | ✓ | ✓ |
 | Draft the whole script | ✓ | ✓ |
 | Review the script, as comments | ✓ | ✓ |
 | Look up the cast with TMDB | ✓ | ✓ |

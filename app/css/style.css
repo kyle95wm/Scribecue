@@ -1692,11 +1692,22 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .aimsg.assistant { background: var(--panel2); border: 1px solid var(--line); }
 .aimsg.note { color: var(--dim); font-size: 12px; background: none; padding: 0 2px; }
 .aimsg.error { color: var(--bad); border: 1px solid var(--bad); }
-.aimsg .frames { display: flex; gap: 4px; margin-bottom: 6px; }
+.aimsg .frames { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .aimsg .frames img { height: 44px; border-radius: 3px; }
 .aimsg .acts { display: flex; gap: 6px; margin-top: 8px; white-space: normal; }
 .aimsg.draft { border-color: var(--accent); }
 .aimsg .tag { display: block; font: 11px var(--mono); color: var(--accent); margin-bottom: 4px; }
+.aimsg .ailink { font: inherit; font-family: var(--mono); font-size: 0.92em; }
+.aiedits { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; white-space: normal; user-select: none; cursor: default; }
+.aiedit { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.aiedit.done { opacity: 0.7; }
+.aiedithead { display: flex; gap: 8px; align-items: baseline; }
+.aiedithead .dim { margin-left: auto; }
+.ailen { font: 11px var(--mono); color: var(--dim); }
+.ailen.long { color: var(--warn); }
+.aiwas { color: var(--dim); text-decoration: line-through; margin-top: 2px; user-select: text; cursor: text; }
+.ainow { margin-top: 2px; user-select: text; cursor: text; }
+.aiedits > .acts { margin-top: 0; }
 .aicompose { padding: 8px 10px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .aicompose textarea { font: 14px/1.4 var(--sans); }
 .airow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -10785,6 +10785,20 @@ initAi({
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 400);
   },
+  // New words for blocks, suggested in the chat, as one step to undo: [{ id, text }].
+  applyEdits(list) {
+    if (qc()) return 0;
+    const found = list.map(({ id, text }) => [S.cues[idx(id)], text]).filter(([c]) => c);
+    if (!found.length) { toast('Those blocks aren’t there any more'); return 0; }
+    pushUndo();
+    for (const [c, text] of found) { c.text = text; adapt(c); }
+    changed();
+    if (found.length === 1) select(found[0][0].id, { seek: false });
+    const what = found.length === 1 ? `Block #${idx(found[0][0].id) + 1} changed` : `${found.length} blocks changed`;
+    toast(`${what} — ${IS_MAC ? '⌘' : 'Ctrl+'}Z to undo`);
+    return found.length;
+  },
+  select: (id) => select(id),
   // speed: the faster one the draft needs to fit, set as if picked by hand.
   apply(id, text, speed = null) {
     if (qc()) return false;

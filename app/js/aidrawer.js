@@ -16,6 +16,7 @@ import {
 } from './aiscript.js';
 import { cleanCharacters, sendable, newCharacterId, MAX_PICS, MANY, MAX_CHARACTERS } from './characters.js';
 import { pickFromVideo } from './charpick.js';
+import { CHAT_TOOLS, MAX_ASKS, LOOK_STILLS, SCRIPT_ROOM, SCRIPT_ROOM_LOCAL, readChatReply, scriptText, projectSize, askLabel, linkPieces, resolveEdits } from './aichat.js';
 import { REVIEW_SYSTEM, REVIEW_AUTHOR, reviewBlocks, reviewBatches, reviewEstimate, reviewEstimateText, reviewPrompt, readReview, reviewText } from './aireview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +62,7 @@ let hooks = {
   canListen: () => false, setUpListening: () => {}, listen: async () => '',
   scenes: () => [], setScenes: () => {}, dialogueGaps: () => [], seek: () => {}, language: () => 'en-us',
   runReview: async () => null, addReviewComments: () => 0, openComments: () => {},
+  applyEdits: () => 0, select: () => {},
 };
 let chat = []; // the conversation, as ai.js messages
 let running = null; // AbortController of the request under way
@@ -178,14 +180,17 @@ function busy(on) {
 
 // Sends the conversation so far plus this message; shows the reply as it arrives. draft: { id, n } of the
 // block it's for, which adds buttons to use the reply. Returns the reply, or nothing if it failed.
-async function send(msg, shown, frames, draft = null) {
+// chat: a message typed in the chat, whose reply may ask for more of the project or
+// suggest edits. asks: how many times this question has asked for more already.
+async function send(msg, shown, frames, draft = null, { chat: chatting = false, asks = 0, as = 'user' } = {}) {
   if (!ready()) { openAiSettings(); return note('Connect a provider first, in Settings, under AI help.'); }
   if (running) return;
   if (unreachable()) return renderOffline();
-  bubble('user', shown, frames);
+  bubble(as, shown, frames);
   const turn = { role: 'user', text: msg, images: frames.map(({ data, at }) => ({ data, at })) };
   const provider = ai.provider, model = ai.models[provider];
-  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system: instructions(), messages: recentFrames([...chat, turn]), characters: hooks.characters() });
+  const system = chatting ? instructions(`${SYSTEM}\n\n${CHAT_TOOLS}`) : instructions();
+  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system, messages: recentFrames([...chat, turn]), characters: hooks.characters() });
   const out = bubble(`assistant${draft ? ' draft' : ''}`);
   const tag = document.createElement('span');
   tag.className = 'tag';
@@ -205,6 +210,7 @@ async function send(msg, shown, frames, draft = null) {
       return;
     }
     chat.push(turn, { role: 'assistant', text: reply.text, ...(reply.raw ? { raw: reply.raw } : {}) });
+    if (chatting) { followUp = chatReply(out, body, reply.text, asks); return reply.text; }
     const text = unquote(reply.text);
     if (draft && text) addDraftButtons(out, draft, text);
     return text;
@@ -217,6 +223,168 @@ async function send(msg, shown, frames, draft = null) {
     running = null;
     busy(false);
   }
+}
+// What the AI asked for, answered once the request that asked has finished.
+let followUp = null;
+async function sendChatTurn(msg, shown, frames, opts) {
+  followUp = null;
+  const r = await send(msg, shown, frames, null, { ...opts, chat: true });
+  const next = followUp;
+  followUp = null;
+  if (next) await next();
+  return r;
+}
+
+// A chat reply, once it's all here: its words with times and blocks as links, its edits
+// with Apply buttons, and what it asked for. Returns a function that sends what it asked
+// for, or null.
+function chatReply(out, body, reply, asks) {
+  const { asks: wanted, edits, text } = readChatReply(reply);
+  body.remove();
+  out.append(linked(text));
+  if (edits.length) addEditCards(out, resolveEdits(edits, hooks.cues()));
+  if (!wanted.length) return null;
+  if (!text && !edits.length) out.remove();
+  if (asks >= MAX_ASKS) { note('The AI kept asking for more. Ask a narrower question, or a stretch of the video.'); return null; }
+  return () => answerAsks(wanted, asks + 1);
+}
+
+// Sends what the AI asked for: the script between two times, or stills from them.
+async function answerAsks(wanted, asks) {
+  const cues = hooks.cues(), lines = hooks.dialogueLines(), dur = hooks.duration() || Infinity;
+  const room = PROVIDERS[ai.provider]?.local ? SCRIPT_ROOM_LOCAL : SCRIPT_ROOM;
+  const cps = tts.cps[chosenVoice()] || DEFAULT_CPS;
+  const parts = [], shown = [];
+  let frames = [];
+  for (const a of wanted.slice(0, 3)) {
+    if (a.kind === 'script') {
+      const s = scriptText(cues, lines, a.from, a.to, room, cps);
+      parts.push(s.text);
+      shown.push(askLabel(a, s.blocks, s.cut));
+    } else {
+      const to = Math.min(a.to, dur);
+      try {
+        const got = await grabFrames(framesFor(a.from, to > a.from ? to : a.from + 1, LOOK_STILLS), 512);
+        frames = frames.concat(got);
+        parts.push(got.length ? `Stills from ${clock(a.from)} to ${clock(to)}, at ${got.map((f) => clock(f.at)).join(', ')}.` : `There's no video to take stills from.`);
+      } catch (e) { parts.push(`The stills couldn't be taken: ${e.message}.`); }
+      shown.push(askLabel(a));
+    }
+  }
+  parts.push(asks >= MAX_ASKS ? "That's all you can ask for this time. Now answer the writer with what you have." : "Now answer the writer's question.");
+  return sendChatTurn(parts.join('\n\n'), shown.join(' · '), frames, { asks, as: 'note' });
+}
+
+// Text with its times and block numbers as links: a time goes there, a block selects it.
+function linked(text) {
+  const f = document.createDocumentFragment();
+  for (const p of linkPieces(text)) {
+    if (p.at == null && p.n == null) { f.append(p.text); continue; }
+    const b = document.createElement('button');
+    b.className = 'link ailink';
+    b.textContent = p.text;
+    if (p.at != null) {
+      b.dataset.tip = 'Go to this time';
+      b.addEventListener('click', () => hooks.seek(p.at));
+    } else {
+      b.dataset.tip = `Select block #${p.n}`;
+      b.addEventListener('click', () => { const c = hooks.cues()[p.n - 1]; if (c) hooks.select(c.id); else hooks.toast(`There's no block #${p.n}`); });
+    }
+    f.append(b);
+  }
+  return f;
+}
+
+// The edits a reply suggests: each block's words now and the new ones, with Apply and
+// Skip, and Apply all. Each Apply is one step to undo; so is Apply all.
+function addEditCards(out, edits) {
+  const box = document.createElement('div');
+  box.className = 'aiedits';
+  const open = [];
+  const settle = (row, label) => {
+    row.classList.add('done');
+    row.querySelector('.acts')?.remove();
+    const s = document.createElement('span');
+    s.className = 'dim small';
+    s.textContent = label;
+    row.querySelector('.aiedithead').append(s);
+  };
+  for (const e of edits) {
+    const row = document.createElement('div');
+    row.className = 'aiedit';
+    const head = document.createElement('div');
+    head.className = 'aiedithead';
+    const n = document.createElement('button');
+    n.className = 'link ailink';
+    n.textContent = `#${e.n}`;
+    n.dataset.tip = `Select block #${e.n}`;
+    n.addEventListener('click', () => (e.id ? hooks.select(e.id) : hooks.toast(`There's no block #${e.n}`)));
+    head.append(n);
+    const c = e.id ? hooks.cues().find((x) => x.id === e.id) : null;
+    if (c) {
+      const secs = c.end - c.start, said = readTime(e.text, tts.cps[chosenVoice()] || DEFAULT_CPS, atBase(c.speed ?? 1, tts.base));
+      const len = document.createElement('span');
+      len.className = `ailen${said > secs * 1.05 ? ' long' : ''}`;
+      len.textContent = `${said.toFixed(1)} s / ${secs.toFixed(1)} s`;
+      len.dataset.tip = said > secs * 1.05 ? 'Probably too long to read in the block' : 'About how long it takes to read, and the block’s length';
+      head.append(len);
+    }
+    row.append(head);
+    if (!e.missing) {
+      const was = document.createElement('div');
+      was.className = 'aiwas';
+      was.textContent = e.before.trim() || '(empty)';
+      row.append(was);
+    }
+    const now = document.createElement('div');
+    now.className = 'ainow';
+    now.textContent = e.text;
+    row.append(now);
+    box.append(row);
+    if (e.missing) { settle(row, 'No such block'); continue; }
+    if (e.same) { settle(row, 'Already says this'); continue; }
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const use = document.createElement('button');
+    use.className = 'hl';
+    use.textContent = 'Apply';
+    const skip = document.createElement('button');
+    skip.textContent = 'Skip';
+    acts.append(use, skip);
+    row.append(acts);
+    const item = { e, row };
+    open.push(item);
+    use.addEventListener('click', () => apply([item]));
+    skip.addEventListener('click', () => { drop(item); settle(row, 'Skipped'); renderAll(); });
+  }
+  const drop = (it) => { const k = open.indexOf(it); if (k >= 0) open.splice(k, 1); };
+  // Words changed since the suggestion are left alone.
+  function apply(items) {
+    const ok = [];
+    for (const it of items) {
+      const c = hooks.cues().find((x) => x.id === it.e.id);
+      if (c && c.text === it.e.before) { ok.push(it); continue; }
+      drop(it);
+      settle(it.row, c ? 'Changed since: not applied' : 'Block removed');
+    }
+    if (ok.length && hooks.applyEdits(ok.map(({ e }) => ({ id: e.id, text: e.text })))) {
+      ok.forEach((it) => { drop(it); settle(it.row, 'Applied ✓'); });
+    }
+    renderAll();
+  }
+  const all = document.createElement('div');
+  all.className = 'acts';
+  const allBtn = document.createElement('button');
+  allBtn.className = 'hl';
+  allBtn.addEventListener('click', () => apply(open.slice()));
+  all.append(allBtn);
+  function renderAll() {
+    all.hidden = open.length < 2;
+    allBtn.textContent = `Apply all ${open.length}`;
+  }
+  renderAll();
+  box.append(all);
+  out.append(box);
 }
 
 function addDraftButtons(out, draft, text) {
@@ -284,7 +452,7 @@ async function sendChat() {
     try { frames = await grabFrames([hooks.playhead()]); } catch (e) { note(`No frame: ${e.message}.`); }
   }
   const ctx = chatContext(hooks.cues(), hooks.selIndex(), hooks.playhead(), sceneContext(hooks.scenes(), hooks.playhead()));
-  await send(`${ctx}\n\n${text}`, text, frames);
+  await sendChatTurn(`${projectSize(hooks.cues(), hooks.duration())} ${ctx}\n\n${text}`, text, frames);
 }
 
 // ---- drafting the whole script
@@ -965,7 +1133,7 @@ export function toggleAi(open = $('aiDrawer').hidden, focus = true) {
   if (!open) { document.activeElement?.blur(); return; }
   renderWho();
   if (!ready()) note('To start, connect an AI provider: click Settings, above. Scribecue sends it nothing until you send a message or ask for a draft.');
-  if (!$('aiLog').childElementCount) note('Ask about the scene, or select a block and click Draft this block. Drafts appear here for you to use, change or try again; nothing changes until you choose.');
+  if (!$('aiLog').childElementCount) note('Ask about the scene or the whole script, or ask for changes to blocks. Select a block and click Draft this block for a draft. Nothing changes until you choose.');
   if (focus) setTimeout(() => (ready() ? $('aiInput') : $('aiSettings')).focus(), 50);
 }
 
