@@ -1,7 +1,7 @@
 import './syncstart.js'; // first: uses settings that came from Google Drive, before anything reads them
 import { startNewProject } from './newproject.js';
 import { createQcPlayer } from './qcplayer.js';
-import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectReading, qcReadsAhead, reviewAudioKey } from './qc.js';
+import { REVIEW_EXT, isReview, openReview, resaveReview, liveBlock, reviewAllowsEdits, reviewReading, playbackReading, rewriteSpec, readingVoiceChanged, appendRewrite, previousReading, storedReview, voiceReport, openingMode, withProjectReading, projectReadingOf, qcReadsAhead, reviewAudioKey } from './qc.js';
 import { reviewedRewrite, speechKey, rereads, canReread, bundledFor, keyName } from './qcspeech.js';
 import { offerLiveVoices, initQc, refreshQc, openQcPlayback, openQcExport } from './qcdrawer.js';
 import { cleanComments, commentsAllowed, newCommentId } from './comments.js';
@@ -798,7 +798,17 @@ function shareVoice() {
 }
 function noteProjectReading() {
   if (!shared) return;
-  if (myShare?.link === 'owner') { shareVoice(); return; }
+  // The owner opening it again, here or on another computer, reads with the voice it already
+  // has. Sending theirs instead would give everyone the voice of the last project they had
+  // open. Only a project with no voice yet, as when sharing starts, takes theirs.
+  if (myShare?.link === 'owner') {
+    const kept = projectReadingOf(shared);
+    if (!kept) { shareVoice(); return; }
+    useProjectVoice(kept.ttsVoice);
+    useProjectReading({ base: kept.ttsBase, skipNotes: kept.ttsSkipNotes });
+    updateEditor();
+    return;
+  }
   if (voiceLocked()) {
     const owner = { ttsVoice: shared.voice(), ttsBase: shared.base(), ttsSkipNotes: shared.skipNotes() };
     if (owner.ttsVoice) useProjectVoice(owner.ttsVoice);
