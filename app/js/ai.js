@@ -193,6 +193,14 @@ export function recentFrames(messages, keep = 2) {
   }).reverse();
 }
 
+// Ollama's room for the words of a request, in tokens: 8,192, or more for a long chat,
+// in steps of 4,096 so the model isn't reloaded for every message.
+export function ollamaContext(system, messages) {
+  const chars = system.length + messages.reduce((n, m) => n + (m.text?.length || 0), 0);
+  const need = Math.ceil(chars / 3) + 4096 + 300 * messages.reduce((n, m) => n + (m.images?.length || 0), 0);
+  return Math.max(8192, Math.ceil(need / 4096) * 4096);
+}
+
 // messages: [{ role: 'user' | 'assistant', text, images: [{ data (base64 JPEG), at }], raw }]
 // raw is Claude's own content for an assistant turn, sent back unchanged.
 // characters: the project's characters (characters.js). Their pictures go at the start of
@@ -268,7 +276,8 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
         // Room for several frames and the script around a block. Ollama's default can be
         // smaller, and it quietly drops the start of anything that doesn't fit.
         // Each character's picture needs room too.
-        options: { num_ctx: 8192 + ollamaRoom(refs.length) },
+        // A chat that's been sent the script needs more: about 3 characters a token.
+        options: { num_ctx: ollamaContext(system, messages) + ollamaRoom(refs.length) },
         messages: [{ role: 'system', content: system }, ...messages.map((m) => {
           // Ollama takes a message's pictures apart from its words, so they're numbered.
           const r = refsOf(m), images = [...r.map((x) => x.data), ...(m.images || []).map((im) => im.data)];
