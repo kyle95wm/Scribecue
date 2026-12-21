@@ -290,7 +290,8 @@ speech settings. The container takes about 240 MB.
 
 ffmpeg also makes a [video with subtitles](GETTING-STARTED.md#exporting): the script and the
 timecode burnt into a copy of the video. If ffmpeg was set up before this came in, run
-`docker compose up -d --build` again first, for the fonts it needs.
+`docker compose up -d --build` again first, for the fonts it needs. Do the same if it says
+it needs updating for the heads-up.
 
 ffmpeg also makes [copies a browser can play](GETTING-STARTED.md#if-a-video-wont-play),
 for browsers without H.264 or AAC. When only the sound won't play, it changes just the

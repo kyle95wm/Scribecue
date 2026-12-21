@@ -151,3 +151,78 @@ test('an ffmpeg built before the narrator’s copy is told apart from none', () 
   assert.equal(narratorCopyFrom({ ffmpeg: '6.1.1', burn: false }), false, 'no font for burning');
   assert.equal(narratorCopyFrom(null), false);
 });
+
+import { burnASS, assText, needsASS, needsSubs, scriptStyle } from '../app/js/ffcmd.js';
+
+const LOOK = { size: 'm', bg: 'none', pos: 'bottom' };
+const events = (ass, style) => ass.split('\n').filter((l) => l.startsWith(`Dialogue: 0,`) && l.includes(`,${style},`))
+  .map((l) => { const [, from, to, , , , , , , ...text] = l.split(','); return [from, to, text.join(',')]; });
+
+test('heads-up: only the early script or the countdown needs an ASS file', () => {
+  assert.equal(needsASS({ subs: true }), false);
+  assert.equal(needsASS({ subs: true, lead: true }), true);
+  assert.equal(needsASS({ subs: false, lead: true }), false, 'no script, nothing early');
+  assert.equal(needsASS({ ahead: 3 }), true);
+  assert.equal(needsASS({ subs: true, ahead: 4 }), false);
+  assert.equal(needsSubs({ ahead: 5 }), true);
+  assert.equal(needsSubs({ timecode: true }), false);
+});
+
+test('heads-up: the burnt-in script is drawn from the ASS file, with no styles forced on it', () => {
+  const vf = burnFilter({ subs: true, lead: true, timecode: true, ...LOOK }, '25/1', 'Film - script.ass');
+  assert.match(vf, /subtitles=filename='Film - script\.ass',format=yuv420p$/);
+  assert.match(burnFilter({ subs: true, ...LOOK }, '25/1', 'x.srt'), /force_style/);
+});
+
+test('heads-up: the script looks as without it, on the same 384 × 288 screen', () => {
+  const ass = burnASS([{ start: 1, end: 2, text: 'A' }], { subs: true, lead: true, size: 'l', bg: 'dark', pos: 'top' });
+  assert.match(ass, /PlayResX: 384\nPlayResY: 288/);
+  const style = ass.split('\n').find((l) => l.startsWith('Style: Script,'));
+  const forced = Object.fromEntries(scriptStyle({ size: 'l', bg: 'dark', pos: 'top' }).map((kv) => kv.split('=')));
+  for (const k of ['FontSize', 'OutlineColour', 'BorderStyle', 'Alignment', 'MarginV']) assert.ok(style.includes(`,${forced[k]},`), k);
+});
+
+test('heads-up: a block shows faded up to 3 s early, but never over the block before it', () => {
+  const ass = burnASS([
+    { start: 10, end: 12, text: 'First' },
+    { start: 13, end: 15, text: 'Close behind' }, // 1 s after: faded for that second
+    { start: 15, end: 16, text: 'Back to back' }, // no gap: no fade
+    { start: 1.5, end: 3, text: 'Near the start' }, // not before 0
+  ], { subs: true, lead: true });
+  assert.deepEqual(events(ass, 'Script'), [
+    ['0:00:00.00', '0:00:01.50', '{\\alpha&H80&}Near the start'],
+    ['0:00:01.50', '0:00:03.00', 'Near the start'],
+    ['0:00:07.00', '0:00:10.00', '{\\alpha&H80&}First'],
+    ['0:00:10.00', '0:00:12.00', 'First'],
+    ['0:00:12.00', '0:00:13.00', '{\\alpha&H80&}Close behind'],
+    ['0:00:13.00', '0:00:15.00', 'Close behind'],
+    ['0:00:15.00', '0:00:16.00', 'Back to back'],
+  ]);
+  assert.equal(events(burnASS([{ start: 5, end: 6, text: 'A' }], { subs: true }), 'Script').length, 1, 'off: no faded copy');
+});
+
+test('heads-up: the next block’s timecode between blocks, then a countdown, even over a block', () => {
+  const ass = burnASS([
+    { start: 2, end: 4, text: 'A' },
+    { start: 12, end: 14, text: 'B' },
+    { start: 14.5, end: 15, text: 'C' }, // half a second after: the countdown starts during B
+  ], { subs: false, ahead: 3 }, 25);
+  assert.deepEqual(events(ass, 'Next'), [
+    ['0:00:00.00', '0:00:01.00', 'Next 00:00:02:00 · 2'],
+    ['0:00:01.00', '0:00:02.00', 'Next 00:00:02:00 · 1'],
+    ['0:00:04.00', '0:00:09.00', 'Next 00:00:12:00'],
+    ['0:00:09.00', '0:00:10.00', 'Next 00:00:12:00 · 3'],
+    ['0:00:10.00', '0:00:11.00', 'Next 00:00:12:00 · 2'],
+    ['0:00:11.00', '0:00:12.00', 'Next 00:00:12:00 · 1'],
+    ['0:00:12.00', '0:00:12.50', 'Next 00:00:14:12 · 3'],
+    ['0:00:12.50', '0:00:13.50', 'Next 00:00:14:12 · 2'],
+    ['0:00:13.50', '0:00:14.50', 'Next 00:00:14:12 · 1'],
+  ]);
+  assert.equal(events(ass, 'Script').length, 0, 'without the script, only the corner');
+  assert.match(burnASS([{ start: 60, end: 61, text: 'A' }], { ahead: 5 }, 30000 / 1001), /Next 00:00:59;28 · 1/, 'drop-frame, as the burnt-in timecode');
+});
+
+test('heads-up: block text keeps italics and line breaks, and can’t be read as ASS codes', () => {
+  assert.equal(assText('He <i>runs</i>\nfast'), 'He {\\i1}runs{\\i0}\\Nfast');
+  assert.equal(assText('{\\pos(0,0)} a\\Nb'), '(\\\u2060pos(0,0)) a\\\u2060Nb');
+});
