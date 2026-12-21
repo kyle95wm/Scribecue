@@ -797,6 +797,16 @@ export function recLead(v) {
 
 export const PREROLL = 0.2;
 
+// The heads-up over the video while a take's lead-in plays: the block counted down to in
+// the top right, and its text faded in the meantime, unless another block is showing.
+// t: the playhead; at: where the reading starts (the block, or the join for a punch-in);
+// block: its index; active: the index of the block showing at t, or -1. null once at is reached.
+export function headsUp(t, { block, at, active = -1 }) {
+  if (!(t < at)) return null;
+  const count = Math.max(1, Math.ceil(at - t - 1e-6));
+  return { label: `Block ${block + 1} · ${count}`, early: active < 0 };
+}
+
 // Sound cues for a take, as video times, so the narrator needn't watch the screen: a pip on
 // each of the last CUE_COUNT seconds before reading starts (at), as far as the video plays
 // first (from); a warning CUE_WARN before the slot ends, when there's time to read before

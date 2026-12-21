@@ -185,10 +185,13 @@ file again to carry on. Recording your own script, pick another mode instead.
 1. Select the block. It opens in the list, locked.
 2. Press Enter or R. Allow the microphone the first time.
 3. The video plays from the lead-in, with the takes before it. Set your gain on the meter while it does.
+   The block shows faded over the video, and the top right counts down to it, such as **Block 12 · 3**.
 4. Read the line when the picture reaches it. The bar shows how much of the slot is left.
 5. Press Enter, R or Space to stop. The take is saved straight away. Esc stops, discards it, and puts the playhead back.
 
 The writer's notes for a block, such as how to say a name, show above its text, in the list and in the open block.
+
+To turn off the faded block and the countdown, open Settings, then Appearance, and turn off **Heads-up**.
 
 | Key | Does |
 |---|---|

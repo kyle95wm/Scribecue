@@ -36,6 +36,7 @@ const SETTINGS = [
   ['rec.lead', 'text', 'Recording'],
   ['rec.hear', 'text', 'Recording'],
   ['rec.video', 'text', 'Recording'],
+  ['rec.heads', 'text', 'Recording'],
   ['recStart', 'text', 'Recording'],
   ['updates', 'text', 'Updates'],
   ['saveNew', 'text', 'Saving'],
