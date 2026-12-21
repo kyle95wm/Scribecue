@@ -583,6 +583,17 @@ export function useProjectVoice(uri) {
   hooks.changed();
   checkVoice();
 }
+// The open project's voice, base speed and Skip notes, from its autosave, as Scribecue
+// starts (cleanReading in project.js). Before the panel is set up, so nothing else is told.
+export function restoreReading(r) {
+  if (!r) return false;
+  const next = { ...(r.voice ? { voice: r.voice } : {}), ...(r.base > 0 ? { base: toBase(r.base) } : {}), ...(typeof r.skipNotes === 'boolean' ? { skipNotes: r.skipNotes } : {}) };
+  if (!Object.keys(next).some((k) => tts[k] !== next[k])) return false;
+  if (next.voice && next.voice !== tts.voice) picked = null;
+  Object.assign(tts, next);
+  save();
+  return true;
+}
 // A review key belongs to its package. It never replaces the reviewer's setting.
 export const reviewGoogleKey = (bundled = '') => googleKey() || bundled || projectKey;
 const langs = () => [...new Set([...(navigator.languages || []), navigator.language || 'en'])];

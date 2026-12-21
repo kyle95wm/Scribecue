@@ -241,6 +241,20 @@ export function cleanRecording(r) {
   };
 }
 
+// The open project's voice, base speed and Skip notes, as kept with its autosave in this
+// browser: { voice?, base?, skipNotes? }, or null. Restoring the autosave brings them back,
+// so the project reads as it was, whatever the Text to speech setting says by then (Drive
+// settings sync and other copies of Scribecue change that setting too).
+export function cleanReading(r) {
+  if (!r || typeof r !== 'object') return null;
+  const out = {
+    ...(typeof r.ttsVoice === 'string' && r.ttsVoice ? { voice: r.ttsVoice.slice(0, 300) } : {}),
+    ...(num(r.ttsBase) && r.ttsBase > 0 ? { base: r.ttsBase } : {}),
+    ...(typeof r.ttsSkipNotes === 'boolean' ? { skipNotes: r.ttsSkipNotes } : {}),
+  };
+  return Object.keys(out).length ? out : null;
+}
+
 // The writer's own recording of the project, in Record mode without a recording file:
 // { id, version, sent, before, start?, grace? } (see nextOwn in recording.js), or null.
 const cleanLines = (a) => (Array.isArray(a) ? a.filter((b) => b && num(b.start) && num(b.end) && typeof b.text === 'string')
