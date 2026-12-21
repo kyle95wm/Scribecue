@@ -291,3 +291,18 @@ test('the owner’s project name reaches others', () => {
   a.setName('x'.repeat(500));
   assert.equal(a.name().length, 200, 'kept to a sensible length');
 });
+
+test('the owner opening a shared project again reads with the voice it already has', async () => {
+  const { projectReadingOf } = await import('../app/js/qc.js');
+  const copy = new SharedProject();
+  assert.equal(projectReadingOf(copy), null, 'no voice yet: the owner sends theirs');
+  copy.setVoice('google:en-US-Neural2-F');
+  assert.deepEqual(projectReadingOf(copy), { ttsVoice: 'google:en-US-Neural2-F', ttsBase: null, ttsSkipNotes: null });
+  copy.setBase(1.1); copy.setSkipNotes(true);
+  assert.deepEqual(projectReadingOf(copy), { ttsVoice: 'google:en-US-Neural2-F', ttsBase: 1.1, ttsSkipNotes: true });
+  // Kept in this browser and opened again, it has the same voice.
+  const again = new SharedProject();
+  for (const d of DOCS) again.apply(d, copy.update(d), 'saved');
+  assert.equal(projectReadingOf(again).ttsVoice, 'google:en-US-Neural2-F');
+  assert.equal(projectReadingOf(null), null);
+});

@@ -43,6 +43,13 @@ export function openingMode(saved, { review = false, missingVoice = false } = {}
   if (saved === 'transcribe') return 'transcribe';
   return saved === 'write' && !missingVoice ? 'write' : 'qc';
 }
+// The voice, base speed and notes setting a shared project already has, from its copy
+// (shared.js): { ttsVoice, ttsBase, ttsSkipNotes }, the last two null if never sent, or null
+// before it has a voice.
+export function projectReadingOf(copy) {
+  const ttsVoice = copy?.voice?.() || '';
+  return ttsVoice ? { ttsVoice, ttsBase: copy.base(), ttsSkipNotes: copy.skipNotes() } : null;
+}
 // QC's reading settings once a shared project's voice, base speed and notes setting arrive
 // from its owner, or null when they already read with them. QC keeps the settings it opened
 // with, and someone who joins to review opens in QC before the owner's arrive: without this,

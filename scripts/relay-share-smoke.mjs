@@ -23,6 +23,8 @@ async function browser(port) {
   const js = async (expression) => { const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }); if (m.result?.exceptionDetails) throw Error(JSON.stringify(m.result.exceptionDetails).slice(0, 500)); return m.result.result.value; };
   const wait = async (expression, what = expression, tries = 160) => { const t0 = performance.now(); for (let i = 0; i < tries; i++) { if (await js(expression).catch(() => false)) { if (process.env.VERBOSE) console.error(`${what}: ${Math.round(performance.now() - t0)} ms`); return; } await sleep(250); } throw Error('Timed out: ' + what); };
   await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true }); await send('Network.setCacheDisabled', { cacheDisabled: true });
+  // A relay other than the local one at :8787 isn't in the page's connect-src.
+  if (process.env.RELAY) { await send('Page.enable'); await send('Page.setBypassCSP', { enabled: true }); }
   await send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const watch = () => js(`window.__errors=[];addEventListener('error',e=>__errors.push(e.message));window.__long=[];new PerformanceObserver(l=>__long.push(...l.getEntries().map(e=>e.duration))).observe({type:'longtask'});true`);
@@ -203,6 +205,15 @@ try {
   await b.js(`import(${ttsJs}).then(m=>{m.tts.on=true;m.setTtsOption('voice','piper:en_US-lessac-medium');return true})`);
   await b.wait(`/Only this shared project’s owner changes its voices/.test(document.getElementById('toast').textContent)`, 'B can’t change it');
   assert.equal(await b.js(`import(${ttsJs}).then(m=>m.tts.voice)`), 'google:en-US-Standard-C');
+  // A comes back with another voice in Settings, as after working on another project: the
+  // shared project keeps its voice, for A and for B.
+  // (setItem is stubbed in these pages, so the setting is written as a property.)
+  await a.js(`(()=>{const t=JSON.parse(localStorage.getItem('scribecue.tts')||'{}');t.voice='kokoro:af_bella';localStorage['scribecue.tts']=JSON.stringify(t);window.__old=true;location.reload();return true})()`);
+  await a.wait(`!window.__old && ${online}`, 'A back after reloading');
+  await a.wait(`import(${ttsJs}).then(m=>m.tts.voice==='google:en-US-Standard-C')`, 'A reads with the project’s voice again');
+  await sleep(1000);
+  assert.equal(await b.js(`import(${ttsJs}).then(m=>m.tts.voice)`), 'google:en-US-Standard-C', 'B keeps the project’s voice');
+  await a.watch();
   await b.open(4);
   assert.equal(await b.js(`document.getElementById('edVoiceWrap').hidden`), true, 'no block voice menu for B');
   await a.open(4);

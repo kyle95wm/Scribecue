@@ -277,6 +277,10 @@ project (a room). See `relay/README.md` to run or deploy it. The rules are in
   reads with it, as with a QC package. Only the owner changes it or a block's own voice.
   Others' Settings show the voice but can't change it, and their block editor has no voice
   menu. A voice that isn't available to them falls back as when opening a project.
+- **The owner opening it again** takes the voice, base speed and Skip notes from `access`
+  (`projectReadingOf`), here or on another computer. Their Settings may still hold the last
+  project's voice, which would otherwise reach everyone. Only a copy with no voice yet, as
+  when sharing starts, takes the owner's Settings.
 - **Base speed and notes:** the owner's base speed and Skip notes go in `access` as `base`
   ("1.15") and `skipNotes` ("1" or "0"), sent with the voice. Others read with them, and their
   Settings show them but can't change them. Missing (from an older owner's copy) leaves
