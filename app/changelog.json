@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.157.0",
+    "date": "2026-12-21",
+    "notes": "## A more useful AI help chat\n\n- Ask about the whole script, not just the block you're on, such as \"Is Mara named the same way everywhere?\". The AI asks Scribecue for the script and its dialogue when it needs them.\n- Ask about a stretch of the video, such as \"What happens between 12:30 and 12:45?\". It looks at 6 stills from it.\n- Ask for changes, such as \"Make the blocks in this scene shorter\". Each suggestion shows the words now and the new ones, with how long they take to read. Click **Apply**, **Skip** or **Apply all**. Ctrl/Cmd+Z takes them back.\n- Times and block numbers in a reply are links. Click one to go there.\n- The drawer says each time what was sent to the AI."
+  },
+  {
     "version": "0.156.2",
     "date": "2026-12-21",
     "notes": "## Fixed\n\n- Opening your own shared project again could switch it to the voice from the last project you had open, for everyone using it. It now keeps its own voice, base speed and Skip notes.\n- If your shared project already shows the wrong voice, set the right one again. Everyone reads with it from then on."
