@@ -26,7 +26,7 @@ import { collaborationJob, retainHistory, makesFiles } from './collaboration.js'
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
 import { cleanCharacters } from './characters.js';
-import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
+import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, cleanReading, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
 import { headsUp, RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
 import { readNote, narrationSound, from24, wav24 } from './bwf.js';
 import { matchTakes } from './takeimport.js';
@@ -73,7 +73,7 @@ import { isExtended, blockToHold, stillHeard, extendedSecs, addedTime, extendedT
 import { initKeys, keyChanges, openKeys, shortcutEntries } from './keys.js';
 import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
-import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, VOICE_LOCKED } from './tts.js';
+import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, restoreReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
 import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
@@ -1543,6 +1543,8 @@ function save() {
       extendedAll: S.extendedAll,
       ttsOff: S.ttsOff,
       reviewId: S.reviewId, qcSettings: S.qcSettings, recording: S.recording, ownRecording: S.ownRec,
+      // The project's voice, base speed and Skip notes: restoring brings them back with it.
+      reading: { ttsVoice: tts.voice, ttsBase: tts.base, ttsSkipNotes: tts.skipNotes },
       cues: S.cues.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard }) => ({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, notes, edited, ai, heard })),
     }));
   } catch { /* storage full or blocked */ }
@@ -1573,6 +1575,7 @@ function loadSaved() {
       S.words = cleanWords(o.words);
       S.recording = cleanRecording(o.recording);
       S.ownRec = cleanOwnRecording(o.ownRecording);
+      restoreReading(cleanReading(o.reading));
       return S.cues.length || S.comments.length || S.bookmarks.length;
     }
   } catch { /* ignore */ }
@@ -7450,12 +7453,14 @@ async function autosave() {
   AUTO.first = 0;
   if (!canAuto() || !h || !S.dirty || (S.reviewId && !S.review)) return showAutosave();
   if (AUTO.held) return; // looking at Drive's copy first; it saves after
-  const gen = S.changeGen;
+  // What to write, taken now: another project opened while this waits must never go into this file.
+  const gen = S.changeGen, data = projectFileData();
   AUTO.saving = true;
   showAutosave();
   try {
     if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted') { AUTO.permission = 'prompt'; return; }
-    await writeFile(h, projectFileData());
+    if (h !== S.handle) return;
+    await writeFile(h, data);
     AUTO.error = '';
     // Only if nothing changed while it was written; otherwise it goes round again.
     if (h === S.handle && gen === S.changeGen) projectSaved(h.name);
