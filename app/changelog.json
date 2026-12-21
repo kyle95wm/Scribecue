@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.156.2",
+    "date": "2026-12-21",
+    "notes": "## Fixed\n\n- Opening your own shared project again could switch it to the voice from the last project you had open, for everyone using it. It now keeps its own voice, base speed and Skip notes.\n- If your shared project already shows the wrong voice, set the right one again. Everyone reads with it from then on."
+  },
+  {
     "version": "0.156.1",
     "date": "2026-12-20",
     "notes": "## Fixed\n\n- A project could open with the voice from the last project you worked on, instead of its own. It now keeps its own voice, base speed and Skip notes.\n- If one of your projects already shows the wrong voice, set the right one again. It stays from then on.\n- Autosave could, rarely, save a project you'd just opened into the previous project's file. That can't happen now."
