@@ -398,6 +398,19 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; }
   text-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 rgb(0 0 0 / 0.5);
 }
 :root[data-sub-pos="top"] .overlay .subtext { top: calc(50 * var(--u)); bottom: auto; }
+/* Record's heads-up (Appearance → Heads-up while recording): the block faded before its
+   lead-in reaches it, and a countdown at the top right, as in a video with subtitles. */
+.overlay .subtext.early span { opacity: 0.5; }
+.overlay .headsup {
+  position: absolute;
+  top: calc(6 * var(--u));
+  right: calc(6 * var(--u));
+  padding: 0.15em 0.4em;
+  font: calc(14 * var(--u)) / 1.2 var(--mono);
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg) 67%, transparent);
+  border-radius: 2px;
+}
 /* Classic (Appearance → Style): the look from before 0.114.0, in the app's own font, sized
    against the window, with a soft glow where there's no background. */
 :root[data-sub-style="classic"] .overlay .subtext {

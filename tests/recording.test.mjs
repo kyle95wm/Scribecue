@@ -1149,3 +1149,21 @@ test('moving to another computer: the steps fit the project, and where the video
     ['Open the project from Google Drive there, click Download the video, and pick Record.', 'Choose where to keep the takes, then click Download takes, under the video.']);
   assert.equal(movingSteps({ name: 'x', own: true, inDrive: true }).length, 3, 'saved already: no first step');
 });
+
+import { headsUp } from '../app/js/recording.js';
+
+test('heads-up: counts down to the block in whole seconds, and goes when the reading starts', () => {
+  assert.deepEqual(headsUp(7, { block: 11, at: 10 }), { label: 'Block 12 · 3', early: true });
+  assert.equal(headsUp(7.01, { block: 11, at: 10 }).label, 'Block 12 · 3');
+  assert.equal(headsUp(8.5, { block: 11, at: 10 }).label, 'Block 12 · 2');
+  assert.equal(headsUp(9.99, { block: 11, at: 10 }).label, 'Block 12 · 1');
+  assert.equal(headsUp(10, { block: 11, at: 10 }), null);
+  assert.equal(headsUp(12, { block: 11, at: 10 }), null);
+  assert.equal(headsUp(5, { block: 0, at: 10 }).label, 'Block 1 · 5', 'a 5 s lead-in');
+});
+
+test('heads-up: the block is faded only while no other block is showing', () => {
+  assert.equal(headsUp(8, { block: 4, at: 10, active: 3 }).early, false, 'the block before is still up');
+  assert.equal(headsUp(8, { block: 4, at: 10, active: -1 }).early, true);
+  assert.equal(headsUp(12, { block: 4, at: 13, active: 4 }).early, false, 'a punch-in: the block is already up');
+});

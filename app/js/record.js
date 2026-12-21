@@ -2088,6 +2088,13 @@ export function initRecord(h) {
     altText: (i) => (rec && h.blocks()[i] ? altText(i) : ''),
     setAltText,
     altWording: (i) => (rec ? altWording(i) : null),
+    // The block a take's lead-in is counting down to, and where its reading starts, until
+    // the video gets there (see headsUp in recording.js). null otherwise.
+    get leadingTo() {
+      if (!cap || (state !== 'lead' && state !== 'rec') || cap.block == null) return null;
+      const at = cap.punch ? cap.punch.at : cap.slot.start;
+      return video.currentTime < at ? { block: cap.block, at } : null;
+    },
     // Block i's slot and its shown take, together, for Zoom to take (Z).
     span(i) {
       const s = sl()[i], t = rec && s && shownFor(i), p = t && placed(t);

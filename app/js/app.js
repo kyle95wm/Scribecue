@@ -27,7 +27,7 @@ import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdr
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
 import { cleanCharacters } from './characters.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
-import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
+import { headsUp, RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
 import { readNote, narrationSound, from24, wav24 } from './bwf.js';
 import { matchTakes } from './takeimport.js';
 import { prepareWords, syncWords, forWhisper } from './wordscheck.js';
@@ -225,6 +225,8 @@ const S = {
   remaining: (() => { try { return localStorage.getItem('scribecue.remaining') === '1'; } catch { return false; } })(),
   // The block's text shows over the video. On unless turned off in this browser.
   videoText: (() => { try { return localStorage.getItem('scribecue.videoText') !== '0'; } catch { return true; } })(),
+  // Record's heads-up while a take's lead-in plays (Settings → Appearance).
+  recHeads: (() => { try { return localStorage.getItem('scribecue.rec.heads') !== '0'; } catch { return true; } })(),
   extendedAll: false, // every block with a reading pauses the video
   ttsOff: false, // text to speech turned off for this project only, when its script was opened
   resumeAfterEdit: false, // hold-to-mark paused playback; closing the editor resumes it
@@ -4149,11 +4151,12 @@ new ResizeObserver(() => { tlDirty = true; }).observe(tl);
 // ---------------------------------------------------------------- overlay / indicators
 
 const esc = (s) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-function renderOverlay(c) {
-  overlay.textContent = '';
+// early: faded, for Record's heads-up.
+function renderOverlay(c, early = false) {
+  overlay.querySelector('.subtext')?.remove();
   if (!c || !c.text) return;
   const line = document.createElement('div'), span = document.createElement('span');
-  line.className = 'subtext';
+  line.className = early ? 'subtext early' : 'subtext';
   line.append(span);
   // With Alt on in Record mode, the narrator reads the alt's wording.
   const text = (S.mode === 'record' && recorder?.altWording(idx(c.id))) || c.text;
@@ -4162,18 +4165,45 @@ function renderOverlay(c) {
   overlay.append(line);
 }
 
+// Record's heads-up in the top right (see headsUp in recording.js): hidden from screen
+// readers, which stay quiet while a take is read.
+let headsEl = null, earlyId = null;
+function showHeadsUp(label) {
+  if (!label) { headsEl?.remove(); headsEl = null; return; }
+  if (!headsEl) {
+    headsEl = document.createElement('div');
+    headsEl.className = 'headsup';
+    headsEl.setAttribute('aria-hidden', 'true');
+    overlay.append(headsEl);
+  }
+  if (headsEl.textContent !== label) headsEl.textContent = label;
+}
+const recLeadingTo = () => (S.mode === 'record' && S.recHeads ? recorder?.leadingTo : null);
+const showRecHeads = () => $('recHeads').setAttribute('aria-pressed', String(S.recHeads));
+showRecHeads();
+function setRecHeads(on) {
+  S.recHeads = on;
+  try { if (on) localStorage.removeItem('scribecue.rec.heads'); else localStorage.setItem('scribecue.rec.heads', '0'); } catch { /* ignore */ }
+  showRecHeads();
+}
+$('recHeads').addEventListener('click', () => setRecHeads(!S.recHeads));
+
 function updateActive(t) {
   // While you hold H to time your own read, the block you're reading stays up, even
   // past its old end, until you let go.
   const a = (hold?.take != null && S.cues[idx(hold.take)]) || cueAt(t);
   const id = a ? a.id : null;
-  if (id === S.activeId) return;
+  const lead = recLeadingTo(), heads = lead && headsUp(t, { ...lead, active: a ? idx(a.id) : -1 });
+  showHeadsUp(heads?.label);
+  const early = !a && heads?.early ? S.cues[lead.block] : null;
+  if (id === S.activeId && (early?.id ?? null) === earlyId) return;
+  earlyId = early?.id ?? null;
   rowMap.get(S.activeId)?.classList.remove('active');
   cueEls.get(S.activeId)?.classList.remove('active');
   S.activeId = id;
   rowMap.get(id)?.classList.add('active');
   cueEls.get(id)?.classList.add('active');
-  renderOverlay(a);
+  renderOverlay(a || early, !!early);
   // In Record mode the block being recorded stays selected: Follow only keeps the playhead in view.
   if (a && isPlaying() && S.follow && S.mode !== 'record' && !S.loop && !edit && !drag && S.sel !== id && !leadingTo(t)) {
     select(id, { seek: false, reveal: false });
@@ -11178,7 +11208,8 @@ function tick(ts) {
   if (playing !== lastPlaying) { lastPlaying = playing; updateInd(); }
   const t = now();
   if (!playing) readAheadPaused(t);
-  if (t !== lastT || S.activeId === undefined) {
+  // A take stopped in its lead-in leaves the playhead where it was: the heads-up goes too.
+  if (t !== lastT || S.activeId === undefined || ((headsEl || earlyId) && !recLeadingTo())) {
     lastT = t;
     updateActive(t);
     clockEl.textContent = tc(t);
@@ -11457,7 +11488,7 @@ function setLook(next, save = true) {
 }
 fillChoices($('setLook'), (name, value) => setLook({ ...look, [name]: value }));
 markChoices($('setLook'), look);
-$('lookReset').addEventListener('click', () => { setLook({ ...DEFAULTS }); setFloatKind('panel'); swapSides(false); });
+$('lookReset').addEventListener('click', () => { setLook({ ...DEFAULTS }); setFloatKind('panel'); swapSides(false); setRecHeads(true); });
 // In Record mode, setup is Record mode's, so it can't switch away from the recording.
 $('setSetup').addEventListener('click', () => { closeSettings(); openWelcome(S.mode === 'record' ? 'record' : null); });
 $('setTour').addEventListener('click', () => { closeSettings(); startTour(S.mode); });

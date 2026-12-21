@@ -707,6 +707,7 @@ open project.
 |---|---|
 | **Highlight colour** | Buttons and switches that are on, the mode switch, and the chosen block |
 | **Text over the video** | The style, size, background and position of the block shown over the picture |
+| **Heads-up** | In Record, a take's lead-in shows the block faded and a countdown. On to start with |
 | **Text size** | The blocks in the list and the block editor |
 | **Floating video** | Whether the video floats in this tab or in its own window |
 
