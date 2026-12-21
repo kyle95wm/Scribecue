@@ -1229,7 +1229,7 @@ docker compose up -d --build</code></pre>
       <strong>AI help</strong>
       <span id="aiWho" class="dim small"></span>
       <button id="aiNew" data-tip="Start a new conversation">New chat</button>
-      <button id="aiNotesBtn" data-tip="Notes about the programme for the AI: characters, setting, style, and a summary of each scene">Notes</button>
+      <button id="aiNotesBtn" data-tip="Notes about the programme for the AI: who's who, with pictures, the setting, style, and a summary of each scene">Notes</button>
       <button id="aiSettings" data-tip="Choose and connect an AI provider">Settings</button>
       <button id="aiClose" aria-label="Close AI help (Esc)">×</button>
     </header>
@@ -1285,6 +1285,13 @@ docker compose up -d --build</code></pre>
       <p class="dim small">Useful: who's who and how to tell them apart, places, the period, and your
         team's style. These go to your AI provider with the frames.
         <button id="aiNotesGeneral" class="link">Notes for every project</button> are in Settings.</p>
+      <div class="ailookup aichars">
+        <p class="small"><strong>Characters</strong>: a picture of each person, so the AI knows who's who in the frames.
+          They go with every draft and message, and they're saved with the project.</p>
+        <ul id="aiChars" class="charlist" aria-label="Characters"></ul>
+        <p class="updstatus"><button id="aiCharAdd" data-tip="Pause on a clear shot, then drag a box round the person (⇧P)">Add a character</button>
+          <span id="aiCharStatus" class="dim small" aria-live="polite"></span></p>
+      </div>
       <div class="ailookup">
         <label for="aiLookup" class="small"><strong>Look up the cast</strong> from an IMDb link, or a title</label>
         <p class="updstatus"><input id="aiLookup" type="text" spellcheck="false" autocomplete="off"
@@ -2191,6 +2198,7 @@ docker compose up -d --build</code></pre>
             <dt data-keys="aiHelp"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd></dt><dd>AI help: chat and draft descriptions</dd>
             <dt data-keys="aiScript"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>I</kbd></dt><dd>Draft the script with AI</dd>
             <dt data-keys="aiReview"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Q</kbd></dt><dd>Review the script with AI</dd>
+            <dt data-keys="aiCharacter"><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Add a character for AI help</dd>
             <dt data-keys="aiBack aiNext"><kbd>⇧</kbd><kbd>I</kbd> <kbd>I</kbd></dt><dd>Previous / next AI draft to check</dd>
             <dt data-keys="aiAccept"><kbd>Y</kbd></dt><dd>Accept the AI draft</dd>
             <dt data-keys="comments" class="write-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>C</kbd></dt><dd class="write-only">Comments at the playhead</dd>

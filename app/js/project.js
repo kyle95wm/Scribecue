@@ -4,6 +4,7 @@ import { cleanZones } from './nogo.js';
 import { cleanEdited } from './edits.js';
 import { GRACES, readDrive, readSentVideo, cleanFix } from './recording.js';
 import { cleanScenes } from './aiscript.js';
+import { cleanCharacters } from './characters.js';
 import { cleanLaneEdits } from './dialogue.js';
 import { cleanProjectVideo } from './projectvideo.js';
 
@@ -67,7 +68,7 @@ export const cleanSay = (say) => (Array.isArray(say) ? say : [])
 
 // state: { blocks, media, settings, view, app, notes }. Returns the object to save as JSON.
 // notes: what the writer tells AI help about the programme (characters, setting, style).
-export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, ownRecording = null, driveVideo = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
+export function toProject({ blocks, media = null, settings = {}, view = {}, app = '', notes = '', characters = [], scenes = [], words = [], comments = [], bookmarks = [], zones = [], recording = null, ownRecording = null, driveVideo = null, projectId = null, reviewHistory = null, reviewAudio = null, dialogueEdits = {} }) {
   return {
     scribecue: PROJECT_FORMAT,
     ...(validIdentity(projectId) ? { projectId } : {}),
@@ -76,6 +77,8 @@ export function toProject({ blocks, media = null, settings = {}, view = {}, app 
     app,
     saved: new Date().toISOString(),
     ...(notes.trim() ? { notes } : {}),
+    // Who's who for AI help, with pictures from the video (characters.js).
+    ...(cleanCharacters(characters).length ? { characters: cleanCharacters(characters) } : {}),
     ...(cleanScenes(scenes).length ? { scenes: cleanScenes(scenes) } : {}),
     ...(cleanWords(words).length ? { words: cleanWords(words) } : {}),
     ...(cleanComments(comments, true).length ? { comments: cleanComments(comments, true) } : {}),
@@ -175,6 +178,7 @@ export function fromProject(json) {
     zones: cleanZones(json.zones),
     dialogueEdits: cleanLaneEdits(json.dialogueEdits),
     notes: typeof json.notes === 'string' ? json.notes : '',
+    characters: cleanCharacters(json.characters),
     scenes: cleanScenes(json.scenes),
     words: cleanWords(json.words),
     media: m && typeof m.name === 'string' ? { name: m.name, size: num(m.size) ? m.size : null, duration: num(m.duration) ? m.duration : null } : null,

@@ -122,6 +122,7 @@ few differences.
 | `Alt+Shift+A` | Open or close [AI help](AI.md) |
 | `Alt+Shift+I` | [Draft the script with AI](AI.md#drafting-the-whole-script) |
 | `Alt+Shift+Q` | [Review the script with AI](AI.md#reviewing-the-script) |
+| `Shift+P` | [Add a character](AI.md#characters): drag a box round them on the video |
 | `I` / `Shift+I` | Next / previous AI draft to check |
 | `Y` | Accept the AI draft |
 

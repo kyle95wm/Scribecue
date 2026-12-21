@@ -1634,6 +1634,34 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .scenelist textarea:focus { outline: none; border-color: var(--accent); }
 .scenelist textarea:placeholder-shown { border-style: dashed; }
 #aiLookupStatus:empty { display: none; }
+/* Characters, in the Notes box: a picture or two, a name and who they are. */
+.charlist { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.charlist:empty { display: none; }
+.charlist li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.charpics { display: flex; gap: 4px; }
+.charpic { position: relative; }
+.charthumb, .charadd { width: 56px; height: 56px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; cursor: pointer; }
+.charthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.charthumb:hover, .charthumb:focus-visible, .charlist .charadd:hover, .charlist .charadd:focus-visible { border-color: var(--accent); outline: none; }
+.charlist .charadd { display: flex; align-items: center; justify-content: center; color: var(--dim); font: 22px/1 var(--sans); border-style: dashed; border-color: var(--faint); background: none; }
+.charlist .charx { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; padding: 0; line-height: 16px; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--text); font: 12px var(--sans); cursor: pointer; opacity: 0; display: flex; align-items: center; justify-content: center; }
+.charpic:hover .charx, .charlist .charx:focus-visible { opacity: 1; }
+.charfields { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ailookup .charfields input { flex: none; min-width: 0; width: 100%; box-sizing: border-box; }
+.charfields .link { align-self: flex-start; }
+.charlist li.unsent .charfields input:first-child { border-style: dashed; border-color: var(--warn); }
+@media (hover: none) { .charlist .charx { opacity: 1; } }
+/* Picking a character from the video: a box dragged over the paused picture. */
+.charpick { position: fixed; z-index: 60; cursor: crosshair; touch-action: none; outline: none; }
+.charpick-pic { position: absolute; box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
+.charpick-box { position: absolute; border: 2px solid var(--accent); background: var(--accent-bg); pointer-events: none; }
+.charpick-box[hidden] { display: none; }
+.charpick-bar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 6px 10px;
+  font: 13px var(--sans); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: default;
+}
+.charpick-bar button { font: 13px var(--sans); }
 .aisetup input:not([type="checkbox"]) {
   min-width: 0; font: 13px var(--sans); color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;

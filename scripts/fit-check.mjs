@@ -188,6 +188,14 @@ const AUDIT_MORE = `(async () => {
     d.close();
   }
 
+  // AI help's Characters, with long names and both pictures, as the drawer draws them.
+  {
+    const pic = '<div class="charpic"><button class="charthumb" aria-label="Picture"><img alt=""></button><button class="charx" aria-label="Remove picture">×</button></div>';
+    document.getElementById('aiChars').innerHTML = Array.from({ length: 6 }, (_, i) => '<li' + (i === 5 ? ' class="unsent"' : '') + '><div class="charpics">' + pic + (i % 2 ? pic : '<button class="charadd" aria-label="Add a picture">+</button>') +
+      '</div><div class="charfields"><input type="text" aria-label="Name" value="Detective Inspector Margaret Featherstonehaugh-Smythe ' + i + '"><input type="text" aria-label="Who" value="the sister of the man who runs the hospital in Leeds, in the flashbacks"><button class="link">Remove</button></div></li>').join('');
+    document.getElementById('aiCharStatus').textContent = '13 characters go with every request. Small models, such as Ollama’s, may mix people up: remove those not in this part.';
+  }
+
   // Drawers, from the side bar.
   for (const b of document.querySelectorAll('#rail button[aria-controls]')) {
     if (!b.getClientRects().length) continue;

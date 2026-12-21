@@ -16,7 +16,7 @@ import { initUpdates, openUpdates, updateChoice, renderUpdates, updateState } fr
 import { HOSTED, BRANCH } from './config.js';
 import { CHOICES, DEFAULTS, shownAppearance, loadAppearance, saveAppearance, applyAppearance, fillChoices, markChoices } from './appearance.js';
 import { initFloat, loadKind, saveKind, canOwnWindow } from './floatvideo.js';
-import { initAi, toggleAi, aiNotesChanged, openAiSettings, openDraftScript, openReviewScript, openaiKey, generalNotes, aiConnected, writeRecap } from './aidrawer.js';
+import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDraftScript, openReviewScript, openaiKey, generalNotes, aiConnected, writeRecap } from './aidrawer.js';
 import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, openaiCost, span, timeLeft, openaiRequest, openaiHeard } from './heardlane.js';
 import { failure } from './ai.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
@@ -25,6 +25,7 @@ import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelco
 import { collaborationJob, retainHistory, makesFiles } from './collaboration.js';
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
 import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
+import { cleanCharacters } from './characters.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
 import { RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
 import { readNote, narrationSound, from24, wav24 } from './bwf.js';
@@ -261,6 +262,7 @@ const S = {
   bookmarks: [], // the writer's own bookmarks: { id, time, title, notes, kind }
   zones: [], // no-go zones, where blocks can't go: { id, start, end, label } (nogo.js)
   notes: '', // the writer's notes about the programme, for AI help
+  characters: [], // who's who, with pictures from the video, for AI help (characters.js)
   scenes: [], // AI help's summary of each stretch: [{ start, end, text, edited }]
   words: [], // names and terms the spelling check accepts in this project
   projectId: newIdentity(), reviewHistory: null, reviewAudio: null,
@@ -1529,6 +1531,7 @@ function save() {
       projectMedia: mediaNow(),
       driveVideo: S.driveVideo,
       notes: S.notes,
+      characters: S.characters,
       scenes: S.scenes,
       words: S.words,
       comments: S.comments,
@@ -1561,6 +1564,7 @@ function loadSaved() {
       S.projectMedia = o.projectMedia || null;
       S.driveVideo = cleanProjectVideo(o.driveVideo);
       S.notes = typeof o.notes === 'string' ? o.notes : '';
+      S.characters = cleanCharacters(o.characters);
       S.scenes = cleanScenes(o.scenes);
       S.extendedAll = o.extendedAll === true;
       S.ttsOff = o.ttsOff === true;
@@ -7262,6 +7266,7 @@ function projectData() {
     projectId: S.projectId, reviewHistory: S.reviewHistory, reviewAudio: S.reviewId ? null : S.reviewAudio,
     blocks: S.cues,
     notes: S.notes,
+    characters: S.characters,
     scenes: S.scenes,
     words: S.words,
     comments: S.comments,
@@ -7598,6 +7603,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   S.laneEdits = p.dialogueEdits || {};
   applyLaneEdits();
   S.notes = p.notes;
+  S.characters = p.characters || [];
   S.scenes = p.scenes || [];
   S.words = p.words;
   S.recording = p.recording;
@@ -8360,6 +8366,7 @@ async function enterRecording(r, name, raw = null, own = false) {
   S.laneEdits = {};
   applyLaneEdits();
   S.notes = '';
+  S.characters = [];
   S.scenes = [];
   S.words = [];
   aiNotesChanged();
@@ -8729,11 +8736,11 @@ $('closeSave').addEventListener('click', async () => {
 $('closeCancel').addEventListener('click', () => closeDlg.close());
 closeDlg.addEventListener('click', (e) => { if (e.target === closeDlg) closeDlg.close(); });
 
-// Next episode: a new project with this one's notes and spelling words. The story so far
+// Next episode: a new project with this one's notes, characters and spelling words. The story so far
 // goes at the top of the notes: the one before, with this episode's scene summaries added,
 // by AI help when it's connected. Stop leaves everything as it was.
 async function nextEpisode() {
-  const episode = baseName(), id = S.projectId, words = S.words, scenes = S.scenes;
+  const episode = baseName(), id = S.projectId, words = S.words, scenes = S.scenes, characters = S.characters;
   const { recap: previous, notes } = splitRecap(S.notes);
   let recap = previous, said = '';
   if (cleanScenes(scenes).some((s) => s.text.trim())) {
@@ -8757,10 +8764,11 @@ async function nextEpisode() {
   }
   newProject(false, true); // the next episode reads as this one
   S.notes = withRecap(notes, recap, episode);
+  S.characters = characters;
   S.words = words;
   aiNotesChanged();
   changed();
-  toast(`Next episode: notes${recap ? ' with the story so far' : ''} and spelling words kept. Open its video with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}.${said}`);
+  toast(`Next episode: notes${recap ? ' with the story so far' : ''}, ${characters.length ? 'characters ' : ''}and spelling words kept. Open its video with ${IS_MAC ? '⌘⇧O' : 'Ctrl+Shift+O'}.${said}`);
 }
 
 // New project: a clean, untitled project, as after Close. The old project file is let
@@ -8805,6 +8813,7 @@ function newProject(ask = true, keepReading = false) {
   applyLaneEdits();
   if (!$('commentsDrawer').hidden) toggleComments(false);
   S.notes = '';
+  S.characters = [];
   S.scenes = [];
   S.words = [];
   S.recording = null;
@@ -10695,6 +10704,15 @@ initAi({
     saveTimer = setTimeout(save, 400);
   },
   seek: (t) => { S.playUntil = null; seek(t); },
+  characters: () => S.characters,
+  setCharacters(list) {
+    S.characters = cleanCharacters(list);
+    S.dirty = true;
+    showDocName();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 400);
+  },
+  pause,
   setNotes(text) {
     if (text === S.notes) return;
     S.notes = text;
@@ -11107,6 +11125,7 @@ const RUN = {
   aiHelp: () => { if (!qc()) toggleAi(); },
   aiScript: () => { if (!qc()) openDraftScript(); },
   aiReview: () => { if (!qc()) openReviewScript(); },
+  aiCharacter: () => { if (!qc() && S.mode !== 'record') addCharacter(); },
   findDialogue: () => { if (S.mode !== 'record') openFindDialogue(); },
   openSubtitles: () => { if (S.mode !== 'record') openOpenSubs(); },
   aiNext: () => jumpAiDraft(1),

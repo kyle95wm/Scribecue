@@ -493,7 +493,7 @@ Besides opening and saving, **File** has:
 
 | Choose | Key | What it does |
 | --- | --- | --- |
-| **New…** | | Starts an empty project, or the next episode. Next episode keeps your notes and spelling words. The project you had open isn't changed. |
+| **New…** | | Starts an empty project, or the next episode. Next episode keeps your notes, characters and spelling words. The project you had open isn't changed. |
 | **Recents…** | `Alt+Shift+R` | Lists the last 20 projects, QC packages, recording files and session packages. Search by name, or show one kind. |
 | **Add a script…** | `Alt+Shift+M` | [Adds episodes or other scripts](#adding-scripts-to-a-project) to this project. |
 | **Fit to a new cut…** | `Alt+Shift+Z` | [Moves the blocks](#when-the-video-is-edited-again) to match a video that was edited again. |

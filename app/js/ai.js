@@ -6,6 +6,8 @@
 // OpenRouter's sign-in, or Ollama on their own computer. This file builds the requests and
 // reads the replies; the drawer that uses it is in app.js.
 
+import { refImages, REFS_INTRO, numberedIntro, ollamaRoom } from './characters.js';
+
 export const PROVIDERS = {
   anthropic: {
     name: 'Claude (Anthropic)', keyUrl: 'https://console.anthropic.com/settings/keys',
@@ -193,8 +195,12 @@ export function recentFrames(messages, keep = 2) {
 
 // messages: [{ role: 'user' | 'assistant', text, images: [{ data (base64 JPEG), at }], raw }]
 // raw is Claude's own content for an assistant turn, sent back unchanged.
-export function buildRequest(provider, { key, model, base, system = SYSTEM, messages }) {
+// characters: the project's characters (characters.js). Their pictures go at the start of
+// the first message, each after its name, so every request knows who is who.
+export function buildRequest(provider, { key, model, base, system = SYSTEM, messages, characters = [] }) {
   const json = { 'Content-Type': 'application/json' };
+  const refs = refImages(characters), first = messages.findIndex((m) => m.role === 'user');
+  const refsOf = (m) => (refs.length && m === messages[first] ? refs : []);
   if (provider === 'anthropic') {
     const body = {
       model, max_tokens: 16000, stream: true, system,
@@ -202,6 +208,8 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
       messages: messages.map((m) => ({
         role: m.role,
         content: m.role === 'assistant' ? (m.raw || [{ type: 'text', text: m.text }]) : [
+          ...(refsOf(m).length ? [{ type: 'text', text: REFS_INTRO }] : []),
+          ...refsOf(m).flatMap((r) => [{ type: 'text', text: `${r.label}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: r.data } }]),
           ...(m.images || []).map((im) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: im.data } })),
           { type: 'text', text: m.text },
         ],
@@ -224,9 +232,11 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
         model, stream: true,
         messages: [{ role: 'system', content: system }, ...messages.map((m) => ({
           role: m.role,
-          content: m.role === 'assistant' || !m.images?.length ? m.text : [
+          content: m.role === 'assistant' || (!m.images?.length && !refsOf(m).length) ? m.text : [
+            ...(refsOf(m).length ? [{ type: 'text', text: REFS_INTRO }] : []),
+            ...refsOf(m).flatMap((r) => [{ type: 'text', text: `${r.label}:` }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${r.data}` } }]),
             { type: 'text', text: m.text },
-            ...m.images.map((im) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${im.data}` } })),
+            ...(m.images || []).map((im) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${im.data}` } })),
           ],
         }))],
       },
@@ -240,7 +250,11 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [...(m.images || []).map((im) => ({ inline_data: { mime_type: 'image/jpeg', data: im.data } })), { text: m.text }],
+          parts: [
+            ...(refsOf(m).length ? [{ text: REFS_INTRO }] : []),
+            ...refsOf(m).flatMap((r) => [{ text: `${r.label}:` }, { inline_data: { mime_type: 'image/jpeg', data: r.data } }]),
+            ...(m.images || []).map((im) => ({ inline_data: { mime_type: 'image/jpeg', data: im.data } })), { text: m.text },
+          ],
         })),
       },
     };
@@ -253,10 +267,13 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
         model, stream: true,
         // Room for several frames and the script around a block. Ollama's default can be
         // smaller, and it quietly drops the start of anything that doesn't fit.
-        options: { num_ctx: 8192 },
-        messages: [{ role: 'system', content: system }, ...messages.map((m) => ({
-          role: m.role, content: m.text, ...(m.images?.length ? { images: m.images.map((im) => im.data) } : {}),
-        }))],
+        // Each character's picture needs room too.
+        options: { num_ctx: 8192 + ollamaRoom(refs.length) },
+        messages: [{ role: 'system', content: system }, ...messages.map((m) => {
+          // Ollama takes a message's pictures apart from its words, so they're numbered.
+          const r = refsOf(m), images = [...r.map((x) => x.data), ...(m.images || []).map((im) => im.data)];
+          return { role: m.role, content: r.length ? `${numberedIntro(characters)}\n\n${m.text}` : m.text, ...(images.length ? { images } : {}) };
+        })],
       },
     };
   }

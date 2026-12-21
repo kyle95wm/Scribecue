@@ -97,6 +97,8 @@ export function mergeProjects(base, local, remote, progress = () => {}, resoluti
   for (const field of ['notes', 'media', 'recording']) {
     project[field] = choose(b[field], l[field], r[field], { kind: 'project', field });
   }
+  const characters = choose(b.characters || [], l.characters || [], r.characters || [], { kind: 'project', field: 'characters' });
+  if (characters?.length) project.characters = characters; else delete project.characters;
   project.comments = commentsOf(b.comments, l.comments, r.comments, { kind: 'project', field: 'comments' });
   // Bookmarks merge one by one too, by id.
   const bookmarks = commentsOf(b.bookmarks, l.bookmarks, r.bookmarks, { kind: 'project', field: 'bookmarks' });

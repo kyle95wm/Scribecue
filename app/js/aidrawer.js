@@ -14,6 +14,8 @@ import {
   gapsToDraft, splitGap, cutSamples, findCuts, dialogueAround, withBlock, estimate, estimateText, heardSpeech, SPLIT_OVER, DRAFT_MIN,
   scenesFor, sceneContext, storySoFar, summaryPrompt, SCENE_STILLS, RECAP_SYSTEM, recapPrompt, splitRecap,
 } from './aiscript.js';
+import { cleanCharacters, sendable, newCharacterId, MAX_PICS, MANY, MAX_CHARACTERS } from './characters.js';
+import { pickFromVideo } from './charpick.js';
 import { REVIEW_SYSTEM, REVIEW_AUTHOR, reviewBlocks, reviewBatches, reviewEstimate, reviewEstimateText, reviewPrompt, readReview, reviewText } from './aireview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,7 +55,7 @@ const ready = () => !!ai.provider && !!ai.models[ai.provider] && (PROVIDERS[ai.p
 
 let hooks = {
   cues: () => [], selIndex: () => -1, playhead: () => 0, video: () => null, apply: () => {}, speaks: () => false, toast: () => {}, writing: () => true,
-  notes: () => '', setNotes: () => {},
+  notes: () => '', setNotes: () => {}, characters: () => [], setCharacters: () => {}, pause: () => {},
   dialogueLines: () => [], freeGaps: () => null, duration: () => 0, noLane: '', identity: () => null, isFree: () => true,
   jobBusy: () => false, runJob: async () => null, laneHeard: () => false, insertDraft: () => null, undoKey: () => 'Ctrl+Z', nextKey: () => '',
   canListen: () => false, setUpListening: () => {}, listen: async () => '',
@@ -183,7 +185,7 @@ async function send(msg, shown, frames, draft = null) {
   bubble('user', shown, frames);
   const turn = { role: 'user', text: msg, images: frames.map(({ data, at }) => ({ data, at })) };
   const provider = ai.provider, model = ai.models[provider];
-  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system: instructions(), messages: recentFrames([...chat, turn]) });
+  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system: instructions(), messages: recentFrames([...chat, turn]), characters: hooks.characters() });
   const out = bubble(`assistant${draft ? ' draft' : ''}`);
   const tag = document.createElement('span');
   tag.className = 'tag';
@@ -300,6 +302,7 @@ async function requestDraft(text, frames, signal, system = instructions()) {
   const req = buildRequest(provider, {
     key: keys()[provider], model: ai.models[provider], base: ai.base, system,
     messages: [{ role: 'user', text, images: frames.map(({ data, at }) => ({ data, at })) }],
+    characters: hooks.characters(),
   });
   for (let attempt = 0; ; attempt++) {
     let r;
@@ -788,7 +791,7 @@ export async function askAi(system, text, signal) {
 
 // The notes button says when there are notes, so it's clear they're being sent.
 function showNotesState() {
-  const n = hooks.notes().trim();
+  const n = hooks.notes().trim() || sendable(hooks.characters()).length;
   $('aiNotesBtn').textContent = n ? 'Notes ✓' : 'Notes';
   $('aiNotesBtn').classList.toggle('on', !!n);
 }
@@ -797,19 +800,164 @@ export function aiNotesChanged() {
   if (document.activeElement !== $('aiNotes')) $('aiNotes').value = hooks.notes();
   showNotesState();
   renderScenes();
+  renderCharacters();
 }
-function toggleNotes(show = $('aiNotesBox').hidden, scenes = false) {
+function toggleNotes(show = $('aiNotesBox').hidden, scenes = false, focus = true) {
   $('aiNotesBox').hidden = !show;
   if (!show) return;
   $('aiNotes').value = hooks.notes();
   renderScenes();
+  renderCharacters();
   if (scenes) $('aiScenes').closest('.aiscenes').scrollIntoView({ block: 'start' });
-  else $('aiNotes').focus();
+  else if (focus) $('aiNotes').focus();
+}
+
+// ---- characters
+
+// A copy of the list to change, then hand back with setCharacters.
+const charList = () => cleanCharacters(hooks.characters()).map((c) => ({ ...c, pics: c.pics.slice() }));
+const charName = (c) => c.name || 'this character';
+function charStatus() {
+  const n = sendable(hooks.characters()).length;
+  $('aiCharStatus').textContent = n > MANY
+    ? `${n} characters go with every request. Small models, such as Ollama’s, may mix people up: remove those not in this part.`
+    : n ? `${n} character${n === 1 ? '' : 's'} go${n === 1 ? 'es' : ''} with every draft and message.` : '';
+}
+function renderCharacters() {
+  const ul = $('aiChars');
+  if (!ul || ul.contains(document.activeElement)) { charStatus(); return; }
+  ul.textContent = '';
+  for (const c of cleanCharacters(hooks.characters())) ul.append(charCard(c));
+  charStatus();
+  showNotesState();
+}
+function charCard(c) {
+  const li = document.createElement('li');
+  li.dataset.id = c.id;
+  const pics = document.createElement('div');
+  pics.className = 'charpics';
+  c.pics.forEach((p, k) => {
+    const f = document.createElement('div');
+    f.className = 'charpic';
+    const go = document.createElement('button');
+    go.className = 'charthumb';
+    go.setAttribute('aria-label', `Picture ${k + 1} of ${charName(c)}${p.at != null ? `: go to ${clock(p.at)}` : ''}`);
+    if (p.at != null) go.dataset.tip = `Go to ${clock(p.at)}`;
+    const img = new Image();
+    img.src = `data:image/jpeg;base64,${p.data}`;
+    img.alt = '';
+    go.append(img);
+    go.addEventListener('click', () => { if (p.at != null) hooks.seek(p.at); });
+    const x = document.createElement('button');
+    x.className = 'charx';
+    x.textContent = '×';
+    x.setAttribute('aria-label', `Remove picture ${k + 1} of ${charName(c)}`);
+    x.addEventListener('click', () => changeChar(c.id, (ch) => ch.pics.splice(k, 1), true));
+    f.append(go, x);
+    pics.append(f);
+  });
+  if (c.pics.length < MAX_PICS) {
+    const add = document.createElement('button');
+    add.className = 'charadd';
+    add.textContent = '+';
+    add.setAttribute('aria-label', `Add a picture of ${charName(c)}`);
+    add.dataset.tip = c.pics.length ? 'Add another picture: in other clothes, or older' : 'Add a picture from the video';
+    add.addEventListener('click', () => addPicture(c.id));
+    pics.append(add);
+  }
+  const fields = document.createElement('div');
+  fields.className = 'charfields';
+  const name = document.createElement('input');
+  name.type = 'text';
+  name.value = c.name;
+  name.placeholder = 'Name';
+  name.spellcheck = false;
+  name.setAttribute('aria-label', 'Character’s name');
+  const about = document.createElement('input');
+  about.type = 'text';
+  about.value = c.about;
+  about.placeholder = 'Who they are (optional)';
+  about.setAttribute('aria-label', `Who ${charName(c)} is`);
+  for (const [el, field] of [[name, 'name'], [about, 'about']]) {
+    el.addEventListener('input', () => { changeChar(c.id, (ch) => { ch[field] = el.value; }); li.classList.toggle('unsent', !name.value.trim() || !c.pics.length); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); (el === name ? about : $('aiCharAdd')).focus(); } });
+    el.addEventListener('blur', () => setTimeout(renderCharacters, 0));
+  }
+  const rm = document.createElement('button');
+  rm.className = 'link';
+  rm.textContent = 'Remove';
+  rm.setAttribute('aria-label', `Remove ${charName(c)}`);
+  rm.addEventListener('click', () => removeChar(c.id));
+  fields.append(name, about, rm);
+  li.classList.toggle('unsent', !c.name || !c.pics.length);
+  li.append(pics, fields);
+  return li;
+}
+// Changes one character, saves, and redraws the list if asked.
+function changeChar(id, fn, redraw = false) {
+  const list = charList(), c = list.find((x) => x.id === id);
+  if (!c) return;
+  fn(c);
+  hooks.setCharacters(list);
+  if (redraw) { document.activeElement?.blur(); renderCharacters(); } else { charStatus(); showNotesState(); }
+}
+function removeChar(id) {
+  const before = charList(), i = before.findIndex((x) => x.id === id);
+  if (i < 0) return;
+  const gone = before[i];
+  hooks.setCharacters(before.filter((x) => x.id !== id));
+  document.activeElement?.blur();
+  renderCharacters();
+  $('aiCharAdd').focus();
+  hooks.toast(`Removed ${gone.name || 'a character'}. Click to bring them back`, () => {
+    const list = charList();
+    if (list.some((x) => x.id === id)) return;
+    list.splice(Math.min(i, list.length), 0, gone);
+    hooks.setCharacters(list);
+    renderCharacters();
+  });
+}
+// A picture from the paused video, for a new character or one in the list.
+async function pickPicture(who = '') {
+  if (!hooks.writing()) { hooks.toast('Characters are part of Write mode'); return null; }
+  const v = hooks.video();
+  if (!v?.videoWidth) { hooks.toast('Open the video first, then pause on a clear shot of the person'); return null; }
+  if (v.ownerDocument !== document) { hooks.toast('Put the video back in the main window first, then add the character'); return null; }
+  hooks.pause();
+  // In a narrow window the drawer covers the video: it steps aside while picking.
+  const d = $('aiDrawer').getBoundingClientRect(), p = v.getBoundingClientRect();
+  const covers = !$('aiDrawer').hidden && d.left < p.right - 40 && d.right > p.left && d.top < p.bottom && d.bottom > p.top;
+  if (covers) toggleAi(false);
+  const r = await pickFromVideo(v, { who });
+  if (covers) { toggleAi(true, false); toggleNotes(true, false, false); }
+  return r ? { data: r.data, at: r.at } : null;
+}
+export async function addCharacter() {
+  if (cleanCharacters(hooks.characters()).length >= MAX_CHARACTERS) return hooks.toast(`That's the most characters a project can have (${MAX_CHARACTERS}). Remove some first`);
+  const p = await pickPicture();
+  if (!p) return;
+  const id = newCharacterId();
+  hooks.setCharacters([...charList(), { id, name: '', about: '', pics: [p] }]);
+  if ($('aiDrawer').hidden) toggleAi(true, false);
+  if ($('aiNotesBox').hidden) toggleNotes(true, false, false);
+  document.activeElement?.blur();
+  renderCharacters();
+  const li = $('aiChars').querySelector(`li[data-id="${id}"]`);
+  li?.scrollIntoView({ block: 'nearest' });
+  li?.querySelector('input')?.focus();
+}
+async function addPicture(id) {
+  const c = charList().find((x) => x.id === id);
+  if (!c) return;
+  const p = await pickPicture(c.name);
+  if (!p) return;
+  changeChar(id, (ch) => { if (ch.pics.length < MAX_PICS) ch.pics.push(p); }, true);
+  $('aiChars').querySelector(`li[data-id="${id}"] input`)?.focus();
 }
 
 // ---- drawer
 
-export function toggleAi(open = $('aiDrawer').hidden) {
+export function toggleAi(open = $('aiDrawer').hidden, focus = true) {
   if (open && !document.getElementById('commentsDrawer').hidden) document.getElementById('commentsClose').click();
   if (open && document.getElementById('bookmarksDrawer')?.hidden === false) document.getElementById('bookmarksClose').click();
   $('aiDrawer').hidden = !open;
@@ -818,7 +966,7 @@ export function toggleAi(open = $('aiDrawer').hidden) {
   renderWho();
   if (!ready()) note('To start, connect an AI provider: click Settings, above. Scribecue sends it nothing until you send a message or ask for a draft.');
   if (!$('aiLog').childElementCount) note('Ask about the scene, or select a block and click Draft this block. Drafts appear here for you to use, change or try again; nothing changes until you choose.');
-  setTimeout(() => (ready() ? $('aiInput') : $('aiSettings')).focus(), 50);
+  if (focus) setTimeout(() => (ready() ? $('aiInput') : $('aiSettings')).focus(), 50);
 }
 
 // Looks the programme up on TMDB with the person's own key, and adds its characters to
@@ -881,6 +1029,7 @@ export function initAi(h) {
   $('aiNotesGeneral').addEventListener('click', openAiSettings);
   $('aiNotesBtn').addEventListener('click', () => toggleNotes());
   $('aiNotes').addEventListener('input', () => { hooks.setNotes($('aiNotes').value); showNotesState(); });
+  $('aiCharAdd').addEventListener('click', () => addCharacter());
   $('aiTmdbGet').href = TMDB_KEY_PAGE;
   $('aiLookupGo').addEventListener('click', lookUpForNotes);
   for (const id of ['aiLookup', 'aiTmdbKey']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookUpForNotes(); } });
