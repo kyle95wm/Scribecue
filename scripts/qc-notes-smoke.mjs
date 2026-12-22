@@ -34,6 +34,7 @@ const server = createServer(async (req, res) => {
     saved.push(name);
     return res.end();
   }
+  if (path.startsWith('/__out/')) return createReadStream(join(out, path.slice(7))).pipe(res);
   if (path === '/__film') return createReadStream(VIDEO).pipe(res);
   if (path === '/ffmpeg/status' && ffmpeg === 'old') return res.end('{"ffmpeg":"6.1.1","burn":true}');
   if (path.startsWith('/ffmpeg/') && ffmpeg !== 'none') return pass(req, res, FFMPEG + req.url.slice(7));
@@ -64,6 +65,15 @@ const click = (el) => js(`document.getElementById('${el}').click(); true`).then(
 const status = () => js(`document.getElementById('qcExportStatus').textContent`);
 const pressed = (el) => js(`document.getElementById('${el}').getAttribute('aria-pressed') === 'true'`);
 const openQc = async () => { await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();true`); await until(`document.getElementById('qcExportDlg').open`, 10, 'the QC package window'); await sleep(600); };
+// Takes the files out of a zip that was saved, and says what was in it.
+const ZIP = 'Film QC package.zip';
+const unpack = async (as = {}) => {
+  const files = await readZip(new Blob([await readFile(join(out, ZIP))]));
+  for (const f of files) await writeFile(join(out, as[f.name] || f.name), Buffer.from(await f.blob.arrayBuffer()));
+  return files.map((f) => f.name);
+};
+const NOTES = ['How to review.txt', 'Film QC notes.xlsx'], BOTH = [...NOTES, 'Film QC video.mp4'];
+const temps = () => js(`(async () => { const names = []; for await (const n of (await navigator.storage.getDirectory()).keys()) if (n.startsWith('qc-package-')) names.push(n); return names.length; })()`);
 const sheet = async (name) => {
   const files = await readZip(new Blob([await readFile(join(out, name))]));
   const xml = await files.find((f) => f.name === 'xl/worksheets/sheet1.xml').blob.text();
@@ -81,7 +91,7 @@ try {
   await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true });
   await send('Page.enable');
   // What would be downloaded goes to the folder instead.
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason))); window.confirm = () => true;
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason))); window.confirm = () => true; window.__picker = window.showSaveFilePicker; window.showSaveFilePicker = undefined;
     HTMLAnchorElement.prototype.click = async function () { const r = await fetch(this.href), cd = r.headers.get('content-disposition') || '';
       const name = this.download || decodeURIComponent((/filename\\*=UTF-8''([^;]+)/.exec(cd) || /filename="?([^";]+)/.exec(cd) || [])[1] || 'unnamed');
       await fetch('/__save?name=' + encodeURIComponent(name), { method: 'POST', body: await r.blob() }); };
@@ -123,12 +133,12 @@ try {
   // Closing the window leaves it working, and opening it again shows it.
   await click('qcExportClose'); await openQc();
   assert.equal(await js(`document.getElementById('qcExportStop').hidden`), false);
-  await until(() => saved.includes('Film QC video.mp4'), 240, 'the video');
+  await until(() => saved.includes(ZIP), 240, 'the package');
   await sleep(500);
   console.log(`6×: ${((Date.now() - t) / 1000).toFixed(1)} s; long tasks: ${JSON.stringify((await js('__long')).sort((a, b) => b - a).slice(0, 5))} ms`);
   console.log(await status());
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  assert.deepEqual(saved, ['Film QC notes.xlsx', 'Film QC video.mp4']);
+  assert.deepEqual(saved, [ZIP]); assert.deepEqual(await unpack(), BOTH);
   const rows = await sheet('Film QC notes.xlsx');
   console.log(rows.slice(1, 4).map((r) => r.join(' | ')).join('\n'));
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[0]), blocks.map((b) => b.uid));
@@ -137,23 +147,60 @@ try {
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[6]), ['0', '1', '0'], 'and whether the video stops for it');
   await shoot('4-done');
 
-  // Stopped part way: the spreadsheet is there, and ffmpeg is free again.
+  // Stopped part way: nothing is saved, and ffmpeg is free again.
   saved.length = 0;
   await click('qcExportStart');
   await until(`document.getElementById('qcExportProgress').value > 0.42`, 120, 'ffmpeg');
-  await click('qcExportStop'); await sleep(800);
-  assert.match(await status(), /^Stopped\. Film QC notes\.xlsx is saved/);
-  assert.deepEqual(saved, ['Film QC notes.xlsx']);
+  await click('qcExportStop'); await sleep(1500);
+  assert.equal(await status(), 'Stopped. Nothing was saved.');
+  assert.deepEqual(saved, []);
   await click('qcExportClose');
 
   // On its own.
   saved.length = 0;
   await openQc(); await click('qcVideoOn'); await click('qcExportStart'); await until(() => saved.length, 20, 'the spreadsheet'); await sleep(600);
+  assert.deepEqual(await unpack(), NOTES);
   assert.equal(await js(`document.getElementById('qcVideoOpts').hidden`), true);
   assert.match(await status(), /Send it with the video/);
   await click('qcVideoOn'); await click('qcExportClose');
 
-  // With no ffmpeg, and with an older one: what's needed, and a command.
+  // With no ffmpeg, the browser makes the same video. The zip goes to the file chosen as it starts.
+  await js(`window.showSaveFilePicker = async (o) => (await navigator.storage.getDirectory()).getFileHandle(o.suggestedName, { create: true });
+    window.__kept = async () => { try { return await (await (await navigator.storage.getDirectory()).getFileHandle('${ZIP}')).getFile(); } catch { return null; } };
+    window.__keep = async () => { await fetch('/__save?name=' + encodeURIComponent('${ZIP}'), { method: 'POST', body: await __kept() }); }; true`);
+  // A download keeps its video a while, so count from here.
+  const kept = await temps();
+  ffmpeg = 'none'; saved.length = 0;
+  await openQc();
+  assert.match(await js(`document.getElementById('qcVideoNote').textContent`), /This browser makes it/);
+  await shoot('6-browser');
+  await send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await js('__long.length = 0; true'); t = Date.now();
+  await click('qcExportStart');
+  await until(`document.getElementById('qcExportProgress').value > 0.5`, 120, 'the browser’s video to be under way');
+  await shoot('7-browser-making');
+  await until(`/^Saved Film QC package\\.zip\\. Send it to/.test(document.getElementById('qcExportStatus').textContent)`, 240, 'the browser’s video');
+  console.log(`In the browser, 6×: ${((Date.now() - t) / 1000).toFixed(1)} s; long tasks: ${JSON.stringify((await js('__long')).sort((a, b) => b - a).slice(0, 5))} ms`);
+  await send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await js('__keep()'); assert.deepEqual(await unpack({ 'Film QC video.mp4': 'Browser QC video.mp4' }), BOTH);
+  await sleep(500); assert.equal(await temps(), kept, 'nothing is left in the browser’s storage');
+  // Stopped: no half-made zip or video is left.
+  await click('qcExportStart'); await until(`document.getElementById('qcExportProgress').value > 0.45`, 120, 'it again'); await click('qcExportStop'); await sleep(2500);
+  assert.equal(await status(), 'Stopped. Nothing was saved.');
+  assert.equal(await js(`__kept().then((f) => !!f)`), false); assert.equal(await temps(), kept);
+  // Without the readings: the programme's own sound, at 480p.
+  await click('qcVideoReadings'); await js(`document.querySelector('#qcVideoHeight [data-height="480"]').click(); true`);
+  await click('qcExportStart'); await until(`/^Saved .* Send it to/.test(document.getElementById('qcExportStatus').textContent)`, 240, 'the video without readings');
+  await js(`__keep()`); await unpack({ 'Film QC video.mp4': 'Browser plain.mp4' }); await js(`document.querySelector('#qcVideoHeight [data-height="720"]').click(); true`);
+  // Not choosing where to save makes nothing.
+  saved.length = 0;
+  await js(`window.showSaveFilePicker = async () => { throw new DOMException('x', 'AbortError'); }; true`);
+  await click('qcExportStart'); await sleep(400);
+  assert.equal(await status(), 'Not saved.'); assert.deepEqual(saved, []);
+  await click('qcExportClose');
+
+  // Where the browser can't either, and with an older ffmpeg: what's needed, and a command.
+  await js(`window.showSaveFilePicker = undefined; true`);
   for (const kind of ['old', 'none']) {
     ffmpeg = kind; saved.length = 0;
     await openQc();
@@ -161,7 +208,7 @@ try {
     await click('qcExportStart');
     await until(`!document.getElementById('qcNotesCmds').hidden`, 120, 'the command');
     await sleep(500);
-    assert.deepEqual(saved, ['Film QC notes.xlsx', 'Film QC mix.wav', 'Film QC script.srt', 'Film QC filter.txt']);
+    assert.deepEqual(saved, [ZIP, 'Film QC mix.wav', 'Film QC script.srt', 'Film QC filter.txt']);
     await writeFile(join(out, 'command.txt'), await js(`document.getElementById('qcNotesCmd').textContent`));
     for (const [w, hh] of [[1440, 900], [900, 500], [720, 600]]) {
       await size(w, hh); await js(`document.getElementById('qcExportClose').scrollIntoView({ block: 'end' }); true`); await sleep(200); await shoot(`5-command-${w}`);
@@ -173,15 +220,32 @@ try {
   ffmpeg = 'here'; saved.length = 0;
   await js(`document.querySelector('#modeSw [data-mode=qc]').click(); true`); await sleep(800);
   await js(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); true`);
-  await openQc(); await click('qcExportStart'); await until(() => saved.includes('Film QC video.mp4'), 120, 'the video, from QC mode');
-  assert.ok((await stat(join(out, 'Film QC video.mp4'))).size > 100000);
+  await openQc(); await click('qcExportStart'); await until(() => saved.includes(ZIP), 120, 'the package, from QC mode');
+  assert.deepEqual(await unpack(), BOTH);
   await sleep(600); await click('qcExportClose');
   // And the package for someone with Scribecue, as before.
   saved.length = 0;
   await openQc(); await click('qcForScribecue'); await click('qcExportStart');
-  await until(() => saved.includes('Film.scribecueqc'), 60, 'the QC package'); await sleep(300);
-  assert.match(await status(), /^QC package saved/);
-  assert.deepEqual(saved, ['Film.scribecueqc']);
+  await until(() => saved.includes(ZIP), 120, 'the QC package'); await sleep(300);
+  assert.match(await status(), /^Saved Film QC package\.zip\. Send it to/);
+  assert.deepEqual(await unpack({ 'Film.mp4': 'Packed film.mp4' }), ['How to review.txt', 'Film.scribecueqc', 'Film.mp4']);
+  assert.equal((await stat(join(out, 'Packed film.mp4'))).size, (await stat(VIDEO)).size, 'the video as it is');
+  assert.match(await readFile(join(out, 'How to review.txt'), 'utf8'), /pick this zip/);
+  await shoot('8-scribecue');
+  for (const [w, hh] of [[900, 500], [720, 600]]) { await size(w, hh); await sleep(200); await shoot(`8-scribecue-${w}`); }
+  await size(1440, 900);
+  saved.length = 0;
+  await click('qcMediaOn'); await click('qcExportStart'); await until(() => saved.includes(ZIP), 60, 'the package on its own');
+  await sleep(300); assert.match(await status(), /Send it with the matching video/); await click('qcMediaOn'); await click('qcExportClose');
+  // The reviewer drops the zip on Scribecue: the package and its video open.
+  await click('qcExportClose');
+  await js(`window.__zipped = async (name) => { const f = new File([await (await fetch('/__out/' + encodeURIComponent(name))).blob()], name), dt = new DataTransfer(); dt.items.add(f); window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); return 1; }; true`);
+  await openQc(); saved.length = 0; await click('qcExportStart'); await until(() => saved.includes(ZIP), 120, 'the package again'); await click('qcExportClose');
+  await js(`__zipped('${ZIP}')`);
+  await until(`document.getElementById('subName').textContent.includes('Film.scribecueqc') || document.getElementById('subName').title.includes('scribecueqc')`, 30, 'the zip to open');
+  await until(`document.querySelector('video').readyState >= 2 && document.querySelector('video').videoHeight > 0`, 30, 'its video');
+  assert.equal(await js(`document.getElementById('videoName').textContent`), 'Film.mp4');
+  await shoot('9-opened');
   assert.deepEqual(await js('__errors'), []);
   console.log('QC notes: passed');
 } finally { await stop(); server.close(); }

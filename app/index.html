@@ -599,7 +599,7 @@ docker compose up -d --build</code></pre>
     <p id="reviewCompareIntro">Combine returned comments and permitted corrections with your work. The package’s original
       readings and editing permission stay with the review. Nothing is uploaded.</p>
     <button id="reviewComparePick">Choose returned review</button>
-    <input id="reviewCompareFile" type="file" accept=".scribecueqc,.xlsx" hidden>
+    <input id="reviewCompareFile" type="file" accept=".scribecueqc,.xlsx,.zip" hidden>
     <p id="reviewCompareStatus" role="status"></p>
     <progress id="reviewCompareProgress" class="jobbar" max="1" value="0" hidden aria-label="Comparing returned review"></progress>
     <button id="reviewCompareStop" hidden>Stop</button>
@@ -622,7 +622,7 @@ docker compose up -d --build</code></pre>
       <section class="expgroup qc-export" aria-labelledby="expReviewer">
         <h3 id="expReviewer">For a reviewer</h3>
         <div class="expcards">
-          <label class="wzcard"><input type="radio" name="expPick" value="exportQc"><span><strong>QC package</strong><span class="dim">for a reviewer with Scribecue, or a spreadsheet and a video for one without</span></span></label>
+          <label class="wzcard"><input type="radio" name="expPick" value="exportQc"><span><strong>QC package</strong><span class="dim">one zip with all a reviewer needs, with or without Scribecue</span></span></label>
         </div>
       </section>
       <section class="expgroup write-only" aria-labelledby="expNarrator">
@@ -891,7 +891,7 @@ docker compose up -d --build</code></pre>
     <p id="qcKeyInfo" class="dim small" hidden></p>
     <button id="qcAttachReadings" hidden>Locate original readings</button>
     <button id="qcGetVoices" hidden>Get the voices this review needs</button>
-    <input id="qcReadingsFile" type="file" accept=".scribecueqc" hidden>
+    <input id="qcReadingsFile" type="file" accept=".scribecueqc,.zip" hidden>
     <div class="airow" id="qcSourceRow"><button id="qcSourceVideo" aria-pressed="true">Programme sound</button><button id="qcSourcePackage" aria-pressed="false">Original readings</button><button id="qcSourcePreview" aria-pressed="false">Approximate TTS preview</button></div>
     <p id="qcPreviewNote" class="dim small"></p>
     <p id="qcPreviewVoiceRow"><label for="qcPreviewVoice">Voice for missing readings</label> <select id="qcPreviewVoice"></select></p>
@@ -903,7 +903,7 @@ docker compose up -d --build</code></pre>
     <h3 id="qcForTitle">Who’s reviewing?</h3>
     <p class="updstatus lookrow" role="group" aria-labelledby="qcForTitle" id="qcForRow"><button type="button" id="qcForScribecue" aria-pressed="true">Someone with Scribecue</button><button type="button" id="qcForNotes" aria-pressed="false">Someone without Scribecue</button></p>
     <div id="qcNotesPart" hidden>
-      <p>Makes an Excel spreadsheet with a row for each block. They write notes, say who each is for, and can ask for a block to be reworded, removed or added. Open it here when it comes back to bring in what they wrote.</p>
+      <p>Puts an Excel spreadsheet in the package, with a row for each block. They write notes, say who each is for, and can ask for a block to be reworded, removed or added. Open it here when it comes back to bring in what they wrote.</p>
       <h3 id="qcVideoTitle">Video</h3>
       <p class="updstatus lookrow" role="group" aria-labelledby="qcVideoTitle"><button type="button" id="qcVideoOn" aria-pressed="false">Include a video</button></p>
       <div id="qcVideoOpts">
@@ -917,11 +917,14 @@ docker compose up -d --build</code></pre>
       <p class="dim small" id="qcVideoNote"></p>
     </div>
     <div id="qcPackagePart">
-    <p>Includes the project, comments and the audio of Google, Amazon Polly and Kokoro blocks. The reviewer needs no key or Docker to play it. Send the matching video separately.</p>
+    <p>Includes the project, comments and the audio of Google, Amazon Polly and Kokoro blocks. The reviewer needs no key or Docker to play it.</p>
     <p>Piper blocks are read on the reviewer’s computer, so the file stays small. They need the same voice. Built-in and browser-provided online voices can’t be used: choose another voice in Write mode, or supply a recorded review video.</p>
     <button id="qcExportAllowEdits" aria-pressed="false" aria-describedby="qcExportPermissionInfo">Allow reviewers to edit blocks</button>
     <p id="qcExportPermissionInfo" class="dim small">Off: comments only. On: reviewers may correct text, timings, voices and speeds. This choice stays with the package; reviewers cannot change it in QC. The package also keeps a starting point for comparing the returned review.</p>
     <ul id="qcExportVoices"></ul>
+    <h3 id="qcMediaTitle">Video</h3>
+    <p class="updstatus lookrow" role="group" aria-labelledby="qcMediaTitle"><button type="button" id="qcMediaOn" aria-pressed="true" aria-describedby="qcMediaNote">Include the video</button></p>
+    <p class="dim small" id="qcMediaNote"></p>
     <div id="qcGoogleAccess" hidden>
       <button id="qcExportGoogle" aria-pressed="false">Include a separate Google review key</button>
       <div id="qcGoogleKeyRow" hidden>

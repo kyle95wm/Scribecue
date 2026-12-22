@@ -3,7 +3,8 @@ import { keyName } from './qcspeech.js';
 import { buildReview, openReview, hasReviewText, playbackReading, reviewSink, voiceReport, liveBlock, liveVoices, REVIEW_EXT } from './qc.js';
 import { reviewVoices, reviewAudio, voiceLabel, chosenVoice, cloudOf, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, isPersonalPollyKey, reviewPollyCreds, webPiper, downloadVoice, loadPiper, megabytes, missingVoiceAdvice } from './tts.js';
 import { HOSTED } from './config.js';
-import { initNotes, openNotes, startNotes, paintNotes, forNotes, notesRunning } from './qcnotes.js';
+import { HOW_TO, zipName, howTo, askZip, saveZip, removeHalfMade, outOfZip, DOWNLOAD_TIME } from './qczip.js';
+import { initNotes, openNotes, startNotes, paintNotes, forNotes, notesRunning, packedVideo } from './qcnotes.js';
 const $ = (id) => document.getElementById(id);
 let h, controller = null;
 export function refreshQc() {
@@ -137,7 +138,7 @@ export function initQc(hooks) {
   $('qcReadingsFile').onchange = async () => {
     const file = $('qcReadingsFile').files[0]; $('qcReadingsFile').value = ''; if (!file) return;
     $('qcAttachReadings').disabled = true; $('qcPackageInfo').textContent = 'Checking original readings…';
-    try { await h.attachAudio(file); refreshQc(); }
+    try { await h.attachAudio(await outOfZip(file)); refreshQc(); }
     catch (error) { $('qcPackageInfo').textContent = error.message; }
     finally { $('qcAttachReadings').disabled = false; }
   };
@@ -167,25 +168,33 @@ export function initQc(hooks) {
     if (report.some((v) => !v.available || !v.exportable)) return refreshQc();
     controller = new AbortController(); h.busy(true); $('qcExportAllowEdits').disabled = true; $('qcExportGoogle').disabled = true; $('qcGoogleKey').disabled = true; for (const id of POLLY_FIELDS) $(id).disabled = true;
     $('qcForScribecue').disabled = $('qcForNotes').disabled = $('qcExportStart').disabled = true; $('qcExportStop').hidden = false; $('qcExportProgress').hidden = false;
-    let sink;
+    let sink, handle = null;
+    const main = h.baseName() + REVIEW_EXT, zip = zipName(h.baseName()), film = packedVideo();
     try {
+      try { handle = await askZip(zip); } catch { throw new Error('Not saved.'); }
       sink = await reviewSink();
       if (!sink) throw new Error('Making a QC package needs browser disk storage. Use a current Chrome or Edge browser');
       const blob = await buildReview(project, (b) => reviewAudio(h.said(b), b.speed || 1, b.voice || project.settings.ttsVoice), {
         sink, signal: controller.signal, allowEdits, handoff: true, googleReviewKey, pollyReviewKey, progress: (done, total) => {
-          $('qcExportProgress').value = total ? done / total : 0;
+          $('qcExportProgress').value = total ? 0.5 * done / total : 0;
           $('qcExportStatus').textContent = `Packaging blocks: ${done} of ${total}`;
         },
       });
       if (controller.signal.aborted) throw new Error('QC export stopped');
       const prepared = await openReview(blob);
       if (controller.signal.aborted) throw new Error('QC export stopped');
-      const a = document.createElement('a'), url = URL.createObjectURL(blob);
-      a.href = url; a.download = h.baseName() + REVIEW_EXT; a.click();
+      const how = howTo({ kind: 'scribecue', main, video: film?.name || '', edits: allowEdits });
+      const name = await saveZip([{ name: HOW_TO, blob: new Blob([how]) }, { name: main, blob }, ...(film ? [{ name: film.name, blob: film }] : [])], {
+        name: zip, handle, progress: (f) => {
+          if (controller.signal.aborted) throw new Error('QC export stopped');
+          $('qcExportProgress').value = 0.5 + 0.5 * f;
+          $('qcExportStatus').textContent = `Packing: ${Math.round(f * 100)}%`;
+        },
+      });
       h.rememberReview(prepared.parsed.reviewHistory, project.projectId);
-      setTimeout(() => { URL.revokeObjectURL(url); sink.clean(); }, 60000);
-      $('qcExportStatus').textContent = 'QC package saved. Send it with the matching video. The video is not included.';
-    } catch (e) { await sink?.clean(); $('qcExportStatus').textContent = e.message; }
+      if (handle) await sink.clean(); else setTimeout(() => sink.clean(), DOWNLOAD_TIME);
+      $('qcExportStatus').textContent = `Saved ${name}. ${film ? 'Send it to the reviewer.' : 'Send it with the matching video.'}`;
+    } catch (e) { await sink?.clean(); await removeHalfMade(handle); $('qcExportStatus').textContent = e.message; }
     finally { controller = null; h.busy(false); $('qcExportAllowEdits').disabled = false; $('qcExportGoogle').disabled = false; $('qcGoogleKey').disabled = false; for (const id of POLLY_FIELDS) $(id).disabled = false; $('qcExportStop').hidden = true; $('qcExportProgress').hidden = true; refreshQc(); }
   };
 }

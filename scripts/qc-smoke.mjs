@@ -40,9 +40,9 @@ try {
  // Export actual Piper readings through the UI, then open them with no provider calls.
  await mode('write');
  await wait(`(async()=>{const t=await import('./js/tts.js');return t.reviewVoices().some(v=>v.exportable&&v.id.startsWith('piper:'));})()`);
- await js(`(async()=>{const t=await import('./js/tts.js');const v=t.reviewVoices().find(v=>v.exportable&&v.id.startsWith('piper:'));t.setTtsOption('voice',v.id);window.__anchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith('.scribecueqc'))window.__download=this.href;else __anchorClick.call(this);};document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();return true;})()`);
- await click('qcExportStart');await wait(`!!window.__download`);
- const real=await js(`(async()=>{const q=await import('./js/qc.js');window.__realFile=await fetch(__download).then(r=>r.blob());const r=await q.openReview(__realFile);return {readings:r.readings.length,live:r.live,allowEdits:q.reviewAllowsEdits(r),baseline:r.baselineId};})()`);
+ await js(`(async()=>{const t=await import('./js/tts.js');const v=t.reviewVoices().find(v=>v.exportable&&v.id.startsWith('piper:'));t.setTtsOption('voice',v.id);window.__anchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith('.zip'))window.__download=this.href;else __anchorClick.call(this);};document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();return true;})()`);
+ await js(`window.__pick=window.showSaveFilePicker;window.showSaveFilePicker=undefined;true`);await click('qcExportStart');await wait(`!!window.__download`);await js(`window.showSaveFilePicker=__pick;true`);
+ const real=await js(`(async()=>{const q=await import('./js/qc.js');window.__realFile=await fetch(__download).then(r=>r.blob()).then((async b=>(await import('./js/qczip.js')).outOfZip(new File([b],'a.zip'))));const r=await q.openReview(__realFile);return {readings:r.readings.length,live:r.live,allowEdits:q.reviewAllowsEdits(r),baseline:r.baselineId};})()`);
  assert.equal(real.allowEdits,false);
  assert.equal(real.readings,0);assert.equal(real.live,true);
  console.log('Piper package exported:',JSON.stringify(real));
@@ -50,8 +50,8 @@ try {
  assert.ok((await save()).reviewHistory.checkpoints.some(c=>c.id===real.baseline),'writer project keeps the QC starting point');
  await js(`window.__download=null;document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();true`);
  assert.equal(await js(`document.getElementById('qcExportAllowEdits').getAttribute('aria-pressed')`),'false');
- await click('qcExportAllowEdits');await click('qcExportStart');await wait(`!!window.__download`);
- assert.equal(await js(`(async()=>{const q=await import('./js/qc.js');const r=await q.openReview(await fetch(__download).then(r=>r.blob()));return q.reviewAllowsEdits(r);})()`),true);
+ await click('qcExportAllowEdits');await js(`window.__pick=window.showSaveFilePicker;window.showSaveFilePicker=undefined;true`);await click('qcExportStart');await wait(`!!window.__download`);await js(`window.showSaveFilePicker=__pick;true`);
+ assert.equal(await js(`(async()=>{const q=await import('./js/qc.js');const r=await q.openReview(await fetch(__download).then(r=>r.blob()).then((async b=>(await import('./js/qczip.js')).outOfZip(new File([b],'a.zip')))));return q.reviewAllowsEdits(r);})()`),true);
  await click('qcExportClose');
  // Only the creator's export dialog controls permissions; a default package is read-only.
  await js(`window.__drop=async file=>{const d=new DataTransfer();d.items.add(file);document.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));};__drop(new File([__realFile],'comments-only.scribecueqc'));true`);

@@ -1,3 +1,4 @@
+import { outOfZip } from './qczip.js';
 import { collaborationJob } from './collaboration.js';
 import { reviewItems } from './qcreview.js';
 import { picker } from './pickers.js';
@@ -112,14 +113,16 @@ export function initReviewCompare(hooks) {
   $('Stop').onclick = () => controller?.abort();
   $('Pick').onclick = () => { if (!working) $('File').click(); };
   $('File').onchange = async () => {
-    const file = $('File').files[0]; $('File').value = '';
+    let file = $('File').files[0]; $('File').value = '';
     if (!file || working) return;
+    try { file = await outOfZip(file); } catch (error) { return report(error); }
+    if (working) return;
     // A reviewer's spreadsheet has its own window.
     if (/\.xlsx$/i.test(file.name)) { $('Dlg').close(); return h.sheet(file); }
     working = true; result = null; finished = false; busy(true); render();
     try {
       current();
-      if (!/\.scribecueqc$/i.test(file.name)) throw new Error('Choose the returned .scribecueqc package or .xlsx spreadsheet');
+      if (!/\.scribecueqc$/i.test(file.name)) throw new Error('Choose the returned .scribecueqc package, .xlsx spreadsheet or zip');
       returned = file; status('Opening returned review…'); result = await compare(); current();
       const items = reviewItems(result, local);
       if (items.length) {

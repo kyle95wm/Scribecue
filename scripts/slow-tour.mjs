@@ -514,7 +514,7 @@ try {
     await exporting('Export extended video, no ffmpeg', '#ttsExtVideoExport', 'ttsExtStatus', 1800);
     await js(`document.getElementById('ttsExtendedAll').click(); 1`);
     await step('Export a QC package', async () => {
-      await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click(); 1`); await sleep(500);
+      await js(`window.showSaveFilePicker = undefined;document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click(); 1`); await sleep(500);
       const n = await saved();
       await click('#qcExportStart');
       await until(`window.__m.saved.length > ${n}`, 900, 500);

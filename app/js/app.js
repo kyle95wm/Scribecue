@@ -41,6 +41,7 @@ import { takesInfo, takeGroups, deleteTakesOf, unpackSession, rememberSession, b
 import { isSessionPackage, fromSession, SESSION_FILE } from './session.js';
 import { KINDS, kindOf, kindLabel, addRecent, filterRecents, whenText } from './recents.js';
 import { picker, refused, videoOut } from './pickers.js';
+import { HOW_TO, zipName, howTo, askZip, saveZip, removeHalfMade, tempFile, zipFiles, qcIn, DOWNLOAD_TIME } from './qczip.js';
 import { canMux } from './muxplan.js';
 import { browserName, noticeItems, needsNotice, noticeTitle, isMobile, readProblem } from './browser.js';
 import { afterEdit, blockFromPlayhead, blockUnder, nudgeFor, nudges, NUDGE, takeFrom, stopAt, returnsToStart, scrubber, cleanLead, leadFrom } from './nav.js';
@@ -77,7 +78,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, restoreReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom, reviewJob, reviewCommand } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, ffExact, plainName, narratorJob, narratorCopyFrom, reviewJob, reviewCommand } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -5298,12 +5299,16 @@ async function ffmpegMix(mix, video, codec, name, show, pauses = null, at = 0.7)
 // file chosen (mux-worker.js). If it stops or fails, the half-made file goes.
 function browserMix(mix, video, handle, progress) {
   const ext = video.name.split('.').pop().toLowerCase();
+  return browserVideo('js/mux-worker.js', { video, mix, handle, ext, replace: tts.mixInto === 'replace' }, progress);
+}
+function browserVideo(script, job, progress) {
+  const { handle } = job;
   return new Promise((resolve, reject) => {
-    const w = mixWorker = new Worker('js/mux-worker.js');
+    const w = mixWorker = new Worker(script);
     const end = (f, v) => {
       w.terminate();
       if (mixWorker === w) mixWorker = null;
-      if (f === reject) handle.remove?.().catch(() => {});
+      if (f === reject) removeHalfMade(handle);
       f(v);
     };
     w.onmessage = ({ data: m }) => {
@@ -5313,7 +5318,7 @@ function browserMix(mix, video, handle, progress) {
     };
     w.onerror = (e) => { e.preventDefault(); end(reject, new Error(e.message || 'the video writer didn’t load')); };
     w.stop = () => end(reject, stopped());
-    w.postMessage({ video, mix, handle, ext, replace: tts.mixInto === 'replace' });
+    w.postMessage(job);
   });
 }
 function runMix(job, transfer, progress) {
@@ -8264,15 +8269,20 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing && e.target === $('recFileStart')) { e.preventDefault(); saveRecordingFile(); }
 }, true);
 
-// A narration zip (from Record mode) is checked by the narration WAV inside it.
+// A QC package's zip opens what's in it: the package with its video, or a spreadsheet that has
+// come back. A narration zip (from Record mode) is checked by the narration WAV inside it.
 async function openPackage(f) {
-  act('Open a narration zip');
+  act('Open a zip');
+  const found = qcIn(await zipFiles(f));
+  if (found?.review) return openFiles([found.review, found.video].filter(Boolean));
+  if (found?.sheets.length > 1) return toast(`${f.name} has more than one spreadsheet. Unzip it, then open them one at a time`);
+  if (found) return openQcSheet(found.sheets[0]);
   const files = (await readZip(f)) || [];
   const wavs = files.filter((x) => /\.wav$/i.test(x.name));
   const notes = await Promise.all(wavs.map((x) => readNote(x.blob)));
   let k = notes.findIndex((n) => n && !n.altOnly);
   if (k < 0) k = notes.findIndex(Boolean);
-  if (k < 0) return toast(`${f.name} isn’t a narration zip from Scribecue`);
+  if (k < 0) return toast(`${f.name} isn’t a QC package or narration zip from Scribecue`);
   checkNarration(notes[k], f.name, wavs[k].blob);
 }
 
@@ -9308,29 +9318,58 @@ const qcVoicesExport = () => {
   const p = projectData(), report = voiceReport(p.blocks, p.settings, reviewVoices());
   return !!report.length && report.every((v) => v.available && v.exportable);
 };
-async function makeQcNotes({ video: withVideo, readings, timecode, subs, height, ffmpeg }, show) {
+// Whether this browser can make a reviewer's video of the one that's open, and if that has
+// sound (review-worker.js). Only where it has been tried: Chrome and Edge, which have the save picker.
+let reviewLook = null; // { file, answer }
+let ffFetch = null; // stops a video coming back from ffmpeg
+function browserReview() {
+  const file = S.videoFile;
+  if (!file || !S.hasVideo || !window.showSaveFilePicker || !window.VideoEncoder) return Promise.resolve({ can: false });
+  if (reviewLook?.file !== file) {
+    reviewLook = { file, answer: new Promise((resolve) => {
+      const w = new Worker('js/review-worker.js'), end = (v) => { w.terminate(); resolve(v); };
+      w.onmessage = ({ data: m }) => end(m.type === 'done' ? m : { can: false });
+      w.onerror = (e) => { e.preventDefault(); end({ can: false }); };
+      w.postMessage({ cmd: 'look', video: file });
+    }) };
+  }
+  return reviewLook.answer;
+}
+async function makeQcNotes({ video: withVideo, readings, timecode, subs, height, ffmpeg, browser }, show) {
   const status = $('qcExportStatus');
   if (!S.cues.length) return void report(status, 'Nothing to export yet.');
   act('Export QC notes');
   // As it is now: work can carry on while the video is made.
   const cues = S.cues.map((c) => ({ ...c })), file = S.videoFile, fps = S.fps, track = S.track || 0, all = S.extendedAll;
-  const base = baseName(), sheet = `${base} QC notes.xlsx`, out = `${base} QC video`;
+  const base = baseName(), sheet = `${base} QC notes.xlsx`, out = `${base} QC video`, zip = zipName(base);
   // Each row also keeps the block's own times, to find its place when the sheet comes back.
-  const saveSheet = async (rows, stops = withPauses()) => {
+  let handle = null, writing = false;
+  // The zip: the spreadsheet, how to fill it in, and the video if there's one.
+  const save = async (rows, stops, video = null, progress = () => {}) => {
     const sent = rows.map((r, i) => ({ ...r, sent: { start: cues[i].start, end: cues[i].end, held: stops && isExtended(cues[i], all) && !!spoken(cues[i].text) } }));
-    saveBlob(await toQcXlsx(sent, { fps }), sheet);
-    await new Promise((ok) => setTimeout(ok, 300));
+    const how = howTo({ kind: 'notes', main: sheet, video: video ? `${out}.mp4` : '', timecode, script: subs });
+    writing = true;
+    return saveZip([{ name: HOW_TO, blob: new Blob([how]) }, { name: sheet, blob: await toQcXlsx(sent, { fps }) }, ...(video ? [{ name: `${out}.mp4`, blob: video }] : [])], { name: zip, handle, progress });
+  };
+  // Where to save it, or false if it was cancelled.
+  const ask = async () => {
+    try { handle = await askZip(zip); return true; } catch { status.textContent = 'Not saved.'; return false; }
   };
   if (!withVideo || !file) {
-    await saveSheet(scriptCues());
-    return void report(status, `Saved ${sheet}. Send it with the video.`);
+    if (!(await ask())) return;
+    try { report(status, `Saved ${await save(scriptCues(), withPauses())}. Send it with the video.`); } catch (e) {
+      await removeHalfMade(handle);
+      report(status, `Couldn’t save the QC package: ${e.message}`);
+    }
+    return;
   }
   const pausing = withPauses() && readings, longer = hasExtended(), plainRows = scriptCues(pausing);
   // One mix or ffmpeg job at a time. mixing() counts this one, so ask the others.
   if (ffJob || !ttsMixStop.hidden || !ttsExtStop.hidden || !burnStop.hidden) return void report(status, 'Wait for the other export to finish first.');
   mixStopped = false;
   const step = (f, text) => { if (mixStopped) throw stopped(); show(f, text); };
-  let saved = '';
+  let temp = null;
+  if (!(await ask())) return;
   try {
     const ext = file.name.split('.').pop().toLowerCase();
     if (ffmpeg && !FF_VIDEOS.includes(ext)) throw new Error(`ffmpeg can make it from an MP4, MOV, MKV or WebM video, not a .${ext} file`);
@@ -9352,17 +9391,34 @@ async function makeQcNotes({ video: withVideo, readings, timecode, subs, height,
         target: loud.lufs ?? null, ceiling: loud.ceiling, stems: false,
       }, file, status, (f) => step(0.1 + 0.2 * f, `Mixing: ${Math.round(f * 100)}%`));
       mix = done.files[0].blob;
+    } else if (browser && (await browserReview()).sound) {
+      // The programme's own sound, in stereo.
+      const done = await mixProgramme({ readings: [], pauses: [], fade: 0, video: 1, reading: 1, kbps: 0, wavMix: true, target: null, ceiling: LOUDNESS[''].ceiling, stems: false },
+        file, status, (f) => step(0.3 * f, `Reading the sound: ${Math.round(f * 100)}%`));
+      mix = done.files[0].blob;
     }
-    await saveSheet(rows, pausing);
-    saved = sheet;
+    // The video is made first, then goes in the zip: the last tenth of the bar.
+    const pack = async () => {
+      const name = await save(rows, pausing, await temp.file(), (f) => step(0.9 + 0.1 * f, `Packing: ${Math.round(f * 100)}%`));
+      report(status, `Saved ${name}. Send it to the reviewer.`);
+    };
+    if (browser || ffmpeg) temp = await tempFile();
+    if (browser) {
+      const from = mix ? 0.3 : 0;
+      step(from, 'Making the video: 0%');
+      await browserVideo('js/review-worker.js', { cmd: 'make', video: file, mix, handle: temp.handle, fps: ffExact(fps), height, pauses, timecode, look: burnLook(),
+        subs: subs ? rows.map(({ start, end, text }) => ({ start, end, text })) : null }, (f) => step(from + (0.9 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
+      return void await pack();
+    }
     const srt = subs ? toSRT(rows.filter((c) => c.text.trim())) : '';
     if (!ffmpeg) {
       // What ffmpeg of one's own needs. A filter can't have just any letter in a file's name.
       const names = { mix: `${base} QC mix.wav`, srt: `${plainName(base)} QC script.srt`, filter: `${base} QC filter.txt` };
       const { command, filter } = reviewCommand({ video: file.name, mix: mix && names.mix, srt: names.srt, filter: names.filter, out: `${out}.mp4`, opts: job, pauses, track });
       const parts = [[mix, names.mix], [srt && new Blob([srt], { type: 'text/plain;charset=utf-8' }), names.srt], [filter && new Blob([filter], { type: 'text/plain' }), names.filter]].filter(([b]) => b);
+      const name = await save(rows, pausing);
       for (const [b, name] of parts) { saveBlob(b, name); await new Promise((ok) => setTimeout(ok, 300)); }
-      report(status, `Saved ${andList([sheet, ...parts.map(([, name]) => name)])}.`);
+      report(status, `Saved ${andList([name, ...parts.map(([, n]) => n)])}. Once you’ve made the video, send it with the zip.`);
       return command;
     }
     if (ffJob) throw new Error('ffmpeg is making another file. Wait for it, then try again');
@@ -9373,22 +9429,38 @@ async function makeQcNotes({ video: withVideo, readings, timecode, subs, height,
     const sending = (n) => step(from + 0.1 * n / total, `Sending to ffmpeg: ${sv.sizeText(n)} of ${sv.sizeText(total)}`);
     if (mix) await ffPut(`jobs/${id}/mix`, mix, (f) => sending(f * mix.size));
     await ffPut(`jobs/${id}/video`, file, (f) => sending((mix?.size || 0) + f * file.size));
-    await ffResult(id, (f) => step(from + 0.1 + (0.9 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
-    report(status, `Saved ${sheet} and ${out}.mp4. Send them both.`);
+    await ffRun(id, (f) => step(from + 0.1 + (0.75 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
+    // ffmpeg deletes it once it has gone.
+    ffFetch = new AbortController();
+    const got = await fetch(`ffmpeg/jobs/${id}/result`, { signal: ffFetch.signal });
+    if (!got.ok) throw new Error('ffmpeg didn’t send the video');
+    step(0.85, 'Getting the video from ffmpeg…');
+    await got.body.pipeTo(await temp.handle.createWritable(), { signal: ffFetch.signal });
+    ffJob = null;
+    await pack();
   } catch (e) {
     if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
-    if (e.stopped || mixStopped) status.textContent = saved ? `Stopped. ${sheet} is saved, without a video.` : 'Stopped.';
+    const why = e.name === 'QuotaExceededError' ? 'there isn’t enough free space on this computer' : e.message;
+    if (e.stopped || mixStopped) { await removeHalfMade(handle); status.textContent = 'Stopped. Nothing was saved.'; }
+    else if (writing) { await removeHalfMade(handle); report(status, `Couldn’t save the QC package: ${why}`); }
     else {
       // The spreadsheet doesn't need the video.
-      if (!saved) await saveSheet(plainRows, pausing);
-      report(status, `Saved ${sheet}, but couldn’t make the video: ${e.message}`);
+      try { report(status, `Saved ${await save(plainRows, pausing)}, but couldn’t make the video: ${why}`); } catch (e2) {
+        await removeHalfMade(handle);
+        report(status, `Couldn’t save the QC package: ${e2.message}`);
+      }
     }
+  } finally {
+    ffFetch = null;
+    // A download may still be reading it.
+    if (temp) { if (handle || mixStopped) await temp.clean(); else setTimeout(temp.clean, DOWNLOAD_TIME); }
   }
 }
 function stopExports() {
   mixStopped = true;
   mixWorker?.stop();
   ffXhr?.abort();
+  ffFetch?.abort();
   if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
 }
 
@@ -10946,11 +11018,12 @@ initQc({
   setSource(source, voice) { qcPlayer.stop(); stopSpeech(); S.qcLast = null; S.qcSource = source; S.qcPreviewVoice = voice; updateEditor(); updateInd(); },
   baseName, said, busy: (on) => { S.makingReview = on; },
   notes: {
-    state: () => ({ has: !!S.videoFile && S.hasVideo, voices: qcVoicesExport(), tts: ttsHere(), source: video.videoHeight, extended: withPauses() }),
+    state: () => ({ has: !!S.videoFile && S.hasVideo, voices: qcVoicesExport(), tts: ttsHere(), source: video.videoHeight, extended: withPauses(), file: S.videoFile }),
     ffmpeg: async () => {
       if (HOSTED) return null;
       try { const r = await fetch('ffmpeg/status', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; }
     },
+    browser: async () => (await browserReview()).can,
     make: makeQcNotes, stop: stopExports,
     copy: async (text) => toast(await copyText(text) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'),
   },

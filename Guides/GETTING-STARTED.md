@@ -568,7 +568,7 @@ When the script is finished, or to share it with someone who doesn't use Scribec
 | **Script as SRT** (`Ctrl/Cmd+E`) | The text and timings, for most players and editors |
 | **Script as WebVTT** (`Ctrl/Cmd+Shift+E`) | As SRT, and keeps each block's speed, voice and sounds-like words |
 | **Script as Excel** | A row for each block: its number, timecodes, text and notes |
-| **QC package** | For a reviewer: a file to open in Scribecue, or [a spreadsheet for their notes](QC.md#notes-in-a-spreadsheet) and a video to go with it |
+| **QC package** | For a reviewer: one zip with the video and a file to open in Scribecue, or [a spreadsheet for their notes](QC.md#notes-in-a-spreadsheet) |
 | **Description track** | All the readings as one WAV or MP3. Needs a [Piper](VOICES.md#piper-voices), [Kokoro](VOICES.md#kokoro-voices), [Google](VOICES.md#google-cloud-voices) or [Amazon Polly](VOICES.md#amazon-polly-voices) voice, in Write mode |
 | **Full mix** | The programme with the readings, lowered under each one, as one WAV or MP3. See [Exporting the full mix](WRITING.md#exporting-the-full-mix) |
 | **DAW markers** | A WAV to place and record lines in [another program](#daw-markers) |
@@ -589,9 +589,9 @@ Your project is your master copy, so keep it. The other files are made for one p
 
 | Sending to | Send | Make it with |
 | --- | --- | --- |
-| A reviewer, for a text to speech review | [QC package](QC.md#make-a-portable-qc-package) (`.scribecueqc`) | **Export → QC package** |
+| A reviewer, for a text to speech review | [QC package](QC.md#make-a-portable-qc-package) (`.zip`) | **Export → QC package** |
 | A reviewer, for a recorded mix | Project (`.scribecue`) and a review mix | `Ctrl/Cmd+S` |
-| A reviewer who doesn't use Scribecue | [A spreadsheet and a video](QC.md#notes-in-a-spreadsheet) | **Export → QC package**, then **Someone without Scribecue** |
+| A reviewer who doesn't use Scribecue | [A spreadsheet and a video](QC.md#notes-in-a-spreadsheet), in one zip | **Export → QC package**, then **Someone without Scribecue** |
 | The writer, after a review | The package or project you were sent, saved with your review | `Ctrl/Cmd+S` |
 | A narrator | [Recording file](RECORDING.md#making-the-recording-file) (`.scribecuerec`) | **Export → Recording file** |
 | Your other computer, partway through recording | [Session package](RECORDING.md#moving-to-another-computer) (`.scribesession`) | **Export → Session package**, or keep [takes in Google Drive](RECORDING.md#takes-in-google-drive) |

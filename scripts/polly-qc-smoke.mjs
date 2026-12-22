@@ -43,7 +43,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     return real('/polly-test.mp3');
   };
   const click=HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click=function(){if(this.download)window.__download=real(this.href).then(r=>r.blob());else click.call(this)};
+  HTMLAnchorElement.prototype.click=function(){if(this.download)window.__download=real(this.href).then(r=>r.blob()).then((async b=>(await import('./js/qczip.js')).outOfZip(new File([b],'a.zip'))));else click.call(this)};
 ` });
 
 const seed = async (aws) => {
@@ -127,10 +127,10 @@ await js(`document.getElementById('qcExportStart').click();true`); await sleep(2
 assert.match(await js(`document.getElementById('qcExportStatus').textContent`), /Paste the separate access key/);
 await js(`document.getElementById('qcPollyKey').value='AKIAMINE';document.getElementById('qcPollySecret').value='x';document.getElementById('qcExportStart').click();true`); await sleep(200);
 assert.match(await js(`document.getElementById('qcExportStatus').textContent`), /main AWS key/);
-await js(`document.getElementById('qcPollyKey').value='${REVIEW.key}';document.getElementById('qcPollySecret').value='${REVIEW.secret}';document.getElementById('qcPollyRegion').value='${REVIEW.region}';true`);
+await js(`document.getElementById('qcPollyKey').value='${REVIEW.key}';document.getElementById('qcPollySecret').value='${REVIEW.secret}';document.getElementById('qcPollyRegion').value='${REVIEW.region}';window.showSaveFilePicker=undefined;true`);
 await shot('polly-qc-export');
 await js(`document.getElementById('qcExportStart').click();true`);
-await wait(`/QC package saved/.test(document.getElementById('qcExportStatus').textContent)`, 300);
+await wait(`/^Saved .*QC package/.test(document.getElementById('qcExportStatus').textContent)`, 300);
 const kept = await js(`(async()=>{const q=await import('./js/qc.js');const r=await q.readReview(await __download);return {access:r.reviewAccess,voices:[...r.rereadVoices],read:r.readings.length}})()`);
 assert.deepEqual(kept.access, { polly: REVIEW });
 assert.deepEqual(kept.voices, [VOICE]);

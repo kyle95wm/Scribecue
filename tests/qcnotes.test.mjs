@@ -8,6 +8,7 @@ const here = { has: true, ffmpeg: true, voices: true, tts: true, source: 1080 };
 test('a first time makes a QC package, and a video with the readings and timecode', () => {
   const o = cleanChoices(null);
   assert.equal(o.kind, 'scribecue');
+  assert.equal(o.media, true, 'with its video');
   assert.deepEqual(notesPlan(o, here), { video: true, readings: true, timecode: true, subs: false, height: 720 });
 });
 
