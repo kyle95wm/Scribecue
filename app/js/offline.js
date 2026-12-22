@@ -293,8 +293,8 @@ async function deleteChosenVideos() {
 }
 
 export function openOffline() {
-  const d = $('offlineDlg');
-  if (!d.open) d.showModal();
+  // Always, even when it's open: search results may be showing instead.
+  $('offlineDlg').showModal();
   render();
 }
 

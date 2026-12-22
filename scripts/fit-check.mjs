@@ -227,6 +227,27 @@ const AUDIT_MORE = `(async () => {
       for (let i = 0; i < 40 && /Gathering the details/.test(set.textContent); i++) await wait(50); // Diagnostics fills in
       check(set, 'Settings → ' + tab.textContent.trim());
     }
+    // Every tab opens from every other, and a section found by search opens even when it
+    // was the one showing. Some sections share a window, so it can seem open already.
+    const tabs = [...document.querySelectorAll('#setTabs [role="tab"]')].filter((t) => t.getClientRects().length);
+    const showing = (t) => t.getAttribute('aria-selected') === 'true' && !document.getElementById(t.getAttribute('aria-controls')).hidden;
+    const search = document.getElementById('setSearch');
+    for (const from of tabs) {
+      for (const to of tabs) {
+        from.click();
+        to.click();
+        if (!showing(to)) out.push('Settings → ' + to.textContent + ' does not open from ' + from.textContent);
+        tabs.find((t) => t !== from && t !== to).click();
+      }
+      from.click();
+      search.value = from.textContent;
+      search.dispatchEvent(new Event('input'));
+      const hit = [...document.querySelectorAll('.setresult')].find((b) => b.querySelector('.setwhere').textContent.replace(' ›', '') === from.textContent);
+      if (!hit) { out.push('Settings search does not find ' + from.textContent); continue; }
+      hit.click();
+      await wait(20);
+      if (!showing(from)) out.push('Settings → ' + from.textContent + ' does not open from a search made in it');
+    }
     set.close();
   }
 

@@ -2023,8 +2023,8 @@ export function openTts() {
   checkFfmpeg();
   if (readKey()) loadGoogle(); // in case the key's voices have changed
   if (pollyCreds()) loadPolly();
-  const d = $('ttsDlg');
-  if (!d.open) d.showModal();
+  // Always, even when it's open: it may be showing its other section, or search results.
+  $('ttsDlg').showModal();
 }
 
 export function initTts(h) {
