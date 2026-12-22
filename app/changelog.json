@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.157.2",
+    "date": "2026-12-21",
+    "notes": "## Fixed\n\n- In Settings, **Text to speech** now opens when you click it from **Online voices**. Before, you had to go to another section first.\n- Searching Settings for something in the section you were already in could leave it blank. This affected Transcribing, Text to speech and Storage."
+  },
+  {
     "version": "0.157.1",
     "date": "2026-12-21",
     "notes": "## Fixed\n\n- With Claude, AI help could stop answering after a few messages with stills, with an error about a \"thinking block\". Chats and drafts now carry on.\n- Changing your notes or characters partway through a chat with Claude could cause the same error. That works now too."
