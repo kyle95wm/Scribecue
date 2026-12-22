@@ -202,6 +202,18 @@ try {
   await a.js(`import(${ttsJs}).then(m=>{m.tts.on=true;m.setTtsOption('voice','google:en-US-Standard-C');return true})`);
   await b.wait(`import(${ttsJs}).then(m=>m.tts.voice==='google:en-US-Standard-C')`, 'B reads with A’s voice');
   const voiceMs = performance.now() - t0;
+  // A's sounds-like words for every project reach B, only those the script uses.
+  // (setItem is stubbed, so the list is written as another tab would have.)
+  const everySay = (words) => `(()=>{localStorage['scribecue.say']=${JSON.stringify(JSON.stringify({ words }))};window.dispatchEvent(new StorageEvent('storage',{key:'scribecue.say'}));return true})()`;
+  await b.js(everySay([['describes', 'B’s own']]));
+  await a.js(everySay([['describes', 'dis-scribes'], ['Secret Client', 'x']]));
+  await b.wait(`JSON.stringify(scribecueShared.say())==='[["describes","dis-scribes"]]'`, 'B gets the word the script uses, and no other');
+  await b.js(`import(${ttsJs}).then(m=>{m.tts.on=true;return true})`);
+  await b.open(3);
+  await b.js(`(()=>{const t=document.getElementById('edText');t.focus();t.setSelectionRange(0,0);t.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',key:'P',altKey:true,shiftKey:true,bubbles:true,cancelable:true}));return true})()`);
+  await b.wait(`document.getElementById('sayDlg').open`, 'B opens Sounds like');
+  assert.deepEqual(await b.js(`[[...document.querySelectorAll('#sayRows input')].map(i=>i.value),[...document.querySelectorAll('#sayRows .every')].every(e=>e.hidden)]`), [['describes', 'dis-scribes'], true], 'B reads with A’s word, and can’t change A’s list');
+  await b.js(`document.getElementById('sayDlg').close();document.activeElement?.blur();true`);
   await b.js(`import(${ttsJs}).then(m=>{m.tts.on=true;m.setTtsOption('voice','piper:en_US-lessac-medium');return true})`);
   await b.wait(`/Only this shared project’s owner changes its voices/.test(document.getElementById('toast').textContent)`, 'B can’t change it');
   assert.equal(await b.js(`import(${ttsJs}).then(m=>m.tts.voice)`), 'google:en-US-Standard-C');

@@ -1471,7 +1471,10 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 /* Pops up under a selection in the block text, to set how it sounds. */
 #selSay { position: fixed; z-index: 40; padding: 2px 8px; font: 12px var(--mono); color: var(--accent); background: var(--panel2); border: 1px solid var(--accent); border-radius: 5px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
 #selSay:hover { background: var(--raise); }
-.sayrows { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; margin: 12px 0 4px; }
+.sayrows { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; margin: 12px 0 4px; }
+.sayrows.noevery { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+.sayrows .every { white-space: nowrap; }
+.sayrows .every[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .sayrows:empty { display: none; }
 .sayrows input { min-width: 0; font: 14px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .sayrows .arrow { color: var(--faint); }

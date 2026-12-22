@@ -1,3 +1,4 @@
+import { cleanEvery } from './saywords.js';
 import { cleanComments } from './comments.js';
 import { cleanBookmarks } from './bookmarks.js';
 import { cleanZones } from './nogo.js';
@@ -191,6 +192,8 @@ export function fromProject(json) {
       // How the programme dips under readings, and the Video / TTS slider, which block
       // dips and volumes build on.
       ...(typeof s.ttsSkipNotes === 'boolean' ? { ttsSkipNotes: s.ttsSkipNotes } : {}),
+      // The "sounds like" words for every project that this script uses (saywords.js).
+      ...(cleanEvery(s.ttsSay).length ? { ttsSay: cleanEvery(s.ttsSay) } : {}),
       ...(typeof s.ttsDuck === 'boolean' ? { ttsDuck: s.ttsDuck } : {}),
       ...(Number.isInteger(s.ttsDipDb) && s.ttsDipDb >= 1 && s.ttsDipDb <= 40 ? { ttsDipDb: s.ttsDipDb } : {}),
       ...(num(s.ttsDipFade) && s.ttsDipFade >= 0 && s.ttsDipFade <= 2 ? { ttsDipFade: s.ttsDipFade } : {}),

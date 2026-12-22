@@ -31,6 +31,7 @@ const SETTINGS = [
   ['stt', 'json', 'Transcribing'],
   ['proof', 'json', 'Spelling and grammar'],
   ['tts', 'json', 'Text to speech'],
+  ['say', 'json', 'Sounds like for every project'],
   ['ai', 'json', 'AI help'],
   ['keys', 'json', 'Keyboard shortcuts'],
   ['rec.lead', 'text', 'Recording'],

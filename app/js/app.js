@@ -83,6 +83,7 @@ import { waveKey, loadWave, saveWave, loadSound, saveSound } from './wavestore.j
 import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn, MIN_CLASH, bestTrack, drawDialogue, dialogueKey, loadDialogue, saveDialogue, cleanLaneEdits, editLines, retimeLine, lineAt, MIN_LINE, MAX_TEXT } from './dialogue.js';
 import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
 import { soundsLike, hasWord, mergeSay } from './tts.js';
+import { everyWords, changeEvery, editEvery, cleanEvery, everyIn, blockSay, usedSay, initEvery } from './saywords.js';
 import { startTips } from './tooltip.js';
 import { tts, webKokoro, kokoroReport, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedPercent, typedSpeed, nudgeSpeed, MIN_SPEED, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
@@ -340,7 +341,12 @@ const revive = (b) => Object.assign(mk(b.start, b.end, b.text, b.speed),
   b.ai === true ? { ai: true } : {},
   b.ai === true && typeof b.heard === 'string' && b.heard ? { heard: b.heard.slice(0, 200) } : {});
 // What text to speech reads for a block: its text, with its "sounds like" words.
-const said = (c) => soundsLike(c.text, c.say);
+const said = (c) => soundsLike(c.text, blockSay(c.text, c.say, everySay()));
+// The words for every project that are read with here: this browser's, or in QC the project's
+// own, and in someone else's shared project its owner's.
+const NO_WORDS = [];
+let ownerSay = NO_WORDS;
+const everySay = () => (qc() && S.qcSettings ? S.qcSettings.ttsSay || NO_WORDS : voiceLocked() ? ownerSay : everyWords());
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const idx = (id) => S.cues.findIndex((c) => c.id === id);
 const selIdx = () => (S.sel == null ? -1 : idx(S.sel));
@@ -795,6 +801,17 @@ function shareVoice() {
   if (!shared || myShare?.link !== 'owner') return;
   const r = readingSettings();
   shared.setVoice(r.ttsVoice); shared.setBase(r.ttsBase); shared.setSkipNotes(r.ttsSkipNotes);
+  shareSay();
+}
+// The owner's words for every project that this script uses. Sent when they change here, so
+// two of the owner's browsers with different lists don't keep replacing each other's.
+let saySent = '';
+function shareSay() {
+  if (!shared || myShare?.link !== 'owner' || !S.cues.length || qc()) return;
+  const list = usedSay(everyWords(), S.cues), key = `${sharedProjectId}|${JSON.stringify(list)}`;
+  if (key === saySent) return;
+  saySent = key;
+  shared.setSay(list);
 }
 function noteProjectReading() {
   if (!shared) return;
@@ -806,11 +823,14 @@ function noteProjectReading() {
     if (!kept) { shareVoice(); return; }
     useProjectVoice(kept.ttsVoice);
     useProjectReading({ base: kept.ttsBase, skipNotes: kept.ttsSkipNotes });
+    shareSay();
     updateEditor();
     return;
   }
   if (voiceLocked()) {
-    const owner = { ttsVoice: shared.voice(), ttsBase: shared.base(), ttsSkipNotes: shared.skipNotes() };
+    const owner = { ttsVoice: shared.voice(), ttsBase: shared.base(), ttsSkipNotes: shared.skipNotes(), ttsSay: shared.say() };
+    const reworded = JSON.stringify(ownerSay) !== JSON.stringify(owner.ttsSay);
+    if (reworded) ownerSay = owner.ttsSay;
     if (owner.ttsVoice) useProjectVoice(owner.ttsVoice);
     useProjectReading({ base: owner.ttsBase, skipNotes: owner.ttsSkipNotes });
     const qcNow = withProjectReading(S.qcSettings, owner);
@@ -819,6 +839,7 @@ function noteProjectReading() {
       refreshQc(); updateInd();
       clearTimeout(saveTimer); saveTimer = setTimeout(save, 400);
     }
+    if (reworded) readingsChanged();
   }
   updateEditor();
 }
@@ -862,7 +883,7 @@ async function startShared() {
   shared.observe(applyShared);
   shared.onGoogleKey((key) => { if (shared === copy) noteGoogleKey(key); });
   noteGoogleKey(shared.googleKey(), true);
-  for (const on of [shared.onVoice, shared.onBase, shared.onSkipNotes]) on.call(shared, () => { if (shared === copy) noteProjectReading(); });
+  for (const on of [shared.onVoice, shared.onBase, shared.onSkipNotes, shared.onSay]) on.call(shared, () => { if (shared === copy) noteProjectReading(); });
   const noteName = (name) => { if (shared === copy && name && myShare?.link !== 'owner') { sharedLib.noteShare(id, { title: name }); showDocName(); } };
   shared.onName(noteName);
   noteName(shared.name());
@@ -1572,7 +1593,7 @@ function loadSaved() {
       S.laneEdits = cleanLaneEdits(o.laneEdits);
       S.reviewId = typeof o.reviewId === 'string' ? o.reviewId : '';
       S.reviewAudio = S.reviewId ? null : cleanReviewAudio(o.reviewAudio);
-      S.qcSettings = o.qcSettings && typeof o.qcSettings === 'object' ? o.qcSettings : null;
+      S.qcSettings = o.qcSettings && typeof o.qcSettings === 'object' ? { ...o.qcSettings, ttsSay: cleanEvery(o.qcSettings.ttsSay) } : null;
       S.subName = o.subName || S.subName;
       S.savedDirty = o.dirty !== false;
       S.projectMedia = o.projectMedia || null;
@@ -5648,16 +5669,28 @@ edSpeedBox.addEventListener('blur', () => { setTypedSpeed(true); updateEditor();
 // Each block can say how text to speech should pronounce words in it, as pairs of
 // [written, said] in c.say. The text itself never changes (see said()).
 const sayDlg = $('sayDlg'), sayRows = $('sayRows');
-let sayFor = null, rows = [];
-function addSayRow(word = '', as = '') {
+let sayFor = null, rows = [], sayShown = [];
+// every: one of the words for every project. Only this browser's own list can be changed, so
+// in QC and in someone else's shared project such a word is changed for the block instead.
+const canEvery = () => !qc() && !voiceLocked();
+function addSayRow(word = '', as = '', every = false) {
   const w = document.createElement('input'), s = document.createElement('input');
-  const arrow = document.createElement('span'), del = document.createElement('button'), miss = document.createElement('div');
+  const arrow = document.createElement('span'), del = document.createElement('button'), miss = document.createElement('div'), all = document.createElement('button');
   w.value = word; w.placeholder = 'As written'; w.spellcheck = false; w.setAttribute('aria-label', 'Word or phrase, as written');
   s.value = as; s.placeholder = 'Say it like'; s.spellcheck = false; s.setAttribute('aria-label', 'How to say it');
   arrow.className = 'arrow'; arrow.textContent = '→';
   del.textContent = '×'; del.setAttribute('aria-label', 'Remove this word');
   miss.className = 'missing'; miss.textContent = 'This isn’t in the block’s text, so it won’t change anything.';
-  const row = { w, s, els: [w, arrow, s, del, miss] };
+  all.textContent = 'Every project'; all.className = 'every';
+  all.hidden = !canEvery();
+  const row = { w, s, every, was: every ? [word, as] : null, els: [w, arrow, s, all, del, miss] };
+  const showAll = () => {
+    all.setAttribute('aria-pressed', String(row.every));
+    all.dataset.tip = row.every ? 'Said this way in every project. Click to keep it to this block' : 'Say it this way in every project, now and later';
+  };
+  showAll();
+  all.addEventListener('click', () => { row.every = !row.every; showAll(); showSayAll(); });
+  del.hidden = every && !canEvery();
   const check = () => { miss.hidden = !w.value.trim() || hasWord(sayFor?.text || '', w.value); };
   w.addEventListener('input', check);
   check();
@@ -5672,13 +5705,16 @@ function addSayRow(word = '', as = '') {
   rows.push(row);
   return row;
 }
-const sayPairs = () => rows.map((r) => [r.w.value.trim(), r.s.value.trim()]).filter(([w, s]) => w && s);
+const pairsOf = (list) => list.map((r) => [r.w.value.trim(), r.s.value.trim()]).filter(([w, s]) => w && s);
+const sayPairs = () => pairsOf(rows);
+const everyRow = (r) => r.every && (canEvery() || (r.w.value.trim() === r.was[0] && r.s.value.trim() === r.was[1]));
+const ownPairs = () => pairsOf(rows.filter((r) => !everyRow(r)));
 // The other blocks that have any of these words, for "Use them in every block".
 const sayOthers = (c, pairs) => S.cues.filter((o) => o !== c && pairs.some(([w]) => hasWord(o.text, w)));
 function showSayAll() {
   if (!sayFor) return;
-  const n = sayOthers(sayFor, rows.map((r) => [r.w.value.trim()]).filter(([w]) => w)).length;
-  $('sayAllCount').textContent = n ? `(${n} other block${n === 1 ? '' : 's'})` : '(no other blocks have them)';
+  const n = sayOthers(sayFor, rows.filter((r) => !everyRow(r)).map((r) => [r.w.value.trim()]).filter(([w]) => w)).length;
+  $('sayAllCount').textContent = n ? `(${n} other block${n === 1 ? '' : 's'})` : rows.every(everyRow) ? '' : '(no other blocks have them)';
   $('sayAll').disabled = !n;
   if (!n) $('sayAll').checked = false;
 }
@@ -5696,7 +5732,12 @@ function openSay() {
   rows = [];
   sayRows.textContent = '';
   $('sayBlock').textContent = `block #${selIdx() + 1}`;
+  sayRows.classList.toggle('noevery', !canEvery());
+  $('sayEveryNote').hidden = !canEvery();
   for (const [w, as] of c.say || []) addSayRow(w, as);
+  const own = new Set(rows.map((r) => r.w.value.toLocaleLowerCase()));
+  for (const [w, as] of everyIn(c.text, everySay())) if (!own.has(w.toLocaleLowerCase())) addSayRow(w, as, true);
+  sayShown = rows.filter((r) => r.every).map((r) => r.was);
   let focus = null;
   if (picked && !picked.includes('\n') && picked.length <= 60) {
     focus = rows.find((r) => r.w.value.toLocaleLowerCase() === picked.toLocaleLowerCase())?.s || addSayRow(picked).s;
@@ -5713,18 +5754,45 @@ sayDlg.addEventListener('close', () => {
   const c = sayFor;
   sayFor = null;
   if (!c || !S.cues.includes(c)) return;
-  const pairs = sayPairs();
+  const pairs = ownPairs(), every = canEvery() ? cleanEvery(pairsOf(rows.filter((r) => r.every))) : [];
+  const listed = canEvery() && changeEvery((list) => editEvery(list, sayShown, every));
+  if (listed === null) toast('Couldn’t keep the word for every project: this browser’s storage is full or blocked');
   const others = $('sayAll').checked && pairs.length ? sayOthers(c, pairs) : [];
   const same = JSON.stringify(pairs) === JSON.stringify(c.say || []);
-  if (same && !others.length) return;
+  // Blocks with a word of their own that's now said that way everywhere follow the list from
+  // here on, so changing it there changes them too.
+  const alike = ([w, s]) => every.some(([ew, es]) => ew.toLocaleLowerCase() === w.toLocaleLowerCase() && es === s);
+  const follow = listed ? S.cues.filter((o) => o !== c && o.say?.some(alike)) : [];
+  if (same && !others.length && !follow.length) {
+    if (listed) { everyChanged(); toastEvery(every); }
+    return;
+  }
   pushUndo(); // one step, for this block and every other one
   if (!same) { if (pairs.length) c.say = pairs; else delete c.say; }
+  for (const o of follow) { o.say = o.say.filter((p) => !alike(p)); if (!o.say.length) delete o.say; }
   for (const o of others) o.say = mergeSay(o.say, pairs.filter(([w]) => hasWord(o.text, w)));
   changed();
+  if (listed) { everyWas = everyWords(); readingsChanged(); return toastEvery(every); }
   const words = pairs.length === 1 ? '1 word sounds' : `${pairs.length} words sound`;
   toast(others.length ? `${words} different when read aloud, in this block and ${others.length} other${others.length === 1 ? '' : 's'}. ⌘Z undoes it`
     : pairs.length ? `${words} different in this block when read aloud` : 'This block is read as written again');
 });
+function toastEvery(every) {
+  const now = new Set(every.map(([w]) => w.toLocaleLowerCase())), gone = sayShown.filter(([w]) => !now.has(w.toLocaleLowerCase()));
+  toast(gone.length ? `${gone.map(([w]) => `“${w}”`).join(', ')} no longer sound${gone.length === 1 ? 's' : ''} different in every project`
+    : `${every.map(([w]) => `“${w}”`).join(', ')} ${every.length === 1 ? 'sounds' : 'sound'} different in every project. The list is in Settings, Text to speech`);
+}
+// This browser's words for every project changed, here or in another tab.
+function everyChanged() {
+  if (qc()) return; // QC keeps the words it opened with
+  const gen = S.changeGen;
+  readingsChanged();
+  // The project keeps the ones it uses, so it has something to save when those change.
+  const used = (list) => JSON.stringify(usedSay(list, S.cues)), was = everyWas;
+  everyWas = everyWords();
+  if (S.changeGen === gen && used(was) !== used(everyWas)) changed(); // unless new block ends saved it already
+}
+let everyWas = everyWords();
 $('sayAdd').addEventListener('click', () => addSayRow().w.focus());
 $('sayTry').addEventListener('click', () => {
   if (qc()) {
@@ -5769,7 +5837,7 @@ function showSelSay(x, y) {
   if (qcLocked()) return;
   const word = sayable();
   if (!word) { selSay.hidden = true; return; }
-  const said = selCue()?.say?.some(([w]) => w.toLocaleLowerCase() === word.toLocaleLowerCase());
+  const said = [...(selCue()?.say || []), ...everySay()].some(([w]) => w.toLocaleLowerCase() === word.toLocaleLowerCase());
   selSay.textContent = said ? 'Sounds Like ✓' : 'Sounds Like';
   selSay.dataset.tip = pcKeys(`How text to speech says “${word}”, without changing the text (⌥⇧P)`);
   selSay.setAttribute('aria-label', speakable(selSay.dataset.tip, IS_MAC));
@@ -7325,7 +7393,7 @@ document.addEventListener('keydown', (e) => {
 const isDoc = (name) => isReview(name) || name.toLowerCase().endsWith(PROJECT_EXT) || isRecordingFile(name) || isSessionPackage(name);
 
 function readingSettings() {
-  return { ttsVoice: tts.voice || chosenVoice(), ttsBase: tts.base, ttsSkipNotes: tts.skipNotes };
+  return { ttsVoice: tts.voice || chosenVoice(), ttsBase: tts.base, ttsSkipNotes: tts.skipNotes, ttsSay: voiceLocked() ? ownerSay : everyWords() };
 }
 function reviewSettings() { return qc() && S.qcSettings ? S.qcSettings : readingSettings(); }
 function projectFileData() { const p = projectData(); return S.reviewId ? resaveReview(S.review, p, { includeReviewKey: true }) : JSON.stringify(p, null, 1); }
@@ -7337,6 +7405,8 @@ function mediaNow() {
 }
 // Whether this file is the project's video: the one it was saved with, or its copy in Drive.
 const isProjectVideo = (media, file) => sameMedia(media, file) || (isCopy(S.driveVideo, file) && sameMedia(media, S.driveVideo.source));
+// The words for every project that the script uses, for its file, or undefined for none.
+const saysUsed = () => { const list = usedSay(everySay(), S.cues); return list.length ? list : undefined; };
 function projectData() {
   return toProject({
     app: VERSION,
@@ -7354,7 +7424,7 @@ function projectData() {
     ownRecording: S.ownRec,
     driveVideo: S.driveVideo,
     media: mediaNow(),
-    settings: { mode: S.mode, offset: S.offset, ...reviewSettings(),
+    settings: { mode: S.mode, offset: S.offset, ...reviewSettings(), ttsSay: saysUsed(),
       ttsDuck: tts.duck, ttsDipDb: tts.dipDb, ttsDipFade: tts.dipFade, ttsMix: tts.mix, extendedAll: S.extendedAll, ttsOff: S.ttsOff },
     view: { playhead: now(), ...(selIdx() >= 0 ? { selected: selIdx() } : {}) },
   });
@@ -7698,7 +7768,8 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   if (base !== tts.base) setTtsOption('base', base);
   if (ttsVoice) setTtsOption('voice', ttsVoice);
   if (typeof p.settings.ttsSkipNotes === 'boolean') setTtsOption('skipNotes', p.settings.ttsSkipNotes);
-  S.qcSettings = readingSettings();
+  // A package reads with its own words. A project does too, and with this browser's others.
+  S.qcSettings = { ...readingSettings(), ttsSay: review ? p.settings.ttsSay || [] : mergeSay(everyWords(), p.settings.ttsSay) };
   if (review) for (const c of S.cues) { const r = reviewReading(review, c, S.qcSettings); if (r && c.qcReading == null) c.qcReading = r.offset; }
   S.review = review; S.reviewId = review ? crypto.randomUUID() : ''; S.reviewAudio = review ? null : p.reviewAudio || null; S.qcSource = review ? 'package' : 'video';
   syncQcPermission();
@@ -10679,7 +10750,7 @@ initQc({
 });
 
 initCheck({
-  blocks: () => S.cues, words: () => S.words, notes: () => S.notes, generalNotes, project: () => S.projectId,
+  blocks: () => S.cues, words: () => S.words, everySay, notes: () => S.notes, generalNotes, project: () => S.projectId,
   locked: () => S.mode === 'record', canEdit: () => !qc() && S.mode !== 'record', toast, tc,
   addWord(word) { S.words = cleanWords([...S.words, word]); changed(); },
   // Changes several blocks as one step to undo.
@@ -11400,6 +11471,7 @@ initTts({
   // Text to speech turned off for this project only, with TTS under the video.
   projectOff: () => S.ttsOff,
 });
+initEvery({ toast, changed: everyChanged, hear: (text) => speak(text, { speed: 1 }) });
 initTour();
 $('helpTour').addEventListener('click', () => { toggleHelp(false); startTour(S.mode); });
 $('helpLoop').addEventListener('click', () => { toggleHelp(false); showLoop(S.mode); });

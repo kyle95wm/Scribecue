@@ -103,12 +103,12 @@ Opening the link again works too.
 | Blocks: text, times, speeds, levels and notes | The video, unless the owner [sends it](#the-video) |
 | Comments | Readings, which each computer makes |
 | Suggested changes, in Pending review | Pickups and narration recordings |
-| How it's read: voice, base speed, and whether notes are read | Your other settings |
+| How it's read: voice, base speed, sounds-like words, and whether notes are read | Your other settings |
 
 ## Voices
 
-The project reads as the owner has it: their voices, base speed, and whether notes in
-[square brackets] are read.
+The project reads as the owner has it: their voices, base speed, sounds-like words, and
+whether notes in [square brackets] are read.
 
 - **The owner** changes these in Settings, and blocks' own voices, as usual.
 - **Everyone else** reads with them. Their Settings show them, but can't change them.

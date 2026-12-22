@@ -42,11 +42,11 @@ const straight = (w) => w.replace(/’/g, "'");
 const unaccented = (w) => w.normalize('NFD').replace(/\p{M}/gu, '');
 
 // The words a project treats as right: its own list, the capitalised names in the notes for
-// AI help, and the words with a "sounds like".
-export function knownWords({ words = [], notes = '', blocks = [] } = {}) {
+// AI help, and the words with a "sounds like", in a block or for every project (say).
+export function knownWords({ words = [], notes = '', blocks = [], say = [] } = {}) {
   const known = new Set(words.map((w) => straight(w).toLowerCase()));
   for (const { word } of wordsIn(notes)) if (word[0] !== word[0].toLowerCase()) known.add(straight(word).toLowerCase());
-  for (const b of blocks) for (const [written] of b.say || []) for (const { word } of wordsIn(written)) known.add(straight(word).toLowerCase());
+  for (const list of [say, ...blocks.map((b) => b.say || [])]) for (const [written] of list) for (const { word } of wordsIn(written)) known.add(straight(word).toLowerCase());
   return known;
 }
 

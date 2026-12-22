@@ -4,6 +4,7 @@
 // Block text is shared text, so two people typing in one block merge letter by letter.
 // Times, voice and other settings take the latest change. Record mode's pickups, readings
 // and the video stay on each computer.
+import { cleanEvery } from './saywords.js';
 import * as Y from '../vendor/yjs.js';
 import { cleanComments } from './comments.js';
 import { cleanBookmarks } from './bookmarks.js';
@@ -177,6 +178,10 @@ export class SharedProject {
   skipNotes() { const v = this.#access('skipNotes'); return v === '1' ? true : v === '0' ? false : null; }
   setSkipNotes(skip) { this.#setAccess('skipNotes', typeof skip === 'boolean' ? (skip ? '1' : '0') : ''); }
   onSkipNotes(fn) { return this.#onAccess('skipNotes', fn); }
+  // The owner's "sounds like" words for every project that this script uses, or [].
+  say() { try { return cleanEvery(JSON.parse(this.#access('say'))); } catch { return []; } }
+  setSay(list) { this.#setAccess('say', list?.length ? JSON.stringify(list) : ''); }
+  onSay(fn) { return this.#onAccess('say', fn); }
   // The project's video, sealed in the owner's Google Drive, as JSON (sharedvideo.js), or ''.
   // Only the owner sets it.
   video() { return this.#access('video'); }

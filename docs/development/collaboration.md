@@ -285,6 +285,10 @@ project (a room). See `relay/README.md` to run or deploy it. The rules are in
   ("1.15") and `skipNotes` ("1" or "0"), sent with the voice. Others read with them, and their
   Settings show them but can't change them. Missing (from an older owner's copy) leaves
   theirs as it is.
+- **Sounds like for every project:** the words in the owner's list (`saywords.js`) that the
+  script uses go in `access` as `say`, a JSON list of [written, said]. Only those are sent,
+  as the list may name other clients' characters. Others read with them, not their own list.
+  Projects and QC packages carry them as `settings.ttsSay`. A package with any is version 7.
 - QC keeps the reading settings it opened with (`S.qcSettings`). A reviewer opens in QC before
   the owner's arrive, so QC takes them as they come (`withProjectReading`).
 - `scripts/relay-share-smoke.mjs` runs two browsers at 6× with 1,500 blocks through the

@@ -56,6 +56,18 @@ const AUDIT = `(() => {
     if (outside($('wavInCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Import takes');
     d.close();
   }
+  // Sounds like, with many long words, each with its Every project button.
+  {
+    const d = document.getElementById('sayDlg'), box = document.getElementById('sayRows');
+    box.innerHTML = '<input value="A long double-barrelled name"><span class="arrow">→</span><input value="how it is said"><button class="every" aria-pressed="true">Every project</button><button>×</button>'.repeat(14);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Sounds like runs off the window when full');
+    if (sideways(d) || d.scrollWidth > d.clientWidth + 2) out.push('Sounds like scrolls sideways when full');
+    document.getElementById('sayDone').focus();
+    if (outside(document.getElementById('sayDone').getBoundingClientRect())) out.push('Done is out of reach in Sounds like');
+    d.close();
+    box.textContent = '';
+  }
   // Check the words, with a long list and every button.
   {
     const d = document.getElementById('wordsDlg'), $ = (id) => document.getElementById(id);

@@ -70,7 +70,7 @@ async function refresh() {
   const blocks = withText();
   try {
     const found = await runWorker(blocks.map(({ id, text }) => ({ id, text })),
-      knownWords({ words: h.words(), notes: `${h.generalNotes()}\n${h.notes()}`, blocks }), showProgress);
+      knownWords({ words: h.words(), notes: `${h.generalNotes()}\n${h.notes()}`, blocks, say: h.everySay?.() || [] }), showProgress);
     issues = mergeIssues(blocks, aiIssues(suggestions, blocks), found).filter((i) => !ignored.has(issueKey(i)));
     rows = groupIssues(issues);
   } finally {

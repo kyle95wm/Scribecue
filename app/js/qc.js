@@ -5,13 +5,14 @@ import { hashReading, prepareReviewBaseline } from './qcreview.js';
 import { fromProject, validIdentity, validRevision } from './project.js';
 import { speechSpec, speechKey, sameSpeech, rewriteOf, additionOf, rereads } from './qcspeech.js';
 import { isPollyVoice, validPollyKey } from './polly.js';
+import { blockSay } from './saywords.js';
 export const REVIEW_EXT = '.scribecueqc';
 const MAGIC = 'SCQC0001', FOOTER = 12, MAX_MANIFEST = 16 * 1024 * 1024;
 const bytes = (s) => new TextEncoder().encode(s);
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 export const reviewAllowsEdits = (review) => review?.permissions?.allowEdits === true;
 export const isReview = (name) => String(name).toLowerCase().endsWith(REVIEW_EXT);
-export const readingKey = (b, s = {}) => JSON.stringify([b.text, b.say || [], b.speed || 1,
+export const readingKey = (b, s = {}) => JSON.stringify([b.text, blockSay(b.text, b.say, s.ttsSay), b.speed || 1,
   b.voice || s.ttsVoice || '', s.ttsBase ?? 1, s.ttsSkipNotes === true]);
 export function hasReviewText(block, settings = {}) {
   let text = String(block.text || '').replace(/<[^>]*>|\{[^}]*\}/g, '');
@@ -53,7 +54,7 @@ export function projectReadingOf(copy) {
 // QC's reading settings once a shared project's voice, base speed and notes setting arrive
 // from its owner, or null when they already read with them. QC keeps the settings it opened
 // with, and someone who joins to review opens in QC before the owner's arrive: without this,
-// QC keeps theirs. owner: { ttsVoice, ttsBase, ttsSkipNotes }, each left out (null or '')
+// QC keeps theirs. owner: { ttsVoice, ttsBase, ttsSkipNotes, ttsSay }, each left out (null or '')
 // until the owner has sent it.
 export function withProjectReading(settings, owner) {
   if (!settings || !owner) return null;
@@ -61,7 +62,9 @@ export function withProjectReading(settings, owner) {
   if (owner.ttsVoice) next.ttsVoice = owner.ttsVoice;
   if (owner.ttsBase > 0) next.ttsBase = owner.ttsBase;
   if (typeof owner.ttsSkipNotes === 'boolean') next.ttsSkipNotes = owner.ttsSkipNotes;
-  return ['ttsVoice', 'ttsBase', 'ttsSkipNotes'].some((k) => next[k] !== settings[k]) ? next : null;
+  const say = Array.isArray(owner.ttsSay) && JSON.stringify(owner.ttsSay) !== JSON.stringify(settings.ttsSay || []);
+  if (say) next.ttsSay = owner.ttsSay;
+  return say || ['ttsVoice', 'ttsBase', 'ttsSkipNotes'].some((k) => next[k] !== settings[k]) ? next : null;
 }
 // Which readings QC makes ahead of the playhead, so they start on time: a live package's
 // ('package'), a shared project's, read here with its own voices ('shared'), or the preview
@@ -122,7 +125,9 @@ function manifestParts(project, readings, allowEdits = false, baselineId = null,
   const { reviewAudio, ...packageProject } = project;
   // Readings for added blocks need version 4, so older versions say to update rather than fail.
   // Version 6 is Polly's readings and keys, which older versions would call damaged.
-  const version = access?.polly || proposals.some((r) => isPollyVoice(r.voice)) ? 6
+  // Version 7 has "sounds like" words for every project, without which older versions would
+  // think the readings had changed.
+  const version = project.settings?.ttsSay?.length ? 7 : access?.polly || proposals.some((r) => isPollyVoice(r.voice)) ? 6
     : live ? 5 : proposals.some((r) => r.originalOffset == null) ? 4 : proposals.length || access?.googleKey ? 3 : 2;
   const reviewKeys = access?.googleKey || access?.polly ? { ...(access.googleKey ? { googleKey: access.googleKey } : {}), ...(access.polly ? { polly: access.polly } : {}) } : null;
   const json = bytes(JSON.stringify({ review: version, ...(baselineId ? { reviewBaseline: baselineId } : {}), permissions: { allowEdits: allowEdits === true }, project: packageProject, readings,
@@ -151,7 +156,7 @@ export async function readReview(file) {
   if (!length || length > MAX_MANIFEST || end - length < 8) throw new Error('The QC package is damaged');
   const audioEnd = end - length;
   let m; try { m = JSON.parse(await file.slice(audioEnd, end).text()); } catch { throw new Error('The QC package is damaged'); }
-  if (![1, 2, 3, 4, 5, 6].includes(m.review)) throw new Error('This QC package needs a newer Scribecue version');
+  if (![1, 2, 3, 4, 5, 6, 7].includes(m.review)) throw new Error('This QC package needs a newer Scribecue version');
   if (m.reviewBaseline != null && !validRevision(m.reviewBaseline)) throw new Error('The QC starting point is damaged');
   const parsed = fromProject(m.project); // Check the script before exposing any audio.
   if (!Array.isArray(m.readings) || m.readings.length > 100000) throw new Error('The QC readings are damaged');
