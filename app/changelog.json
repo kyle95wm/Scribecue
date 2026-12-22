@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.161.1",
+    "date": "2026-12-22",
+    "notes": "## A simpler QC video\n\n- In **Export → QC package → Someone without Scribecue**, the video no longer has **Timecode** and **The script** switches.\n- The timecode is always on the picture, to match the spreadsheet. The script never is, so it doesn't cover what they're checking. It's in the spreadsheet.\n- To make a video with the script on it, use **Export → Video with subtitles**.\n\n## Fixed\n\n- **How to review.txt** mentioned the time on the picture even when the package had no video."
+  },
+  {
     "version": "0.161.0",
     "date": "2026-12-22",
     "notes": "## New Claude models in AI help\n\n- With a Claude key, AI help now offers **Claude Opus 5.6**, **Sonnet 5.6** and **Fable 5.2**. Pick one in **Settings → AI help**.\n- Opus 5.6 is the default when you first connect Claude. If you're already connected, you keep the model you picked.\n- Opus 5.5, Sonnet 5.5 and Fable 5.1 are still in the list.\n- Anthropic keeps what you send to Opus 5.6 and Fable for 30 days. If your organization has a zero data retention agreement, use Sonnet 5.6 or Opus 5.5.\n\n## Fixed\n\n- The cost estimate for Claude Fable was too low. It's now about 2–4 cents a draft."
