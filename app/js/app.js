@@ -24,7 +24,8 @@ import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialo
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
 import { collaborationJob, retainHistory, makesFiles } from './collaboration.js';
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
-import { initPending, startPending, addPending, endPending, pendingGhost, livePending } from './qcpending.js';
+import { initPending, startPending, addPending, endPending, pendingGhost, livePending, pendingBusy } from './qcpending.js';
+import { readWorkbook, readReturned } from './qcsheet.js';
 import { cleanCharacters } from './characters.js';
 import { toProject, fromProject, sameMedia, PROJECT_EXT, cleanPickup, cleanNotes, rowNotes, cleanWords, cleanRecording, cleanOwnRecording, cleanReading, newIdentity, validIdentity, cleanReviewHistory, cleanReviewAudio, projectTitle as titleOf, shownName, UNTITLED } from './project.js';
 import { headsUp, RECORDING_EXT, isRecordingFile, askedAnyway, scriptFix, fixed as isFixed, cleanFix, toRecordingFile, fromRecordingFile, readGrace, GRACE, sameVideo, compareScript, nextRecording, typedStartOver, pickupsFor, takesKey, nextOwn } from './recording.js';
@@ -34,6 +35,7 @@ import { prepareWords, syncWords, forWhisper } from './wordscheck.js';
 import { inPause } from './narrationscan.js';
 import { readZip } from './zip.js';
 import { toXlsx, toQcXlsx, scriptLanguage } from './xlsx.js';
+import { notesRunning } from './qcnotes.js';
 import { initRecord } from './record.js';
 import { takesInfo, takeGroups, deleteTakesOf, unpackSession, rememberSession, browserFolder, canUseFolders, canKeepInBrowser } from './takestore.js';
 import { isSessionPackage, fromSession, SESSION_FILE } from './session.js';
@@ -75,7 +77,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, restoreReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, plainName, narratorJob, narratorCopyFrom, reviewJob, reviewCommand } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -1514,6 +1516,115 @@ function acceptLive(decisions) {
   liveCount = 0;
   refreshLive();
   toast('Done. Accepted changes are in the script for everyone');
+}
+// ---------------------------------------------------------------- a reviewer's spreadsheet
+// Notes from a spreadsheet sent to someone without Scribecue: a window says what's in it, then
+// the notes become comments and the changes go to Pending review.
+const sheetDlg = $('sheetDlg');
+let sheetIn = null; // { name, book, found }
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+function readSheet(book) {
+  const found = readReturned(book, { blocks: projectData().blocks, fps: S.fps, follows: (b) => following(b),
+    lengthOf: (text) => speechLength(soundsLike(text, blockSay(text, [], everySay()))).secs });
+  // Opened before: comments it brought then aren't added twice.
+  const at = new Map(S.cues.map((c) => [c.uid, c]));
+  const all = found.comments.length;
+  found.comments = found.comments.filter((c) => !(at.get(c.uid)?.comments || (at.has(c.uid) ? [] : S.comments)).some((x) => x.text === c.text));
+  return { ...found, again: all - found.comments.length };
+}
+async function openQcSheet(file) {
+  act('Open QC notes');
+  if (S.reviewId || sharedLimited()) return toast('Open the writer’s project to bring in a spreadsheet of QC notes');
+  if (!canComment()) return toast('Switch to Write or QC to bring in a spreadsheet of QC notes');
+  if (sheetDlg.open) return;
+  if (pendingBusy()) return toast('Finish or close Pending review first, then open the spreadsheet');
+  try {
+    const book = await readWorkbook(file), found = readSheet(book);
+    if (sheetDlg.open) return;
+    sheetIn = { name: file.name, book };
+    showSheet(found);
+    sheetDlg.showModal();
+    ($('sheetGo').hidden ? $('sheetCancel') : $('sheetGo')).focus();
+  } catch (e) { console.error(e); toast(`Couldn’t read ${file.name}: ${e.message}`); }
+}
+function showSheet({ items, comments, unclear, gone, again, done }) {
+  const some = items.length || comments.length, bits = [];
+  if (items.length) bits.push(`${count(items.length, 'block change')} to choose from in Pending review`);
+  if (comments.length) bits.push(`${count(comments.length, 'comment')} to add`);
+  $('sheetWhat').textContent = [some ? `${sheetIn.name} has ${bits.join(', and ')}.` : `There’s nothing new in ${sheetIn.name}.`,
+    unclear.length || gone.length ? 'To check:' : ''].filter(Boolean).join(' ');
+  const list = [...unclear.map((u) => [`Row ${u.row}`, `${u.why[0].toUpperCase()}${u.why.slice(1)}.${u.words ? ` “${u.words}”` : ''}`]),
+    ...(gone.length ? [[`${gone.length === 1 ? 'A row is' : `${gone.length} rows are`} missing`, `${gone.length === 1 ? `Block ${gone[0]} is` : `Blocks ${listNums(gone)} are`} still in your script. If ${gone.length === 1 ? 'it was' : 'they were'} meant to go, remove ${gone.length === 1 ? 'it' : 'them'} yourself.`]] : [])];
+  $('sheetList').hidden = !list.length;
+  $('sheetList').replaceChildren(...list.map(([name, text]) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="what"><strong></strong><span class="dim small"></span></span>';
+    li.querySelector('strong').textContent = name;
+    li.querySelector('.small').textContent = text;
+    return li;
+  }));
+  const note = [unclear.length ? 'Each row to check is kept as a comment.' : '', again + done ? `${again + done} already in your project.` : ''].filter(Boolean).join(' ');
+  $('sheetNote').textContent = note;
+  $('sheetNote').hidden = !note;
+  $('sheetGo').hidden = !some;
+  $('sheetCancel').textContent = some ? 'Cancel' : 'Close';
+}
+function takeSheet() {
+  const { name, book } = sheetIn, found = readSheet(book); // as the script is now
+  sheetDlg.close();
+  if (found.comments.length) {
+    pushUndo();
+    const at = new Map(S.cues.map((c) => [c.uid, c])), created = new Date().toISOString(), author = found.by || 'Reviewer';
+    for (const c of found.comments) {
+      const b = at.get(c.uid), made = { id: newCommentId(), text: c.text, author, created, resolved: false };
+      if (b) (b.comments ||= []).push(made); else S.comments.push({ ...made, time: c.time || 0 });
+    }
+    changed();
+    if (!found.items.length) toggleComments(true);
+  }
+  if (found.items.length) startPending({ name, live: true, sheet: true, items: found.items }, found.items);
+  const n = found.comments.length;
+  toast([n ? `${count(n, 'comment')} added` : '', found.items.length ? `${count(found.items.length, 'block change')} to choose from in Pending review` : ''].filter(Boolean).join('. '));
+}
+$('sheetGo').addEventListener('click', takeSheet);
+$('sheetCancel').addEventListener('click', () => sheetDlg.close());
+document.addEventListener('keydown', (e) => { if (sheetDlg.open) e.stopPropagation(); }, true);
+// The choices: only what the reviewer changed is taken, so anything else changed since stays.
+function acceptSheet({ items }, decisions) {
+  const asked = new Map(items.map((i) => [i.uid, i])), take = decisions.filter((d) => d.choice === 'remote' && asked.has(d.uid)), missed = [];
+  if (take.length) {
+    statsCheck(); // the reviewer's writing, not this person's
+    pushUndo();
+    const touched = [];
+    for (const d of take) {
+      const { ours, theirs } = asked.get(d.uid), i = S.cues.findIndex((c) => c.uid === d.uid);
+      if (!ours) {
+        if (i >= 0) continue;
+        const { edited, ...block } = { ...theirs, ...(d.edit || {}) }, c = revive({ ...block, uid: d.uid });
+        S.cues.push(c); adapt(c); touched.push(c);
+        continue;
+      }
+      const c = S.cues[i];
+      if (!c) { missed.push(d); continue; }
+      if (!theirs) {
+        if (edit?.id === c.id) { edit = null; edText.blur(); }
+        if (S.sel === c.id) select(null, { seek: false });
+        S.cues.splice(i, 1);
+        continue;
+      }
+      const to = { ...theirs, ...(d.edit || {}) };
+      if (to.text !== ours.text) { c.text = to.text; adapt(c); }
+      if (to.start !== ours.start || to.end !== ours.end) { c.start = to.start; c.end = to.end; }
+      touched.push(c);
+    }
+    sortCues();
+    for (const c of touched) fitAuto(c);
+    changed();
+    statsRebase();
+  }
+  endPending();
+  refreshLive();
+  toast(`${take.length - missed.length ? `Done. ${count(take.length - missed.length, 'block change')} made — ${undoHint()}` : 'Done. No blocks were changed'}${missed.length ? `. ${count(missed.length, 'block')} deleted meanwhile` : ''}`);
 }
 function changed(id = null) {
   noteEdits(id);
@@ -5243,13 +5354,13 @@ const mixBlocks = (pausing) => S.cues.filter((c) => spoken(c.text)).map((c) => {
   const extended = pausing && isExt(c);
   return { start: c.start, text: said(c), speed: c.speed, voice: c.voice, dip: extended ? 0 : blockDip(c), gain: volGain(c), extended };
 });
-const mixing = () => !ttsMixStop.hidden || !ttsExtStop.hidden;
+const mixing = () => !ttsMixStop.hidden || !ttsExtStop.hidden || notesRunning();
 ttsMixExport.addEventListener('click', () => checkFirst(exportMix));
 async function exportMix() {
   act('Export full mix');
   const file = S.videoFile;
   if (!file) return (ttsMixStatus.textContent = 'Open the programme’s video or audio first.');
-  if (mixing()) return (ttsMixStatus.textContent = 'Wait for the extended video to finish first.');
+  if (mixing()) return (ttsMixStatus.textContent = 'Wait for the other export to finish first.');
   const pausing = withPauses();
   const blocks = mixBlocks(pausing);
   if (!blocks.length) return (ttsMixStatus.textContent = 'There are no blocks with text yet.');
@@ -5359,7 +5470,7 @@ async function exportExtended() {
   act('Export extended video');
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(ttsExtStatus, 'Open the programme’s video first.');
-  if (mixing()) return (ttsExtStatus.textContent = 'Wait for the full mix to finish first.');
+  if (mixing()) return (ttsExtStatus.textContent = 'Wait for the other export to finish first.');
   const blocks = mixBlocks(true);
   if (!blocks.some((b) => b.extended)) return report(ttsExtStatus, 'No block is extended yet.');
   pause();
@@ -5436,12 +5547,7 @@ for (const [btn, code] of [['ttsCmdAddCopy', 'ttsCmdAdd'], ['ttsCmdReplaceCopy',
   $(btn).addEventListener('click', async () => toast(await copyText($(code).textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
 }
 for (const stop of [ttsMixStop, ttsExtStop]) {
-  stop.addEventListener('click', () => {
-    mixStopped = true;
-    mixWorker?.stop();
-    ffXhr?.abort();
-    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
-  });
+  stop.addEventListener('click', stopExports);
 }
 ttsAllStop.addEventListener('click', () => { measuring = false; stopSpeech(); });
 // A job carries on when the settings close: it shows under the header.
@@ -8993,7 +9099,7 @@ function exportSubs(fmt) {
   if (S.mode === 'record') return toast('The script is locked in Record mode');
   if (qc() && S.reviewId) return toast('To send your review back, save the QC package and send that file');
   if (!S.cues.length) return toast('Nothing to export yet');
-  act(`Export ${fmt === 'notes' ? 'QC notes' : fmt}`);
+  act(`Export ${fmt}`);
   checkFirst(() => writeSubs(fmt));
 }
 // Blocks marked extended are short on the timeline, but not in another tool. pauses: timed
@@ -9006,9 +9112,8 @@ async function writeSubs(fmt) {
   const blob = fmt === 'xlsx'
     ? await toXlsx(cues, { fps: S.fps, lang: scriptLanguage(chosenVoiceInfo(), chosenVoice()),
       text: S.mode === 'transcribe' ? 'Transcript' : 'Description' })
-    : fmt === 'notes' ? await toQcXlsx(cues, { fps: S.fps })
     : new Blob([fmt === 'vtt' ? toVTT(cues) : toSRT(cues)], { type: 'text/plain;charset=utf-8' });
-  const name = fmt === 'notes' ? `${baseName()} QC notes.xlsx` : `${baseName()}.${fmt}`;
+  const name = `${baseName()}.${fmt}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -9157,7 +9262,7 @@ async function makeBurn() {
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(burnStatus, 'Open the programme’s video first.');
   if (!burnOpts.subs && !burnOpts.timecode && !burnOpts.heads) return report(burnStatus, 'Choose the script, the timecode or the heads-up.');
-  if (ffJob) return report(burnStatus, 'Wait for ffmpeg to finish the other file first.');
+  if (ffJob || mixing()) return report(burnStatus, 'Wait for ffmpeg to finish the other file first.');
   const job = burnJob(), ass = needsASS(job), base = baseName(), name = `${base} - subtitles`;
   const srt = ass ? burnASS(dawBlocks(), job, S.fps) : toSRT(dawBlocks());
   const ext = file.name.split('.').pop().toLowerCase();
@@ -9192,6 +9297,99 @@ async function makeBurn() {
     busy(burnGo, burnBar, false);
     burnStop.hidden = true;
   }
+}
+
+// For a reviewer without Scribecue: a spreadsheet for their notes and, if wanted, a video with
+// the readings in it and the timecode on the picture (see qcnotes.js). The spreadsheet's times
+// are the video's, stops for extended blocks included, so it's made once the readings are.
+// It's saved even if the video then fails. Resolves to an ffmpeg command, with none in Docker.
+const qcVoice = (c) => c.voice || reviewSettings().ttsVoice;
+const qcVoicesExport = () => {
+  const p = projectData(), report = voiceReport(p.blocks, p.settings, reviewVoices());
+  return !!report.length && report.every((v) => v.available && v.exportable);
+};
+async function makeQcNotes({ video: withVideo, readings, timecode, subs, height, ffmpeg }, show) {
+  const status = $('qcExportStatus');
+  if (!S.cues.length) return void report(status, 'Nothing to export yet.');
+  act('Export QC notes');
+  // As it is now: work can carry on while the video is made.
+  const cues = S.cues.map((c) => ({ ...c })), file = S.videoFile, fps = S.fps, track = S.track || 0, all = S.extendedAll;
+  const base = baseName(), sheet = `${base} QC notes.xlsx`, out = `${base} QC video`;
+  // Each row also keeps the block's own times, to find its place when the sheet comes back.
+  const saveSheet = async (rows, stops = withPauses()) => {
+    const sent = rows.map((r, i) => ({ ...r, sent: { start: cues[i].start, end: cues[i].end, held: stops && isExtended(cues[i], all) && !!spoken(cues[i].text) } }));
+    saveBlob(await toQcXlsx(sent, { fps }), sheet);
+    await new Promise((ok) => setTimeout(ok, 300));
+  };
+  if (!withVideo || !file) {
+    await saveSheet(scriptCues());
+    return void report(status, `Saved ${sheet}. Send it with the video.`);
+  }
+  const pausing = withPauses() && readings, longer = hasExtended(), plainRows = scriptCues(pausing);
+  // One mix or ffmpeg job at a time. mixing() counts this one, so ask the others.
+  if (ffJob || !ttsMixStop.hidden || !ttsExtStop.hidden || !burnStop.hidden) return void report(status, 'Wait for the other export to finish first.');
+  mixStopped = false;
+  const step = (f, text) => { if (mixStopped) throw stopped(); show(f, text); };
+  let saved = '';
+  try {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ffmpeg && !FF_VIDEOS.includes(ext)) throw new Error(`ffmpeg can make it from an MP4, MOV, MKV or WebM video, not a .${ext} file`);
+    let rows = plainRows, pauses = [], mix = null;
+    const job = reviewJob({ timecode, subs, height, mix: readings, look: burnLook(), fps });
+    if (readings) {
+      const reads = mixBlocks(pausing).map((b) => ({ ...b, voice: b.voice || qcVoice(b) }));
+      const ids = cues.filter((c) => spoken(c.text)).map((c) => c.id);
+      pause();
+      const made = await makeReadings(reads, (k, n) => step(0.1 * k / n, `Making readings: ${k} of ${n}`));
+      const line = extendedTimeline(made.map(({ start, w }, k) => ({ start, secs: w.secs, extended: reads[k].extended })));
+      pauses = line.pauses;
+      const secs = new Map(ids.map((id, k) => [id, made[k].w.secs]));
+      if (longer) rows = timedScript(cues, all, (c) => secs.get(c.id) ?? 0, pausing);
+      const levels = mixLevels(tts.mix), loud = LOUDNESS[tts.loudness] || LOUDNESS[''];
+      const done = await mixProgramme({
+        readings: made.map(({ w }, k) => ({ start: line.starts[k], samples: w.samples, rate: w.rate, dip: reads[k].dip, gain: reads[k].gain })),
+        pauses, fade: tts.dipFade, video: levels.video, reading: levels.reading, kbps: 0, wavMix: true,
+        target: loud.lufs ?? null, ceiling: loud.ceiling, stems: false,
+      }, file, status, (f) => step(0.1 + 0.2 * f, `Mixing: ${Math.round(f * 100)}%`));
+      mix = done.files[0].blob;
+    }
+    await saveSheet(rows, pausing);
+    saved = sheet;
+    const srt = subs ? toSRT(rows.filter((c) => c.text.trim())) : '';
+    if (!ffmpeg) {
+      // What ffmpeg of one's own needs. A filter can't have just any letter in a file's name.
+      const names = { mix: `${base} QC mix.wav`, srt: `${plainName(base)} QC script.srt`, filter: `${base} QC filter.txt` };
+      const { command, filter } = reviewCommand({ video: file.name, mix: mix && names.mix, srt: names.srt, filter: names.filter, out: `${out}.mp4`, opts: job, pauses, track });
+      const parts = [[mix, names.mix], [srt && new Blob([srt], { type: 'text/plain;charset=utf-8' }), names.srt], [filter && new Blob([filter], { type: 'text/plain' }), names.filter]].filter(([b]) => b);
+      for (const [b, name] of parts) { saveBlob(b, name); await new Promise((ok) => setTimeout(ok, 300)); }
+      report(status, `Saved ${andList([sheet, ...parts.map(([, name]) => name)])}.`);
+      return command;
+    }
+    if (ffJob) throw new Error('ffmpeg is making another file. Wait for it, then try again');
+    const { id } = await ffCall('POST', 'jobs', { burn: job, video: ext, track, name: out, ...(pauses.length ? { pauses: pauses.map((p) => [p.at, p.secs]) } : {}) });
+    ffJob = id;
+    if (srt) await ffPut(`jobs/${id}/subs`, new Blob([srt], { type: 'text/plain' }), () => {});
+    const total = file.size + (mix?.size || 0), from = mix ? 0.3 : 0;
+    const sending = (n) => step(from + 0.1 * n / total, `Sending to ffmpeg: ${sv.sizeText(n)} of ${sv.sizeText(total)}`);
+    if (mix) await ffPut(`jobs/${id}/mix`, mix, (f) => sending(f * mix.size));
+    await ffPut(`jobs/${id}/video`, file, (f) => sending((mix?.size || 0) + f * file.size));
+    await ffResult(id, (f) => step(from + 0.1 + (0.9 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
+    report(status, `Saved ${sheet} and ${out}.mp4. Send them both.`);
+  } catch (e) {
+    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
+    if (e.stopped || mixStopped) status.textContent = saved ? `Stopped. ${sheet} is saved, without a video.` : 'Stopped.';
+    else {
+      // The spreadsheet doesn't need the video.
+      if (!saved) await saveSheet(plainRows, pausing);
+      report(status, `Saved ${sheet}, but couldn’t make the video: ${e.message}`);
+    }
+  }
+}
+function stopExports() {
+  mixStopped = true;
+  mixWorker?.stop();
+  ffXhr?.abort();
+  if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
 }
 
 // Scripts Scribecue opens: SRT, VTT, plain text, and Frazier's .adc files.
@@ -10575,6 +10773,7 @@ function openFiles(files) {
     else if (SCRIPT.test(f.name)) loadSubsFile(f).catch((e) => { console.error(e); toast(`Couldn’t open ${f.name}${readProblem(e)}`); });
     else if (/\.wav$/i.test(f.name)) readNote(f).then((n) => (n ? checkNarration(n, f.name, f) : loadVideoFile(f)));
     else if (/\.zip$/i.test(f.name)) openPackage(f);
+    else if (/\.xlsx$/i.test(f.name)) openQcSheet(f);
     else loadVideoFile(f);
   }
 }
@@ -10607,7 +10806,6 @@ const actions = {
   exportSrt: () => exportSubs('srt'),
   exportVtt: () => exportSubs('vtt'),
   exportXlsx: () => exportSubs('xlsx'),
-  exportQcNotes: () => exportSubs('notes'),
   exportTrack: () => {
     if (!writing()) return modeOnly('The description track', 'write');
     openTts();
@@ -10747,6 +10945,15 @@ initQc({
   project: projectData, review: () => S.review, canCreate: () => !S.reviewId, toast, source: () => S.qcSource, qc, shared: sharedQc,
   setSource(source, voice) { qcPlayer.stop(); stopSpeech(); S.qcLast = null; S.qcSource = source; S.qcPreviewVoice = voice; updateEditor(); updateInd(); },
   baseName, said, busy: (on) => { S.makingReview = on; },
+  notes: {
+    state: () => ({ has: !!S.videoFile && S.hasVideo, voices: qcVoicesExport(), tts: ttsHere(), source: video.videoHeight, extended: withPauses() }),
+    ffmpeg: async () => {
+      if (HOSTED) return null;
+      try { const r = await fetch('ffmpeg/status', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; }
+    },
+    make: makeQcNotes, stop: stopExports,
+    copy: async (text) => toast(await copyText(text) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'),
+  },
 });
 
 initCheck({
@@ -11740,11 +11947,12 @@ initReviewCompare({
     if (S.reviewId) return false;
     return openProject(new File([project], name), handle, true, generation, audio);
   },
-  baseName, toast, time: tc, startPending, addPending, endPending,
+  baseName, toast, time: tc, startPending, addPending, endPending, sheet: openQcSheet,
   apply: (file, handle, name, generation) => openProject(new File([file], name), handle, true, generation),
 });
 initPending({
-  time: tc, readTime, toast, authoring: () => !S.reviewId, finish: (file, decisions) => (file === LIVE ? acceptLive(decisions) : finishReview(file, decisions)),
+  time: tc, readTime, toast, authoring: () => !S.reviewId, closed: () => refreshLive(),
+  finish: (file, decisions) => (file === LIVE ? acceptLive(decisions) : file.sheet ? acceptSheet(file, decisions) : finishReview(file, decisions)),
   numbers: () => new Map(S.cues.map((c, i) => [c.uid, i + 1])),
   redraw: () => { tlDirty = true; },
   // Show the change: select your block, and bring both versions into view.

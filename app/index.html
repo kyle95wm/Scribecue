@@ -599,11 +599,19 @@ docker compose up -d --build</code></pre>
     <p id="reviewCompareIntro">Combine returned comments and permitted corrections with your work. The package’s original
       readings and editing permission stay with the review. Nothing is uploaded.</p>
     <button id="reviewComparePick">Choose returned review</button>
-    <input id="reviewCompareFile" type="file" accept=".scribecueqc" hidden>
+    <input id="reviewCompareFile" type="file" accept=".scribecueqc,.xlsx" hidden>
     <p id="reviewCompareStatus" role="status"></p>
     <progress id="reviewCompareProgress" class="jobbar" max="1" value="0" hidden aria-label="Comparing returned review"></progress>
     <button id="reviewCompareStop" hidden>Stop</button>
     <div class="updbtns"><button id="reviewCompareSave" class="hl" hidden>Save combined review</button><button id="reviewCompareClose">Close</button></div>
+  </dialog>
+
+  <dialog id="sheetDlg" class="updbox" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Notes from a spreadsheet</h2>
+    <p id="sheetWhat" role="status"></p>
+    <ul id="sheetList" class="offlinelist takeslist" tabindex="0" aria-label="What to check" hidden></ul>
+    <p id="sheetNote" class="dim small" hidden></p>
+    <div class="updbtns"><button id="sheetGo" class="hl">Bring them in</button><button id="sheetCancel">Cancel</button></div>
   </dialog>
 
   <dialog id="exportDlg" class="updbox wizard exportdlg" aria-labelledby="exportTitle">
@@ -614,8 +622,7 @@ docker compose up -d --build</code></pre>
       <section class="expgroup qc-export" aria-labelledby="expReviewer">
         <h3 id="expReviewer">For a reviewer</h3>
         <div class="expcards">
-          <label class="wzcard"><input type="radio" name="expPick" value="exportQc"><span><strong>QC package</strong><span class="dim">the project and its Google, Amazon Polly and Kokoro readings, ready to review on another computer</span></span></label>
-          <label class="wzcard"><input type="radio" name="expPick" value="exportQcNotes"><span><strong>QC notes as Excel</strong><span class="dim">the script in a spreadsheet, with room for notes to the writer, narrator and mixer</span></span></label>
+          <label class="wzcard"><input type="radio" name="expPick" value="exportQc"><span><strong>QC package</strong><span class="dim">for a reviewer with Scribecue, or a spreadsheet and a video for one without</span></span></label>
         </div>
       </section>
       <section class="expgroup write-only" aria-labelledby="expNarrator">
@@ -893,6 +900,23 @@ docker compose up -d --build</code></pre>
   </dialog>
   <dialog id="qcExportDlg" class="updbox" aria-labelledby="qcExportTitle">
     <h2 id="qcExportTitle">Make a QC package</h2>
+    <h3 id="qcForTitle">Who’s reviewing?</h3>
+    <p class="updstatus lookrow" role="group" aria-labelledby="qcForTitle" id="qcForRow"><button type="button" id="qcForScribecue" aria-pressed="true">Someone with Scribecue</button><button type="button" id="qcForNotes" aria-pressed="false">Someone without Scribecue</button></p>
+    <div id="qcNotesPart" hidden>
+      <p>Makes an Excel spreadsheet with a row for each block. They write notes, say who each is for, and can ask for a block to be reworded, removed or added. Open it here when it comes back to bring in what they wrote.</p>
+      <h3 id="qcVideoTitle">Video</h3>
+      <p class="updstatus lookrow" role="group" aria-labelledby="qcVideoTitle"><button type="button" id="qcVideoOn" aria-pressed="false">Include a video</button></p>
+      <div id="qcVideoOpts">
+        <h3 id="qcVideoShowTitle">In the video</h3>
+        <p class="updstatus lookrow" role="group" aria-labelledby="qcVideoShowTitle"><button type="button" id="qcVideoReadings" aria-pressed="true">The readings</button><button type="button" id="qcVideoTc" aria-pressed="true">Timecode</button><button type="button" id="qcVideoSubs" aria-pressed="false">The script</button></p>
+        <div id="qcVideoRes">
+          <h3 id="qcVideoHeightTitle">Resolution</h3>
+          <p class="updstatus lookrow" role="group" aria-labelledby="qcVideoHeightTitle" id="qcVideoHeight"><button type="button" data-height="0">Original</button><button type="button" data-height="480">480p</button><button type="button" data-height="720">720p</button><button type="button" data-height="1080">1080p</button></p>
+        </div>
+      </div>
+      <p class="dim small" id="qcVideoNote"></p>
+    </div>
+    <div id="qcPackagePart">
     <p>Includes the project, comments and the audio of Google, Amazon Polly and Kokoro blocks. The reviewer needs no key or Docker to play it. Send the matching video separately.</p>
     <p>Piper blocks are read on the reviewer’s computer, so the file stays small. They need the same voice. Built-in and browser-provided online voices can’t be used: choose another voice in Write mode, or supply a recorded review video.</p>
     <button id="qcExportAllowEdits" aria-pressed="false" aria-describedby="qcExportPermissionInfo">Allow reviewers to edit blocks</button>
@@ -914,9 +938,16 @@ docker compose up -d --build</code></pre>
         <p class="updstatus"><label for="qcPollyRegion">Region</label> <select id="qcPollyRegion"></select></p>
       </div>
     </div>
+    </div>
     <p id="qcExportCost" class="warnbox" hidden>Making Google Cloud or Amazon Polly readings sends the text to them and uses your allowance. Uncached readings may cost money.</p>
     <p id="qcExportStatus" class="dim small" role="status"></p>
     <progress id="qcExportProgress" max="1" value="0" hidden aria-label="QC package progress"></progress>
+    <div id="qcNotesCmds" class="ffcmds" hidden>
+      <p>To make the video with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a> on
+        your computer, run this in a folder with the video and the files you just saved:</p>
+      <p class="ffcmdhead">Video for the reviewer <button id="qcNotesCmdCopy">Copy</button></p>
+      <pre id="qcNotesCmd"></pre>
+    </div>
     <div class="updbtns"><button id="qcExportStart" class="hl">Make QC package</button><button id="qcExportStop" hidden>Stop</button><button id="qcExportClose">Close</button></div>
   </dialog>
 
@@ -2268,7 +2299,7 @@ docker compose up -d --build</code></pre>
     </div>
   </div>
 
-  <input type="file" id="fileSubs" accept=".scribecueqc,.scribecue,.scribecuerec,.scribecue-rec,.scribesession,.scribecuesession,.zip,.srt,.vtt,.txt,.adc,video/*,audio/*,.mkv,.mov,.m4a" multiple hidden>
+  <input type="file" id="fileSubs" accept=".scribecueqc,.scribecue,.scribecuerec,.scribecue-rec,.scribesession,.scribecuesession,.zip,.srt,.vtt,.txt,.adc,.xlsx,video/*,audio/*,.mkv,.mov,.m4a" multiple hidden>
   <input type="file" id="fileVideo" accept="video/*,audio/*,.mkv,.mov,.m4a" hidden>
   <input type="file" id="fileDialogue" accept=".srt,.vtt" hidden>
   <!-- pops up under a selection in the block text; at the top level so it's placed by the window -->

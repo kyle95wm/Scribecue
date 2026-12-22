@@ -2,7 +2,7 @@
 // text and notes. An .xlsx is a zip of XML files;
 // stored without compression, which Excel, Numbers, LibreOffice and Google Sheets all read.
 
-import { storeZip } from './zip.js';
+import { storeZip, crc32 } from './zip.js';
 import { fmtTC } from './formats.js';
 
 // The language code for the sheet's name, such as 'en' or 'fr', from a voice's language
@@ -32,17 +32,19 @@ export function sheetName(lang = 'en') {
 
 // The rows under the headers: [number, in, out, script, note] for each block, with times as
 // SMPTE timecode at fps.
-const tidy = (s) => String(s || '').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim();
+export const tidy = (s) => String(s || '').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim();
 export const scriptRows = (cues, fps = 25) =>
   cues.map((c, i) => [i + 1, fmtTC(c.start, fps), fmtTC(c.end, fps), tidy(c.text), tidy(c.notes)]);
 
 // Text for XML: escaped, without the control characters XML can't hold.
-const xml = (s) => String(s).replace(/[^\t\n\x20-퟿-�\u{10000}-\u{10FFFF}]/gu, '')
+const legal = (s) => String(s).replace(/[^\t\n\x20-퟿-�\u{10000}-\u{10FFFF}]/gu, '');
+const xml = (s) => legal(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const COLS = 'ABCDEF';
-// Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text.
-const STYLES = { header: 1, cell: 2, text: 3 };
+const COLS = 'ABCDEFGH';
+// Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text,
+// 4 a time to type in, kept as text so Excel doesn't make a time of day of it.
+const STYLES = { header: 1, cell: 2, text: 3, time: 4 };
 // Column widths, in characters: narrow for the number and times, wide for the text.
 const WIDTHS = [8, 13, 13, 55, 30];
 function cell(ref, v, s) {
@@ -57,7 +59,7 @@ function row(r, values, style) {
 
 // A sheet with its header row in view, printed one page wide. after: what Excel wants
 // between the rows and the page's margins, such as a filter.
-function worksheet(widths, body, after = '') {
+function worksheet(widths, body, after = '', hidden = -1) {
   const last = COLS[widths.length - 1];
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
@@ -68,7 +70,7 @@ function worksheet(widths, body, after = '') {
     '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
     '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="21"/>' +
-    '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' +
+    '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${i === hidden ? ' hidden="1"' : ''}/>`).join('') + '</cols>' +
     `<sheetData>${body.join('')}</sheetData>${after}` +
     // Printed one page wide, as many pages down as it takes.
     '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
@@ -84,24 +86,44 @@ export const sheetXml = (rows, text = 'Description') => worksheet(WIDTHS, [row(1
 // that aren't about a block, such as a description that's missing.
 export const QC_SHEET = 'QC notes';
 export const QC_SPARE = 30;
-export const QC_HEADERS = ['Block', 'Start', 'End', 'Description', 'Who it’s for', 'QC note'];
+export const QC_HEADERS = ['Block', 'Start', 'End', 'Description', 'Who it’s for', 'Change', 'QC note', 'Block ID'];
+// The last column is hidden: which block each row is, whatever its number becomes later. It's
+// in the filter's range, so sorting by another column keeps each ID on its own row.
 // The menu. Excel splits it at commas, so none has one. Searching the filter for "narrator"
 // finds each that names them.
 export const QC_WHO = ['Writer', 'Narrator', 'Mixer', 'Writer + narrator', 'Writer + mixer', 'Narrator + mixer', 'Writer + narrator + mixer'];
-const QC_WIDTHS = [9, 15, 15, 55, 30, 60];
+// What a note asks for, when it's more than a comment. New words for a block go in the note,
+// so its description stays as it was sent. An added block's can go in either.
+export const QC_CHANGES = ['Reword', 'Remove', 'Add'];
+const QC_WIDTHS = [9, 15, 15, 55, 30, 14, 52, 40];
+// A check of a block's words as they were sent, to tell when they've been typed over.
+export const sentCrc = (text) => crc32(new TextEncoder().encode(tidy(legal(text)))).toString(16);
+// What a row's hidden cell holds, for reading the sheet back (qcsheet.js): the block's ID and
+// number, its times in the project and as shown in ms, whether the video stops for it, and the
+// check of its words. sent: the block's own { start, end }, and held, when those shown differ.
+const ms = (t) => Math.round(t * 1000);
+const idCell = (c, n, { start, end, held = false } = c.sent || c) =>
+  [c.uid, n, ms(start), ms(end), ms(c.start), ms(c.end), held ? 1 : 0, sentCrc(c.text)].join('|');
 export const qcRows = (cues, fps = 25) => [
-  ...scriptRows(cues, fps).map((r) => [...r.slice(0, 4), '', '']),
+  ...scriptRows(cues, fps).map((r, i) => [...r.slice(0, 4), '', '', '', cues[i].uid ? idCell(cues[i], i + 1) : '']),
   ...Array.from({ length: QC_SPARE }, () => QC_HEADERS.map(() => '')),
 ];
-export function qcSheetXml(rows) {
-  const last = rows.length + 1, who = `E2:E${last}`;
+// The hidden column's header also says the frame rate the times are in, and how many blocks
+// were sent, so a deleted row can be told. That column doesn't wrap, or every row would be as
+// tall as it needs.
+export function qcSheetXml(rows, fps = 25) {
+  const last = rows.length + 1, who = `E2:E${last}`, change = `F2:F${last}`;
   const rule = (priority, dxf, formula) => `<cfRule type="expression" dxfId="${dxf}" priority="${priority}"><formula>${xml(formula)}</formula></cfRule>`;
-  return worksheet(QC_WIDTHS, [row(1, QC_HEADERS, () => STYLES.header),
-    ...rows.map((values, i) => row(i + 2, values, (col) => (col >= 3 ? STYLES.text : STYLES.cell)))],
-  `<autoFilter ref="A1:F${last}"/>` +
-    // Blue once picked, and orange while there's a note with nobody to send it to.
-    `<conditionalFormatting sqref="${who}">${rule(1, 0, 'LEN(TRIM($E2))>0')}${rule(2, 1, 'AND(LEN(TRIM($F2))>0,LEN(TRIM($E2))=0)')}</conditionalFormatting>` +
-    `<dataValidations count="1"><dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick from the list, so this note shows when someone looks for theirs. Keep what you typed?" promptTitle="Who it’s for" prompt="Click the arrow and pick who should act on this note." sqref="${who}"><formula1>"${xml(QC_WHO.join(','))}"</formula1></dataValidation></dataValidations>`);
+  const heads = [...QC_HEADERS.slice(0, -1), `${QC_HEADERS.at(-1)}|1|${fps}|${rows.filter((r) => r.at(-1)).length}`];
+  return worksheet(QC_WIDTHS, [row(1, heads, () => STYLES.header),
+    ...rows.map((values, i) => row(i + 2, values, (col) => (col === QC_HEADERS.length - 1 ? STYLES.cell : col >= 3 ? STYLES.text : col ? STYLES.time : STYLES.cell)))],
+  `<autoFilter ref="A1:H${last}"/>` +
+    // Blue once picked. Orange while there's a note or a change with nobody to send it to, or
+    // new words are still to be written.
+    `<conditionalFormatting sqref="${who}">${rule(1, 0, 'LEN(TRIM($E2))>0')}${rule(2, 1, 'AND(LEN(TRIM($F2))+LEN(TRIM($G2))>0,LEN(TRIM($E2))=0)')}</conditionalFormatting>` +
+    `<conditionalFormatting sqref="${change}">${rule(3, 1, 'OR(AND($F2="Reword",LEN(TRIM($G2))=0),AND($F2="Add",LEN(TRIM($D2))+LEN(TRIM($G2))=0))')}${rule(4, 0, 'LEN(TRIM($F2))>0')}</conditionalFormatting>` +
+    `<dataValidations count="2"><dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick from the list, so this note shows when someone looks for theirs. Keep what you typed?" promptTitle="Who it’s for" prompt="Click the arrow and pick who should act on this note." sqref="${who}"><formula1>"${xml(QC_WHO.join(','))}"</formula1></dataValidation>` +
+    `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick Reword, Remove or Add, or leave it empty for an ordinary note." promptTitle="Change" prompt="Only if the block should change. Reword: write the new words under QC note. Add: use an empty row at the end, with its time under Start and its words under Description or QC note." sqref="${change}"><formula1>"${xml(QC_CHANGES.join(','))}"</formula1></dataValidation></dataValidations>`, QC_HEADERS.length - 1);
 }
 
 const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
@@ -112,10 +134,11 @@ const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
   '<border><left/><right/><top/><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+  '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom"/></xf>' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>' +
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>' +
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+  '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf></cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   // For QC notes: who one is for, and one with nobody picked.
   '<dxfs count="2"><dxf><font><b/></font><fill><patternFill><bgColor rgb="FFCFE5FF"/></patternFill></fill></dxf>' +
@@ -163,5 +186,5 @@ export const toXlsx = (cues, { fps = 25, lang = 'en', text = 'Description', date
 // The same for a reviewer's notes.
 export function toQcXlsx(cues, { fps = 25, date } = {}) {
   const rows = qcRows(cues, fps);
-  return workbook(workbookXml(QC_SHEET, `$A$1:$F$${rows.length + 1}`), qcSheetXml(rows), date);
+  return workbook(workbookXml(QC_SHEET, `$A$1:$H$${rows.length + 1}`), qcSheetXml(rows, fps), date);
 }

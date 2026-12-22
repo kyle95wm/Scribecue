@@ -226,3 +226,36 @@ test('heads-up: block text keeps italics and line breaks, and can’t be read as
   assert.equal(assText('He <i>runs</i>\nfast'), 'He {\\i1}runs{\\i0}\\Nfast');
   assert.equal(assText('{\\pos(0,0)} a\\Nb'), '(\\\u2060pos(0,0)) a\\\u2060Nb');
 });
+
+import { reviewJob, reviewCommand } from '../app/js/ffcmd.js';
+const review = (o = {}) => reviewJob({ timecode: true, subs: false, height: 720, mix: true, look: LOOK, fps: 30000 / 1001, ...o });
+
+test('a reviewer’s video counts its timecode at the script’s rate', () => {
+  assert.equal(review().rate, '30000/1001');
+  const vf = burnFilter(review(), '30000/1001', 'x.srt');
+  assert.match(vf, /^fps=fps=30000\/1001:start_time=0,scale=/, 'before anything is drawn');
+  assert.match(vf, /00\\;00':rate=30000\/1001/);
+});
+
+test('a reviewer’s video has the mix in place of the video’s sound', () => {
+  const { command, filter } = reviewCommand({ video: 'Film.mov', mix: 'Film QC mix.wav', srt: 'x.srt', filter: 'f.txt', out: 'Film QC video.mp4', opts: review() });
+  assert.match(command, /-i 'Film.mov' -i 'Film QC mix.wav' -vf "/);
+  assert.match(command, /-map 0:v:0 -map 1:a:0 /);
+  assert.ok(!command.includes('-shortest'));
+  assert.equal(filter, '');
+});
+
+test('without the readings it keeps the video’s own sound', () => {
+  const { command } = reviewCommand({ video: 'Film.mov', mix: null, srt: 'x.srt', out: 'o.mp4', opts: review({ mix: false }), track: 1 });
+  assert.match(command, /-map "0:a:1\?"/);
+  assert.match(command, /fps=fps=30000/);
+});
+
+test('an extended one stops first, then draws, so the timecode runs through the stops', () => {
+  const { command, filter } = reviewCommand({ video: 'Film.mov', mix: 'm.wav', srt: 'x.srt', filter: 'f.txt', out: 'o.mp4', opts: review(), pauses: [{ at: 5, secs: 2 }] });
+  assert.match(command, /-filter_complex_script 'f.txt' -map "\[v\]" -map 1:a:0 .*-shortest/);
+  const at = ['setpts=', 'fps=fps=30000/1001', 'tpad=', 'scale=', 'drawtext=', '[v]'].map((k) => filter.indexOf(k));
+  assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), String(at));
+  assert.equal(filter.match(/fps=fps=/g).length, 1);
+  assert.match(holdFilter([{ at: 5, secs: 2 }]), /fps=fps=source_fps:start_time=0,tpad=stop=-1:stop_mode=clone,format=yuv420p\[v\]/, 'an extended video is as before');
+});

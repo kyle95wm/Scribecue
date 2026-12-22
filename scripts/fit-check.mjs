@@ -56,6 +56,38 @@ const AUDIT = `(() => {
     if (outside($('wavInCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Import takes');
     d.close();
   }
+  // The QC package for someone without Scribecue, with every choice, a long note and a command.
+  {
+    const d = document.getElementById('qcExportDlg'), $ = (id) => document.getElementById(id);
+    const was = ['qcPackagePart', 'qcNotesPart', 'qcVideoOpts', 'qcVideoRes', 'qcExportCost', 'qcNotesCmds', 'qcExportProgress', 'qcExportStop'].map((id) => [$(id), $(id).hidden]);
+    for (const [el] of was) el.hidden = el.id === 'qcPackagePart';
+    for (const b of $('qcVideoHeight').children) b.hidden = false;
+    $('qcVideoNote').textContent = 'It stops for extended blocks. The times in the spreadsheet match it. ffmpeg in Docker needs updating to make it: run docker compose up -d --build. Until then, you get what it needs and a command for ffmpeg of your own.';
+    $('qcExportStart').textContent = 'Make spreadsheet and video';
+    $('qcNotesCmd').textContent = 'ffmpeg -i "A_Long_Name_For_A_Programme_S01E04_LOCKED_CUT_v12_textless_2398_ProRes_proxy.mov" '.repeat(8);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('The QC package for Excel runs off the window when full');
+    if (sideways(d) || d.scrollWidth > d.clientWidth + 2) out.push('The QC package for Excel scrolls sideways when full');
+    $('qcExportClose').focus();
+    if (outside($('qcExportClose').getBoundingClientRect())) out.push('Close is out of reach in the QC package for Excel');
+    d.close();
+    for (const [el, h] of was) el.hidden = h;
+  }
+  // A returned spreadsheet with a lot to check.
+  {
+    const d = document.getElementById('sheetDlg'), $ = (id) => document.getElementById(id);
+    for (const id of ['sheetList', 'sheetNote']) $(id).hidden = false;
+    $('sheetWhat').textContent = 'A_Long_Name_For_A_Programme_S01E04_LOCKED_CUT_v12_textless_2398 QC notes.xlsx has 120 block changes to choose from in Pending review, and 240 comments to add. To check:';
+    $('sheetNote').textContent = 'Each row to check is kept as a comment. 12 already in your project.';
+    $('sheetList').innerHTML = '<li><span class="what"><strong>Row 1042</strong><span class="dim small">A block to add, but its time isn’t clear (about a minute after the car). “She crosses the hall and looks up at the clock.”</span></span></li>'.repeat(60);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Notes from a spreadsheet runs off the window when full');
+    if (sideways(d) || d.scrollWidth > d.clientWidth + 2) out.push('Notes from a spreadsheet scrolls sideways when full');
+    $('sheetCancel').focus();
+    if (outside($('sheetCancel').getBoundingClientRect())) out.push('Cancel is out of reach in Notes from a spreadsheet');
+    d.close();
+    $('sheetList').replaceChildren();
+  }
   // Sounds like, with many long words, each with its Every project button.
   {
     const d = document.getElementById('sayDlg'), box = document.getElementById('sayRows');

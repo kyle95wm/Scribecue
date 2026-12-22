@@ -33,9 +33,10 @@ export function ffmpegCommands({ video, mix, out, tracks = 1 }) {
 // The filter that holds the picture at each pause, as ffmpeg/server.py makes it, for a file
 // of its own: a film's pauses make it too long for a command. pauses: [{ at, secs }].
 const sums = (t) => (t.length < 2 ? t[0] ?? '0' : `(${sums(t.slice(0, t.length >> 1))}+${sums(t.slice(t.length >> 1))})`);
-export function holdFilter(pauses) {
+// rate and then: for a reviewer's video, its frame rate and what's burnt in after the pauses.
+export function holdFilter(pauses, rate = 'source_fps', then = 'format=yuv420p') {
   const moved = sums(pauses.map(({ at, secs }) => `gte(T\\,${at.toFixed(6)})*${secs.toFixed(6)}`));
-  return `[0:v:0]setpts=PTS-STARTPTS+${moved}/TB,fps=fps=source_fps:start_time=0,tpad=stop=-1:stop_mode=clone,format=yuv420p[v]\n`;
+  return `[0:v:0]setpts=PTS-STARTPTS+${moved}/TB,fps=fps=${rate}:start_time=0,tpad=stop=-1:stop_mode=clone,${then}[v]\n`;
 }
 
 // Makes an extended video from the video, the mix and that file. The picture has to be
@@ -77,9 +78,11 @@ export const LEAD = 3;
 export const AHEADS = [3, 5];
 export const needsASS = (opts) => !!((opts.subs && opts.lead) || AHEADS.includes(opts.ahead));
 export const needsSubs = (opts) => !!(opts.subs || AHEADS.includes(opts.ahead));
-export function burnFilter(opts, rate, srt) {
+// opts.rate: the picture is put at that rate first, since the timecode counts frames. held:
+// holdFilter has done that already.
+export function burnFilter(opts, rate, srt, held = false) {
   const { subs, timecode, height } = opts;
-  const parts = [];
+  const parts = opts.rate && !held ? [`fps=fps=${opts.rate}:start_time=0`] : [];
   if (BURN_HEIGHTS.includes(height) && height) parts.push(scaleTo(height));
   if (timecode) {
     const drop = rate === '30000/1001' || rate === '60000/1001';
@@ -150,6 +153,23 @@ export function burnASS(blocks, opts, fps = 25) {
 export function burnCommand({ video, srt, out, opts, rate, track = 0 }) {
   return `ffmpeg -i ${quote(video)} -vf "${burnFilter(opts, rate, srt)}" -map 0:v:0 -map "0:a:${track}?" ` +
     `-c:v libx264 -preset veryfast -crf ${opts.crf === NARRATOR_CRF ? NARRATOR_CRF : 20} -ac 2 -c:a aac -b:a 192k -movflags +faststart ${quote(out)}`;
+}
+// A reviewer's video, to go with their spreadsheet: the timecode counts at the script's own
+// rate, so both show the same times. mix: the readings are in it, in place of the video's
+// sound. Small enough to send, as a narrator's copy is.
+export const reviewJob = ({ timecode, subs, height, mix, look = {}, fps }) =>
+  ({ timecode, subs, height, mix, ...look, rate: ffRate(fps), crf: NARRATOR_CRF });
+// The same with ffmpeg of one's own. mix: the mix's file name, if it has one. pauses: for an
+// extended video, whose filter goes in a file of its own, named filter. Returns { command,
+// filter }, filter being that file's text, or ''.
+export function reviewCommand({ video, mix, srt, filter, out, opts, pauses = [], track = 0 }) {
+  if (!mix) return { command: burnCommand({ video, srt, out, opts, rate: opts.rate, track }), filter: '' };
+  const picture = pauses.length ? `-filter_complex_script ${quote(filter)} -map "[v]"` : `-vf "${burnFilter(opts, opts.rate, srt)}" -map 0:v:0`;
+  return {
+    command: `ffmpeg -i ${quote(video)} -i ${quote(mix)} ${picture} -map 1:a:0 -c:v libx264 -preset veryfast -crf ${NARRATOR_CRF} ` +
+      `-ac 2 -c:a aac -b:a 192k -movflags +faststart ${pauses.length ? '-shortest ' : ''}${quote(out)}`,
+    filter: pauses.length ? holdFilter(pauses, opts.rate, burnFilter(opts, opts.rate, srt, true)) : '',
+  };
 }
 // A narrator's copy of the video: smaller, with nothing burnt in. See recdrive.js.
 export const NARRATOR_CRF = 26;

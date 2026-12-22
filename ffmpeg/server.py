@@ -2,9 +2,11 @@
 # full mix, from a mix (a WAV) and, to put the mix into the video, the video; or a copy
 # of a video that a browser without H.264 or AAC can play:
 #
-#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true, "ahead": true}
+#   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true, "ahead": true,
+#                                 "review": true}
 #                                narrator: it makes the narrator's smaller copy (the burn
 #                                job's "crf"). ahead: it takes a burn's "lead" and "ahead".
+#                                review: it takes a burn's "mix" and "rate", and pauses.
 #                                Older servers leave them out.
 #   POST   /jobs                {"codec": "aac" | "ac3" | "eac3", "video": "mp4" | null,
 #                                "replace": false, "name": "Film - full mix"} -> {"id": "..."}
@@ -21,8 +23,12 @@
 #                                    "lead": true, the script faded before each block, and
 #                                    "ahead": 3 or 5, the next block's timecode and a
 #                                    countdown at the top right: the script is then an ASS
-#                                    file with its own styles
-#   PUT    /jobs/<id>/mix       the mix, a WAV, for the full mix
+#                                    file with its own styles.
+#                                    "mix": true, the mix in place of the video's sound, for
+#                                    a reviewer, with "pauses" too if it's extended.
+#                                    "rate": "25/1", the frame rate the timecode counts at,
+#                                    so it matches the times in the reviewer's spreadsheet
+#   PUT    /jobs/<id>/mix       the mix, a WAV, for the full mix, or a burn with mix
 #   PUT    /jobs/<id>/subs      the script, an SRT (ASS with "lead" or "ahead"), for a burn
 #                                with subs or ahead
 #   PUT    /jobs/<id>/video     the video, with video set
@@ -146,14 +152,22 @@ def frame_rate(path):
     return out if re.fullmatch(r"[1-9]\d{0,6}/[1-9]\d{0,6}", out) else "25/1"
 
 
+def good_rate(rate):
+    """A frame rate from the page, such as 30000/1001: up to 120 a second."""
+    m = re.fullmatch(r"([1-9]\d{0,6})/([1-9]\d{0,6})", rate) if isinstance(rate, str) else None
+    return bool(m) and 1 <= int(m[1]) / int(m[2]) <= 120
+
+
 def good_burn(burn):
-    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf", "lead", "ahead"}
-            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode", "lead"))
+    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf", "lead", "ahead", "mix", "rate"}
+            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode", "lead", "mix"))
+            and ("rate" not in burn or good_rate(burn["rate"]))
             and burn.get("ahead", 0) in AHEADS and type(burn.get("ahead", 0)) is int
             and burn.get("height", 0) in HEIGHTS and type(burn.get("height", 0)) is int
             and burn.get("crf", 20) in CRFS and type(burn.get("crf", 20)) is int
-            # Something to do: text to burn in, or a smaller picture.
-            and bool(burn.get("subs") or burn.get("timecode") or burn.get("height") or burn.get("ahead"))
+            # Something to do: text to burn in, a smaller picture, or other sound.
+            and bool(burn.get("subs") or burn.get("timecode") or burn.get("height") or burn.get("ahead")
+                     or burn.get("mix") or burn.get("rate"))
             and burn.get("size", "m") in SIZES
             and burn.get("bg", "none") in BOXES and burn.get("pos", "bottom") in ("bottom", "top"))
 
@@ -175,15 +189,21 @@ def needs_subs(burn):
     return bool(burn.get("subs") or burn.get("ahead"))
 
 
+def needs_mix(job):
+    """Whether a job's sound comes from the page: the full mix, or a reviewer's video."""
+    return bool(job["burn"].get("mix")) if job["burn"] else not job["copy"]
+
+
 def subs_file(burn):
     return "subs.ass" if uses_ass(burn) else "subs.srt"
 
 
-def burn_filter(burn, rate, subs):
+def burn_filter(burn, rate, subs, held=False):
     """The picture's filters: smaller, then the timecode, then the script, so each is drawn
     at the size the video ends up. 29.97 and 59.94 count drop-frame timecode, as Scribecue
-    shows it."""
-    parts = []
+    shows it. The timecode counts frames, so with a rate asked for, the picture is put at
+    it first (held: hold_filter has done that)."""
+    parts = [f"fps=fps={rate}:start_time=0"] if burn.get("rate") and not held else []
     height = burn.get("height", 0)
     if height:
         parts.append(scale_to(height))
@@ -210,12 +230,13 @@ def sums(terms):
     return f"({sums(terms[:mid])}+{sums(terms[mid:])})"
 
 
-def hold_filter(pauses):
+def hold_filter(pauses, rate="source_fps", then="format=yuv420p"):
     """The picture for an extended video. Each pause moves everything after it later, and
-    the frame before the gap fills it. The last frame then goes on as long as the sound."""
+    the frame before the gap fills it. The last frame then goes on as long as the sound.
+    then: the filters after that, so a timecode keeps counting through the pauses."""
     moved = sums([f"gte(T\\,{at:.6f})*{secs:.6f}" for at, secs in pauses])
-    return (f"[0:v:0]setpts=PTS-STARTPTS+{moved}/TB,fps=fps=source_fps:start_time=0,"
-            "tpad=stop=-1:stop_mode=clone,format=yuv420p[v]\n")
+    return (f"[0:v:0]setpts=PTS-STARTPTS+{moved}/TB,fps=fps={rate}:start_time=0,"
+            f"tpad=stop=-1:stop_mode=clone,{then}[v]\n")
 
 
 def good_pauses(pauses):
@@ -241,12 +262,21 @@ def command(job):
         # In stereo, as Scribecue plays it: surround in AAC, as from AC-3 and E-AC-3 5.1,
         # can play silent in QuickTime or in the wrong speakers elsewhere.
         video = os.path.join(folder, "video." + job["video"])
+        burn, pauses = job["burn"], job.get("pauses")
+        rate, subs = burn.get("rate") or frame_rate(video), os.path.join(folder, subs_file(burn))
+        if pauses:
+            script = os.path.join(folder, "pauses.txt")
+            with open(script, "w") as f:
+                f.write(hold_filter(pauses, rate, burn_filter(burn, rate, subs, held=True)))
+            picture = ["-filter_complex_script", script, "-map", "[v]"]
+        else:
+            picture = ["-vf", burn_filter(burn, rate, subs), "-map", "0:v:0"]
+        sound = ["-map", "1:a:0"] if burn.get("mix") else ["-map", f"0:a:{job.get('track') or 0}?"]
         return [
-            "-i", video, "-vf", burn_filter(job["burn"], frame_rate(video), os.path.join(folder, subs_file(job["burn"]))),
-            "-map", "0:v:0", "-map", f"0:a:{job.get('track') or 0}?",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(job["burn"].get("crf", 20)), "-ac", "2", "-c:a", "aac", "-b:a", "192k",
-            "-movflags", "+faststart", "-map_metadata", "0", os.path.join(folder, "out.mp4"),
-        ], probe(video)[1]
+            "-i", video, *(["-i", os.path.join(folder, "mix.wav")] if burn.get("mix") else []), *picture, *sound,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(burn.get("crf", 20)), "-ac", "2", "-c:a", "aac", "-b:a", "192k",
+            "-movflags", "+faststart", *(["-shortest"] if pauses else []), "-map_metadata", "0", os.path.join(folder, "out.mp4"),
+        ], probe(video)[1] + sum(p[1] for p in pauses or [])
     mix = os.path.join(folder, "mix.wav")
     if job.get("pauses"):
         video = os.path.join(folder, "video." + job["video"])
@@ -328,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True, "ahead": True})
+            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True, "ahead": True, "review": True})
         job, part = self.job()
         if not job:
             return self.reply(404, {"error": "no such job"})
@@ -356,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "not JSON"})
             codec, video, copy, pauses = body.get("codec"), body.get("video"), body.get("copy"), body.get("pauses")
             burn, track = body.get("burn"), body.get("track", 0)
-            if burn is not None and (not good_burn(burn) or video not in VIDEOS or copy or pauses is not None
+            if burn is not None and (not good_burn(burn) or video not in VIDEOS or copy or (pauses is not None and not burn.get("mix"))
                                      or type(track) is not int or not 0 <= track < 64):
                 return self.reply(400, {"error": "unknown burn"})
             if burn is None and ((copy not in COPIES or video not in VIDEOS) if copy else (codec not in CODECS or (video and video not in VIDEOS))):
@@ -376,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
         job, part = self.job()
         if not job or part != "/start":
             return self.reply(404, {"error": "no such job"})
-        need = ([subs_file(job["burn"])] if needs_subs(job["burn"] or {}) else [] if job["burn"] or job["copy"] else ["mix.wav"]) + (
+        need = ([subs_file(job["burn"])] if needs_subs(job["burn"] or {}) else []) + (["mix.wav"] if needs_mix(job) else []) + (
             ["video." + job["video"]] if job["video"] else [])
         if job["state"] != "waiting" or not all(os.path.exists(os.path.join(job["dir"], f)) for f in need):
             return self.reply(409, {"error": "the files haven't all arrived"})
@@ -387,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         job, part = self.job()
         if (not job or part not in ("/mix", "/video", "/subs") or (part == "/video" and not job["video"])
-                or (part == "/mix" and (job["copy"] or job["burn"])) or (part == "/subs" and not needs_subs(job["burn"] or {}))):
+                or (part == "/mix" and not needs_mix(job)) or (part == "/subs" and not needs_subs(job["burn"] or {}))):
             return self.reply(404, {"error": "no such job"})
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0:

@@ -11,7 +11,8 @@ const VIDEO = { 'video/*': ['.mp4', '.m4v', '.mov', '.mkv', '.webm'], 'audio/*':
 export const PICKERS = {
   // Open: a project, a script, a video or audio file, or several at once.
   open: { kind: 'open', multiple: true, types: [{ description: 'Scribecue project, script, video or audio', accept: {
-    'application/json': [PROJECT_EXT, REVIEW_EXT, RECORDING_EXT], 'application/zip': [SESSION_EXT], 'text/plain': ['.srt', '.vtt', '.txt', '.adc'], ...VIDEO,
+    'application/json': [PROJECT_EXT, REVIEW_EXT, RECORDING_EXT], 'application/zip': [SESSION_EXT], 'text/plain': ['.srt', '.vtt', '.txt', '.adc'],
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], ...VIDEO,
   } }] },
   video: { kind: 'open', types: [{ description: 'Video or audio', accept: VIDEO }] },
   subtitles: { kind: 'open', types: [{ description: 'Subtitles', accept: { 'text/plain': ['.srt', '.vtt'] } }] },

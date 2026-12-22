@@ -24,6 +24,7 @@ one project with your findings. You don't need an AI provider or a paid voice to
 - [Check spelling and grammar first](#check-spelling-and-grammar-first)
 - [Save and return the review](#save-and-return-the-review)
 - [Notes in a spreadsheet](#notes-in-a-spreadsheet)
+- [When the spreadsheet comes back](#when-the-spreadsheet-comes-back)
 - [Compare a returned review](#compare-a-returned-review)
   - [After you accept](#after-you-accept)
   - [Combining two packages](#combining-two-packages)
@@ -118,7 +119,8 @@ over a track that already contains description. `T` and `Shift+T` change audio t
 ### Make a portable QC package
 
 1. In Write mode, check the script, voice choices, speeds and timings.
-2. Choose **Export → QC package**. The voice check includes each block’s own voice.
+2. Choose **Export → QC package**, then **Someone with Scribecue**. The voice check includes
+   each block’s own voice.
 3. Choose **Allow reviewers to edit blocks** if corrections are part of the brief.
    Leave it off for comments-only review. This choice is saved in the package.
 4. Click **Make QC package** and wait for the readings. Progress is shown; **Stop** cancels.
@@ -340,8 +342,30 @@ you spend time on it. See [Checking spelling and grammar](GETTING-STARTED.md#che
 For a reviewer who doesn't use Scribecue, or for notes to the narrator and mixer as well as
 the writer.
 
-**To make it:** in Write or QC mode, choose **Export → QC notes as Excel**. Send it with the video,
-or the finished mix.
+**To make it:**
+
+1. In Write or QC mode, choose **Export → QC package**, then **Someone without Scribecue**.
+2. To make a video for them too, turn on **Include a video**. Choose what's in it:
+
+   | Choice | What it does |
+   | --- | --- |
+   | **The readings** | Mixes the voices in, as in the [full mix](WRITING.md#exporting-the-full-mix). Turn it off if the video already has the narration. |
+   | **Timecode** | Shows the time on the picture. It matches the times in the spreadsheet. |
+   | **The script** | Shows each block's words on the picture. |
+   | **Resolution** | Smaller is quicker to make and send. |
+
+3. Click **Make spreadsheet and video**. You can close the window while it works.
+4. Send both files. Without a video, send the spreadsheet with your own video or finished mix.
+
+![A spreadsheet and a video for a reviewer without Scribecue](../docs/screenshots/qc-notes.png)
+
+- **The video needs [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg).** Without it,
+  you get the files it needs and a command to
+  [run yourself](GETTING-STARTED.md#running-ffmpeg-yourself).
+- **Built-in and online browser voices** can't go in a video. It has the programme's own sound
+  instead.
+- **With [Extended AD](WRITING.md#extended-ad),** the video stops for those blocks, and the
+  spreadsheet's times follow it.
 
 **To fill it in:**
 
@@ -349,15 +373,51 @@ or the finished mix.
 2. Click the cell under **Who it’s for**, then its arrow. Pick who should act on the note, such as
    **Writer** or **Narrator + mixer**. It's orange while there's a note with nobody picked.
 3. Write the note under **QC note**.
-4. For a note that isn't about a block, such as a missing description, use an empty row at the
-   end. Type its time under **Start**.
+4. If the block should change, pick how under **Change**. Leave it empty for an ordinary note.
+
+   | Change | What to do |
+   | --- | --- |
+   | **Reword** | Write the new words under **QC note**. Leave the description as it is. |
+   | **Remove** | Nothing more. A reason under **QC note** helps. Don't delete the row. |
+   | **Add** | Use an empty row at the end. Type its time under **Start**, as in `00:12:30:00`, and its words under **Description** or **QC note**. |
+
+   It's orange while the new words are missing.
+5. For any other note that isn't about a block, use an empty row at the end too, with its time.
 
 **To see one person's notes:** click the arrow beside **Who it’s for**, type their role, such as
 `narrator`, in the search box, then click **OK**. That includes notes they share with others.
 
-The notes stay in the spreadsheet. They don't come back into Scribecue as comments.
+6. Save it as an Excel file (`.xlsx`) and send it back.
+
+## When the spreadsheet comes back
+
+1. Open the project it was made from, in Write or QC.
+2. Drop the spreadsheet on the window, or choose it with **File → Open…**. In QC, **Compare
+   returned review** takes it too.
+3. Read what's in it, then click **Bring them in**.
+4. Accept or reject each change in **Pending review**, then click **Apply choices**. Undo takes
+   them all back.
+
+| In the spreadsheet | In your project |
+| --- | --- |
+| A note on a block | A comment on that block, with who it's for |
+| A note with only a time | A comment at that time |
+| **Reword**, **Remove** or **Add** | A change to accept or reject |
+| New words typed over the description, or new times | A change to accept or reject |
+
+- **Anything unclear is listed,** such as a new block with no time. It's kept as a comment, so
+  nothing is lost.
+- **A deleted row doesn't remove its block.** The window says which rows are missing.
+- **Both changed** marks blocks you've edited since you sent the spreadsheet.
+- **A new block that overlaps another** says so. Change its times before you accept it.
+- **Sorting and filtering are fine.** So are rows added in the middle. The hidden **Block ID**
+  column has to stay.
+- **Opening it twice** doesn't add the same comments again.
 
 ## Compare a returned review
+
+For a QC package. For a spreadsheet, see
+[When the spreadsheet comes back](#when-the-spreadsheet-comes-back).
 
 1. Open your saved authoring `.scribecue` project, then switch to **QC**.
 2. Click **QC** under the video, then **Compare returned review**.

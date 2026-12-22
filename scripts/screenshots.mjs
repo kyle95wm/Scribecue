@@ -280,6 +280,11 @@ await js(`(async () => { document.getElementById('qcPlaybackClose').click();
  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
  document.querySelector('#modeSw [data-mode=write]').click(); document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click(); return 1; })()`); await sleep(300);
 await shot('qc-package', '#qcExportDlg', 0);
+// For a reviewer without Scribecue, as with ffmpeg in Docker.
+await js(`(() => { const f = window.fetch; window.fetch = (u, o) => String(u) === 'ffmpeg/status' ? Promise.resolve(new Response('{"ffmpeg":"6.1.1","burn":true,"review":true}')) : f(u, o); document.getElementById('qcExportClose').click();
+ document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();document.getElementById('qcForNotes').click(); return 1; })()`); await sleep(500);
+await shot('qc-notes', '#qcExportDlg', 0);
+await js(`document.getElementById('qcForScribecue').click(); 1`);
 await js(`document.getElementById('qcExportClose').click(); 1`); await sleep(300);
 
 // the Did you know? box, which only shows without Piper: hide Piper from this page.

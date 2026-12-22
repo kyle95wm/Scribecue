@@ -98,9 +98,22 @@ export async function storeZip(files, { date = new Date(), progress = () => {}, 
   return new Blob([...parts, ...central, ...tail, end.buffer], { type: 'application/zip' });
 }
 
+// A compressed file's contents, or null once they come to more than limit bytes.
+async function unpack(blob, limit) {
+  const reader = blob.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
+  for (let n = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) return new Blob(parts);
+    n += value.byteLength;
+    if (n > limit) { reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+}
+
 // The files stored in a zip, as [{ name, blob }], each a slice of the file, so nothing is
-// read but the directory. Compressed files are left out. Returns null if it isn't a zip.
-export async function readZip(file) {
+// read but the directory. Compressed files are left out, unless inflate says the most bytes
+// they may unpack to, all together. Returns null if it isn't a zip.
+export async function readZip(file, { inflate = 0 } = {}) {
   const bytes = async (o, n) => new DataView(await file.slice(o, o + n).arrayBuffer());
   const n64 = (v, o) => Number(v.getBigUint64(o, true));
   try {
@@ -117,6 +130,7 @@ export async function readZip(file) {
     }
     const dir = await bytes(dirAt, dirSize);
     const out = [], dec = new TextDecoder();
+    let room = inflate;
     for (let o = 0, k = 0; k < count && o + 46 <= dir.byteLength; k++) {
       if (dir.getUint32(o, true) !== 0x02014b50) return null;
       const method = dir.getUint16(o + 10, true), n = dir.getUint16(o + 28, true);
@@ -134,9 +148,15 @@ export async function readZip(file) {
         }
         x += 4 + len;
       }
-      if (method === 0) {
+      if (method === 0 || (method === 8 && size <= room)) {
         const local = await bytes(at, 30), skip = 30 + local.getUint16(26, true) + local.getUint16(28, true);
-        out.push({ name, blob: file.slice(at + skip, at + skip + size) });
+        if (method === 0) out.push({ name, blob: file.slice(at + skip, at + skip + size) });
+        else {
+          const packed = dir.getUint32(o + 20, true), blob = await unpack(file.slice(at + skip, at + skip + packed), room);
+          if (!blob) return null;
+          room -= blob.size;
+          out.push({ name, blob });
+        }
       }
       o += 46 + n + extra + note;
     }

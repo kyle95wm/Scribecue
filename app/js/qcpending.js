@@ -59,6 +59,7 @@ function side(label, item, value, missing) {
 }
 const check = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 11.2 2.9 7.9 1.8 9l4.4 4.4L14.4 5.2l-1.1-1.1z"/></svg>';
 const cross = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.1 3 3 4.1 6.9 8 3 11.9 4.1 13 8 9.1l3.9 3.9 1.1-1.1L9.1 8 13 4.1 11.9 3 8 6.9z"/></svg>';
+const more = (cls, text) => { const p = document.createElement('p'); p.className = `pmore ${cls}`; p.textContent = text; return p; };
 function row(item, i) {
   const r = document.createElement('div'), block = item.theirs && item.kind === 'block' ? item.theirs : item.ours && item.kind === 'block' ? item.ours : item.block;
   r.className = 'row prow' + (i === at ? ' sel' : '') + (item.conflict ? ' conflict' : '');
@@ -79,6 +80,9 @@ function row(item, i) {
     const pair = document.createElement('div'); pair.className = 'ppair';
     pair.append(side(item.lost ? 'Script now' : 'Yours', item, item.ours, item.lost ? 'Deleted by someone else.' : 'Not in your script.'), side('Returned', item, item.theirs, 'Removed by the reviewer.'));
     r.append(pair);
+    // From a spreadsheet: why, and what to watch for.
+    if (item.note) r.append(more('dim', `Note: ${item.note}`));
+    if (item.warn) r.append(more('pwarn', item.warn));
   } else {
     const tx = document.createElement('div'); tx.className = 'tx';
     tx.textContent = item.kind === 'block' ? (item.theirs ? shown(item) : item.ours).text || '(Empty block)' : comments(item.theirs);
@@ -119,11 +123,12 @@ function refresh(...rows) {
 function summary() {
   $('listTabs').hidden = !review;
   // Suggestions in a shared project come while writing too, and apply without saving a file.
-  const live = !!review?.file?.live;
+  // So do a spreadsheet's, once its notes are in.
+  const live = !!review?.file?.live, sheet = !!review?.file?.sheet;
   $('listTabs').classList.toggle('live', live);
   document.querySelector('.listwrap').classList.toggle('live', live);
-  $('pendingAccept').dataset.tip = live ? 'Apply your choices to the script, for everyone' : 'Apply your choices and the reviewer\'s comments, then save';
-  $('tabPending').dataset.tip = live ? 'Block changes suggested by reviewers, to accept or reject' : 'Block changes in the returned review, to accept or reject';
+  $('pendingAccept').dataset.tip = sheet ? 'Apply your choices to the script. Undo takes them all back' : live ? 'Apply your choices to the script, for everyone' : 'Apply your choices and the reviewer\'s comments, then save';
+  $('tabPending').dataset.tip = sheet ? 'Block changes from the spreadsheet, to accept or reject' : live ? 'Block changes suggested by reviewers, to accept or reject' : 'Block changes in the returned review, to accept or reject';
   $('pendingCount').textContent = review ? String(open()) : '';
   document.querySelector('.listwrap').classList.toggle('pending-on', !!review && tab === 'pending');
   for (const [id, name] of [['tabBlocks', 'blocks'], ['tabPending', 'pending']]) {
@@ -148,6 +153,8 @@ export function pendingGhost() {
   const item = review && tab === 'pending' ? review.items[at] : null;
   return item?.kind === 'block' ? { uid: item.uid, theirs: item.theirs && shown(item), removed: !item.theirs } : null;
 }
+// Whether a returned review or spreadsheet is waiting for choices, rather than suggestions.
+export const pendingBusy = () => !!review && (!review.file?.live || !!review.file.sheet);
 export function startPending(file, items) { review = { file, items, choices: new Map(), edits: new Map() }; at = -1; render(); show('pending'); if (items.length) choose(0); }
 export function addPending(items) {
   if (!review) return;
@@ -235,7 +242,8 @@ export function initPending(hooks) {
     h.finish(review.file, decisions);
   };
   $('pendingDiscard').onclick = () => {
-    if (review && review.choices.size && !confirm('Close Pending review? Your choices are not kept. The returned review can be compared again.')) return;
-    endPending(); h.toast('Pending review closed. Nothing was changed');
+    if (review && review.choices.size && !confirm('Close Pending review? Your choices are not kept. You can open the returned file again.')) return;
+    const sheet = review?.file?.sheet;
+    endPending(); h.toast(sheet ? 'Pending review closed. No blocks were changed' : 'Pending review closed. Nothing was changed'); h.closed?.();
   };
 }

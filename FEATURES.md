@@ -77,7 +77,9 @@ See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version
 | Export | Web version | Docker |
 |---|---|---|
 | Scripts: SRT, WebVTT and Excel | ✓ | ✓ |
-| QC notes as Excel | ✓ | ✓ |
+| QC notes in a spreadsheet, for a reviewer without Scribecue | ✓ | ✓ |
+| Notes and changes from that spreadsheet brought back in | ✓ | ✓ |
+| **Video to go with those notes**, with the readings and timecode | The mix and an ffmpeg command | `ffmpeg` container, or the command |
 | Description track, WAV or MP3 | ✓ | ✓ |
 | Full mix, WAV or MP3, with stems and loudness | ✓ | ✓ |
 | **Full mix as AAC, AC-3 or E-AC-3** | No | `ffmpeg` container |
