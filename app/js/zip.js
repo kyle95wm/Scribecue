@@ -31,7 +31,8 @@ function dos(d) {
     date: ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
 }
 
-const yieldNow = () => new Promise((ok) => setTimeout(ok));
+// Lets the page draw. Not by a timer where that can be helped: in a hidden tab they wait up to a minute.
+const yieldNow = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok)));
 
 // The CRC-32 of a Blob, a chunk at a time, letting the page draw between chunks.
 export async function blobCrc(blob, progress = () => {}) {

@@ -179,6 +179,11 @@ export function ffRate(fps) {
   for (const n of [24, 30, 48, 60]) if (Math.abs(fps - n * 1000 / 1001) < 0.005) return `${n * 1000}/1001`;
   return Number.isInteger(fps) ? `${fps}/1` : `${Math.round(fps * 1000)}/1000`;
 }
+// The same rate as a number: 24000/1001 for 23.976, so a long video's timecode doesn't drift.
+export function ffExact(fps) {
+  const [n, d] = ffRate(fps).split('/').map(Number);
+  return n / d;
+}
 // A file name safe to put in a filter as it is.
 export const plainName = (name) => name.replace(/[^\w .-]/g, '_').replace(/^[.\s]+/, '') || 'script';
 

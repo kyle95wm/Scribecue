@@ -36,9 +36,9 @@ one project with your findings. You don't need an AI provider or a paid voice to
 
 Ask the person sending the review for:
 
-- **The script.** For a text to speech review, a `.scribecueqc` package, which also keeps the
-  writer's readings. For a recorded mix, a `.scribecue` project.
-- **The matching video or audio.** The project refers to it; it doesn't contain the media.
+- **The script.** For a text to speech review, a QC package: a zip with the script, the
+  writer's readings and usually the video. For a recorded mix, a `.scribecue` project.
+- **The matching video or audio,** if it isn't in the package. A project doesn't contain it.
   Check the cut, lead-in and duration match the writer's copy.
 - **The review brief.** Agree whether you should comment only or make fixes. Confirm the
   audience, house style, deadline and who signs off the result.
@@ -55,7 +55,8 @@ packages keep a starting point for comparing returned reviews. To review live in
 
 1. Open Scribecue in Chrome or Edge. On a first visit, choose **QC review** in setup. Add your
    name there if you want it on your comments.
-2. Drag the project and its video onto Scribecue together. Or press `Ctrl/Cmd+O` for the
+2. Drag the QC package's zip onto Scribecue. You don't need to unzip it. For a project, drag it
+   and its video on together. Or press `Ctrl/Cmd+O` for the
    project, then `Ctrl/Cmd+Shift+O` for its media. **Reopen** works too.
 3. Save a separate copy with `Ctrl/Cmd+Shift+S` before making changes. For example,
    `episode-03-qc-sam-round1.scribecueqc`. Keep the same ending.
@@ -123,9 +124,13 @@ over a track that already contains description. `T` and `Shift+T` change audio t
    each block’s own voice.
 3. Choose **Allow reviewers to edit blocks** if corrections are part of the brief.
    Leave it off for comments-only review. This choice is saved in the package.
-4. Click **Make QC package** and wait for the readings. Progress is shown; **Stop** cancels.
-5. Save your working project too, so it keeps the review’s starting point.
-6. Send the `.scribecueqc` file with the matching video and review brief.
+4. Leave **Include the video** on, unless they have it already. It goes in as it is, so the zip
+   is about as big as the video.
+5. Click **Make QC package** and choose where to save it. Progress is shown; **Stop** cancels.
+6. Save your working project too, so it keeps the review’s starting point.
+7. Send the zip with your review brief.
+
+The zip holds the `.scribecueqc` package, the video and **How to review.txt**.
 
 ![QC package export with its voice check](../docs/screenshots/qc-package.png)
 
@@ -354,20 +359,24 @@ the writer.
    | **The script** | Shows each block's words on the picture. |
    | **Resolution** | Smaller is quicker to make and send. |
 
-3. Click **Make spreadsheet and video**. You can close the window while it works.
-4. Send both files. Without a video, send the spreadsheet with your own video or finished mix.
+3. Click **Make QC package** and choose where to save it. You can close the window while it works.
+4. Send the zip. It holds the spreadsheet, the video and **How to review.txt**. Without a video,
+   send your own video or finished mix too.
 
 ![A spreadsheet and a video for a reviewer without Scribecue](../docs/screenshots/qc-notes.png)
 
-- **The video needs [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg).** Without it,
-  you get the files it needs and a command to
+- **Making the video takes a while.** A two-hour film can take 10 to 20 minutes, or longer on an
+  older computer. Keep the tab open until it's done.
+- **Chrome and Edge make it by themselves.** With
+  [ffmpeg in Docker](INSTALL.md#the-full-mix-in-the-video-ffmpeg), ffmpeg makes it instead.
+- **In other browsers without ffmpeg,** you get the files it needs and a command to
   [run yourself](GETTING-STARTED.md#running-ffmpeg-yourself).
 - **Built-in and online browser voices** can't go in a video. It has the programme's own sound
   instead.
 - **With [Extended AD](WRITING.md#extended-ad),** the video stops for those blocks, and the
   spreadsheet's times follow it.
 
-**To fill it in:**
+**To fill it in,** the reviewer takes the files out of the zip, then:
 
 1. Find the block the note is about. Each has a row, with its times and words.
 2. Click the cell under **Who it’s for**, then its arrow. Pick who should act on the note, such as
@@ -392,7 +401,7 @@ the writer.
 ## When the spreadsheet comes back
 
 1. Open the project it was made from, in Write or QC.
-2. Drop the spreadsheet on the window, or choose it with **File → Open…**. In QC, **Compare
+2. Drop the spreadsheet on the window, zipped or not, or choose it with **File → Open…**. In QC, **Compare
    returned review** takes it too.
 3. Read what's in it, then click **Bring them in**.
 4. Accept or reject each change in **Pending review**, then click **Apply choices**. Undo takes
@@ -421,7 +430,7 @@ For a QC package. For a spreadsheet, see
 
 1. Open your saved authoring `.scribecue` project, then switch to **QC**.
 2. Click **QC** under the video, then **Compare returned review**.
-3. Choose the returned `.scribecueqc` package.
+3. Choose the returned `.scribecueqc` package, or a zip with it in.
 4. If the reviewer changed any blocks, **Pending review** opens above the script.
    Click a change to see your version and theirs. The timeline outlines where theirs would go.
 5. Click ✓ to accept a change, or ✗ to keep yours. The next change opens by itself.

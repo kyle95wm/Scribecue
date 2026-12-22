@@ -294,7 +294,7 @@ timecode burnt into a copy of the video. If ffmpeg was set up before this came i
 it needs updating.
 
 It also makes the [video for a reviewer without Scribecue](QC.md#notes-in-a-spreadsheet), with
-the readings and the timecode in it.
+the readings and the timecode in it. Chrome and Edge can make that one without ffmpeg.
 
 ffmpeg also makes [copies a browser can play](GETTING-STARTED.md#if-a-video-wont-play),
 for browsers without H.264 or AAC. When only the sound won't play, it changes just the

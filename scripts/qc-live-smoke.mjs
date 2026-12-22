@@ -28,7 +28,7 @@ try {
   const cues = [[3, 6, 'The first block is read here.'], [8, 11, 'The second block follows it.'], [13, 16, 'The third block ends the scene.']].map(([start, end, text]) => ({ start, end, text }));
   await js(`localStorage.clear();localStorage.setItem('scribecue.proof','{"warn":false}');localStorage.setItem('scribecue.welcome','1');localStorage.setItem('scribecue.setupModes',JSON.stringify({write:true,transcribe:true,qc:true,record:true}));localStorage.setItem('scribecue.seenVersion','999.0.0');localStorage.setItem('scribecue.updates','0');localStorage.setItem('scribecue.mode','write');localStorage.setItem('scribecue.loops',JSON.stringify({write:true,transcribe:true,qc:true}));localStorage.setItem('scribecue.v1',JSON.stringify({cues:${JSON.stringify(cues)},dirty:false}));location.reload();true`);
   await sleep(1600);
-  await js(`window.confirm=()=>true;window.__errors=[];addEventListener('error',e=>__errors.push(e.message));window.__long=[];new PerformanceObserver(l=>__long.push(...l.getEntries().map(e=>e.duration))).observe({type:'longtask'});window.showSaveFilePicker=async()=>({name:'writer.scribecue',queryPermission:async()=>'granted',requestPermission:async()=>'granted',createWritable:async()=>({write:async t=>{window.__saved=t},close:async()=>{}})});HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith('.scribecueqc'))window.__download=this.href;};true`);
+  await js(`window.confirm=()=>true;window.__errors=[];addEventListener('error',e=>__errors.push(e.message));window.__long=[];new PerformanceObserver(l=>__long.push(...l.getEntries().map(e=>e.duration))).observe({type:'longtask'});window.showSaveFilePicker=async()=>({name:'writer.scribecue',queryPermission:async()=>'granted',requestPermission:async()=>'granted',createWritable:async()=>({write:async t=>{window.__saved=t},close:async()=>{}})});HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith('.zip'))window.__download=this.href;};true`);
   await wait(`(async()=>{const t=await import('./js/tts.js');return t.reviewVoices().some(v=>v.id.startsWith('piper:'));})()`);
   const voice = await js(`(async()=>{const t=await import('./js/tts.js');const v=t.reviewVoices().find(v=>v.id.startsWith('piper:'));t.setTtsOption('voice',v.id);return v.id})()`);
 
@@ -36,8 +36,9 @@ try {
   await js(`document.querySelector('[data-act=exportDialog]').click();document.querySelector('#exportDlg input[value=exportQc]').click();document.getElementById('exportGo').click();true`); await sleep(300);
   assert.match(await js(`document.getElementById('qcExportVoices').textContent`), /read on the reviewer’s computer/);
   const started = Date.now();
+  await js(`window.__pick=window.showSaveFilePicker;window.showSaveFilePicker=undefined;true`);
   await click('qcExportStart'); await wait(`!!window.__download`);
-  const made = await js(`(async()=>{const q=await import('./js/qc.js');window.__package=await fetch(__download).then(r=>r.blob());const r=await q.openReview(__package);return {readings:r.readings.length,live:r.live,bytes:__package.size};})()`);
+  const made = await js(`(async()=>{const q=await import('./js/qc.js');window.__package=await fetch(__download).then(r=>r.blob()).then((async b=>(await import('./js/qczip.js')).outOfZip(new File([b],'a.zip'))));window.showSaveFilePicker=__pick;const r=await q.openReview(__package);return {readings:r.readings.length,live:r.live,bytes:__package.size};})()`);
   assert.deepEqual([made.readings, made.live], [0, true]);
   assert.ok(made.bytes < 100000, `${made.bytes} bytes`);
   console.log('Package:', JSON.stringify({ ...made, ms: Date.now() - started }));
