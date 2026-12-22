@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.159.0",
+    "date": "2026-12-22",
+    "notes": "## Sounds like, for every project\n\n- Tell text to speech how to say a name once, and it's said that way in all your projects.\n- Select the word in a block, click **Sounds Like**, type how it sounds, then click **Every project** beside it.\n- To see, hear, change or remove your words, go to **Settings → Text to speech → Sounds like, for every project**.\n- If a block has its own sound for a word, that one is used there.\n- People you share a project with, or send a QC package to, hear your words too. Only the words that script uses are sent.\n- The list goes with your settings when you export them or sync them with Google Drive.\n\n**Sending QC packages:** one that uses any of these words needs a reviewer on 0.159.0 or later. Older versions ask them to update."
+  },
+  {
     "version": "0.158.0",
     "date": "2026-12-21",
     "notes": "## Custom speed for a block\n\n- For a block that only needs a little more speed to fit its gap. `Shift+[` and `Shift+]` make its reading 1% slower or faster. Hold one down to go further.\n- Or choose **custom…** in the block's speed menu and type a percentage, such as `+8` or `-5`.\n- `[` and `]` still take the bigger steps.\n- To use other keys, go to **Change shortcuts**. If you'd already given one of these keys another job, it keeps it."
