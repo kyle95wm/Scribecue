@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.160.1",
+    "date": "2026-12-22",
+    "notes": "## Script notes in the QC spreadsheet\n\n- The spreadsheet for a reviewer without Scribecue now has a **Script notes** column, with the notes on each block. **Script as Excel** already had them.\n- If a reviewer types over one, it comes back as a comment on that block. The block's own notes don't change.\n- Spreadsheets you sent from 0.160.0 still open. To bring back one made in 0.160.1, use 0.160.1 or later."
+  },
+  {
     "version": "0.160.0",
     "date": "2026-12-22",
     "notes": "## QC packages are one zip\n\n- **Export → QC package** now saves everything your reviewer needs in one zip, with a short **How to review** file.\n- For someone with Scribecue, the video goes in too. Turn off **Include the video** if they have it already. They drop the zip on Scribecue without unzipping it.\n- A reviewer on an older version of Scribecue needs to update, or unzip it first.\n\n## Reviewers without Scribecue\n\n- Choose **Someone without Scribecue** to send a spreadsheet and a video. This replaces the separate Excel export for QC notes.\n- The video can have the readings, the timecode and the script on it, at the resolution you pick. The timecode matches the spreadsheet, and the video stops for extended blocks.\n- Chrome and Edge make the video themselves, so you don't need ffmpeg. A two-hour film can take 10 to 20 minutes, or longer on an older computer.\n- Besides leaving notes, reviewers can now ask for a block to be reworded, removed or added.\n\n## Bringing the spreadsheet back in\n\n- Open your project, then drop the returned spreadsheet on Scribecue, zipped or not.\n- Notes become comments. Changes wait in **Pending review** for you to accept or reject.\n- Anything unclear is listed, so nothing is lost.\n\n## Fixed\n\n- Stopping a full mix that the browser was putting in a video could leave an empty file behind."
