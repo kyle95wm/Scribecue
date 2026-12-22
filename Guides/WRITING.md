@@ -48,7 +48,7 @@ turn it back on.
 | --- | --- |
 | `V` | Read the block with the video playing |
 | `Shift+V` | Read the block, and set its end to where the reading finishes |
-| `[` `]` | Make the block's reading slower / faster |
+| `[` `]` | Make the block's reading slower / faster (with `Shift`: by 1%) |
 | `Alt+Shift+V` | Text to speech settings |
 | `Alt+Shift+P` | Sounds like: how a word in the block is said |
 
@@ -71,8 +71,11 @@ Blocks opened from a file, or marked with `H`, keep their timing until you edit 
 
 - **Speed per block:** very slow (−30%), slow (−15%), normal, fast (+15%), very fast
   (+30%), and experimental +50% and +100%. Use `[` `]` or the speed menu in the open block.
-  A block that isn't at normal speed shows it in the list and on the timeline, such as
-  `+15%`.
+- **Custom speed:** for a block that only needs a little more. Press `Shift+[` or `Shift+]`
+  to change it by 1%, or hold them down. Or choose **custom…** in the speed menu and type a
+  percentage, such as `+8` or `-5`.
+- **Where it shows:** a block that isn't at normal speed shows it in the list and on the
+  timeline, such as `+15%`.
 - **Speeds per voice:** speeds a block's voice can't read at are greyed out.
 
   | Voice | Slowest | Fastest |
@@ -83,7 +86,7 @@ Blocks opened from a file, or marked with `H`, keep their timing until you edit 
 
   The base speed counts too. With Piper at a base speed of 120%, the fastest is +25%. With
   Kokoro at 60%, the slowest is −16%.
-  Fit speeds to timings and `[` `]` stop there as well.
+  Fit speeds to timings, `[` `]` and custom speeds stop there as well.
 - **Base speed:** a slider in the text to speech settings, from 50% to 150%, for the whole
   project. It's added on top of each block's own speed. Double-click it to go back to
   100%.

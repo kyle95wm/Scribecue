@@ -1481,9 +1481,9 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .edspeed #edVoice { max-width: 180px; }
 .edspeed #edDip { max-width: 120px; }
 .edspeed #edVol { width: 90px; accent-color: var(--accent); }
-.edspeed #edDipCustom, .edspeed #edVolBox { width: 40px; font: 12px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 2px; }
+.edspeed #edDipCustom, .edspeed #edVolBox, .edspeed #edSpeedBox { width: 40px; font: 12px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 2px; }
 .edspeed #edDipCustom[hidden] { display: none; }
-.edspeed #edVolBox { text-align: right; }
+.edspeed #edVolBox, .edspeed #edSpeedBox { text-align: right; }
 .edspeed select {
   max-width: 115px;
   font: 12px var(--mono);

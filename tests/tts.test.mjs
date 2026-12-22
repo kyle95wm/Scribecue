@@ -724,3 +724,25 @@ test('the block at the playhead is read ahead too, then the next few soon after 
   // Past a block's end, it isn't read again.
   assert.deepEqual(ids(14, { secs: 40 }), [4]);
 });
+
+test('a custom speed is typed as a percentage, faster or slower', async () => {
+  const { typedSpeed, speedPercent } = await import('../app/js/tts.js');
+  assert.equal(typedSpeed('+8'), 1.08);
+  assert.equal(typedSpeed(' 8 % '), 1.08);
+  assert.equal(typedSpeed('−5'), 0.95, 'a typographic minus too');
+  assert.equal(typedSpeed('-5'), 0.95);
+  assert.equal(typedSpeed('0'), 1);
+  assert.equal(typedSpeed('15'), 1.15, 'the same as the menu’s own speed');
+  for (const t of ['', '%', '+', 'fast', null]) assert.equal(typedSpeed(t), null);
+  assert.deepEqual([1.08, 0.95, 1, 0.82 / 0.9].map(speedPercent), ['+8', '−5', '0', '−9']);
+  for (let p = -50; p <= 100; p++) assert.equal(speedPercent(typedSpeed(String(p))), `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}`);
+});
+
+test('1% steps land on whole percents, from between them too', async () => {
+  const { nudgeSpeed } = await import('../app/js/tts.js');
+  let s = 0.5;
+  for (let p = 51; p <= 200; p++) { s = nudgeSpeed(s, 1); assert.equal(s, p / 100); }
+  for (let p = 199; p >= 50; p--) { s = nudgeSpeed(s, -1); assert.equal(s, p / 100); }
+  assert.equal(nudgeSpeed(0.82 / 0.9, 1), 0.92);
+  assert.equal(nudgeSpeed(0.82 / 0.9, -1), 0.91);
+});

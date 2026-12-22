@@ -71,6 +71,8 @@ export const GROUPS = [
     ['endFwd10', 'End +10 ms', ['Shift+KeyR']],
     ['moveBack10', 'Move the block −10 ms', ['Shift+Comma']],
     ['moveFwd10', 'Move the block +10 ms', ['Shift+Period']],
+    ['speedDown1', 'This block’s reading 1% slower', ['Shift+BracketLeft']],
+    ['speedUp1', 'This block’s reading 1% faster', ['Shift+BracketRight']],
   ]],
   ['Transcribing', [
     ['hold', 'Hold to mark a block while the narrator speaks; in Write mode, time your own read of the selected block', ['KeyH']],
@@ -142,7 +144,7 @@ export const RECORD = new Set(GROUPS.find(([g]) => g === 'Record mode')[1].map((
 // Actions that change the script, or help with writing it: off in Record mode.
 export const REC_LOCKED = new Set(['createEdit', 'newBlock', 'gapBlock', 'split', 'merge', 'deleteNow', 'deleteAsk', 'tickMode', 'tickBlock', 'addScript', 'fitCut', 'importZones', 'zoneMark', 'findReplace', 'setStart', 'setEnd',
   'startBack', 'startFwd', 'endBack', 'endFwd', 'moveBack', 'moveFwd', 'startBack10', 'startFwd10', 'endBack10', 'endFwd10',
-  'moveBack10', 'moveFwd10', 'hold', 'transcribeBlock', 'sttPanel', 'fitToReading', 'ttsPanel', 'soundsLike', 'findDialogue', 'openSubtitles', 'aiHelp', 'aiScript', 'aiReview', 'aiCharacter', 'aiNext', 'aiBack', 'aiAccept', 'comments', 'bookmarkAdd', 'bookmarks', 'offset']);
+  'moveBack10', 'moveFwd10', 'speedDown1', 'speedUp1', 'hold', 'transcribeBlock', 'sttPanel', 'fitToReading', 'ttsPanel', 'soundsLike', 'findDialogue', 'openSubtitles', 'aiHelp', 'aiScript', 'aiReview', 'aiCharacter', 'aiNext', 'aiBack', 'aiAccept', 'comments', 'bookmarkAdd', 'bookmarks', 'offset']);
 // In Record mode, X and Delete still split a take and delete part of one, so their actions
 // can't share a key with a Record mode action.
 const IN_RECORD_TOO = new Set(['split', 'deleteNow']);
@@ -177,7 +179,8 @@ export function bindings(changes = {}) {
 // locked action keeps the keys left over, so pressing one says the script is locked.
 // Outside Record mode, the Record mode actions aren't there.
 export function lookup(changes = {}, mode = null) {
-  const m = new Map(), all = Object.entries(bindings(changes));
+  // Keys people chose go last, so a default added since doesn't take one from them.
+  const m = new Map(), all = Object.entries(bindings(changes)).sort(([a], [b]) => (a in changes) - (b in changes));
   const rec = mode === 'record';
   for (const [id, combos] of all) {
     if (rec ? !inRecord(id) : RECORD.has(id)) continue;

@@ -164,8 +164,10 @@
           <textarea id="edText" rows="2" spellcheck="true" aria-label="Block text"
             placeholder="Type what to say. ⇧↵ new line · ⇥ next field · Esc back to timeline"></textarea>
           <div class="edtts" id="edTts" hidden>
-            <label id="edSpeedWrap" class="edspeed" hidden data-tip="Text to speech speed for this block. [ and ] change it">
-              <select id="edSpeed" aria-label="Speed"></select></label>
+            <span id="edSpeedWrap" class="edspeed" hidden data-tip="Text to speech speed for this block. [ and ] change it, or with Shift, by 1%. Custom: type how many percent faster, or slower with a minus, then press Enter">
+              <select id="edSpeed" aria-label="Speed"></select>
+              <span id="edSpeedBoxWrap" class="edspeed" hidden><input type="text" id="edSpeedBox" placeholder="+5"
+                aria-label="Custom speed, percent faster, or slower with a minus"><span class="dim" aria-hidden="true">%</span></span></span>
             <label id="edVoiceWrap" class="edspeed" hidden data-tip="Text to speech voice for this block, such as a second voice for translated dialogue. Default follows the voice chosen in Settings">
               <select id="edVoice" aria-label="Voice"></select></label>
             <span id="edDipWrap" class="edspeed" hidden data-tip="Dip: how far the programme is lowered under this block's reading, when playing and in the full mix: as set in the text to speech settings, or that much more or less. Custom: type the dB more, or less with a minus, then press Enter">
@@ -2103,6 +2105,7 @@ docker compose up -d --build</code></pre>
         <dt class="qc-edit-only"><kbd>Del</kbd></dt><dd class="qc-edit-only">Delete the selected block</dd>
         <dt class="qc-edit-only"><kbd><span class="mod"></span>Z</kbd></dt><dd class="qc-edit-only">Undo block or comment changes</dd>
         <dt class="qc-edit-only"><kbd>[</kbd><kbd>]</kbd></dt><dd class="qc-edit-only">Change the block’s reading speed</dd>
+        <dt class="qc-edit-only" data-keys="speedDown1 speedUp1"><kbd>⇧</kbd><kbd>[</kbd> <kbd>⇧</kbd><kbd>]</kbd></dt><dd class="qc-edit-only">The same, by 1%</dd>
         <dt class="qc-edit-only"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>P</kbd></dt><dd class="qc-edit-only">Change pronunciation with Sounds like</dd>
       </dl></div>
       <div class="cols">
@@ -2196,6 +2199,7 @@ docker compose up -d --build</code></pre>
             <dt data-keys="read"><kbd>V</kbd></dt><dd>Read the selected block from its start</dd>
             <dt data-keys="fitToReading"><kbd>⇧</kbd><kbd>V</kbd></dt><dd>Set the block's end to where the reading finishes</dd>
             <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>This block's reading slower / faster</dd>
+            <dt data-keys="speedDown1 speedUp1"><kbd>⇧</kbd><kbd>[</kbd> <kbd>⇧</kbd><kbd>]</kbd></dt><dd>The same, by 1%</dd>
             <dt data-keys="soundsLike"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Sounds like: how words in this block are said</dd>
             <dt data-keys="findDialogue"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>L</kbd></dt><dd>Find the dialogue with speech to text</dd>
             <dt data-keys="openSubtitles"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>O</kbd></dt><dd>Subtitles from OpenSubtitles</dd>

@@ -85,7 +85,7 @@ import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, sp
 import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { startTips } from './tooltip.js';
 import { tts, webKokoro, kokoroReport, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
-  isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
+  isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedPercent, typedSpeed, nudgeSpeed, MIN_SPEED, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
   reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, blocksToReadAhead, wakeVoice, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
 
@@ -116,7 +116,7 @@ const playheadEl = $('playhead'), dragtip = $('dragtip'), overview = $('overview
 const TEXT_HINT = $('edText').placeholder;
 const edText = $('edText'), edStart = $('edStart'), edEnd = $('edEnd'), edNotes = $('edNotes');
 const editor = $('editor'), edTts = $('edTts');
-const edIdx = $('edIdx'), edDur = $('edDur'), edClash = $('edClash'), edStats = $('edStats'), edSpeed = $('edSpeed'), edSpeedWrap = $('edSpeedWrap'), edAuto = $('edAuto');
+const edIdx = $('edIdx'), edDur = $('edDur'), edClash = $('edClash'), edStats = $('edStats'), edSpeed = $('edSpeed'), edSpeedWrap = $('edSpeedWrap'), edSpeedBox = $('edSpeedBox'), edSpeedBoxWrap = $('edSpeedBoxWrap'), edAuto = $('edAuto');
 const SPEED_TIP = edSpeedWrap.dataset.tip; // the speed menu's own tooltip, before any voice's limit is added
 const PICKUP_TIP = $('edPickup').dataset.tip; // Pickup's own, for blocks not asked for anyway (see updateEditor)
 const clockEl = $('clock'), durEl = $('durEl'), ind = $('ind');
@@ -2227,9 +2227,12 @@ function updateEditor() {
   let off = false;
   for (const o of edSpeed.options) if (o !== edSpeedCustom) off = (o.disabled = +o.value > top + 1e-9 || +o.value < low - 1e-9) || off;
   edSpeedWrap.dataset.tip = SPEED_TIP + (off ? `. ${speedLimitWhy(c.voice)}` : '');
-  edSpeedCustom.hidden = !custom;
-  edSpeedCustom.textContent = custom ? speedName(c.speed) + (c.speed > top + 1e-9 ? ', faster than this voice reads' : c.speed < low - 1e-9 ? ', slower than this voice reads' : c.fit ? ', fits the block' : '') : 'custom';
-  if (document.activeElement !== edSpeed) edSpeed.value = custom ? 'custom' : String(c.speed || 1);
+  edSpeedCustom.textContent = custom ? 'custom' + (c.speed > top + 1e-9 ? ', faster than this voice reads' : c.speed < low - 1e-9 ? ', slower than this voice reads' : c.fit ? ', fits the block' : '') : 'custom…';
+  if (document.activeElement !== edSpeed && document.activeElement !== edSpeedBox) {
+    edSpeed.value = custom ? 'custom' : String(c.speed || 1);
+    edSpeedBoxWrap.hidden = !custom;
+    edSpeedBox.value = speedPercent(c.speed || 1);
+  }
   if (rec) { if (document.activeElement !== edText) edText.value = alt ? recorder.altText(i) : c.text; }
   else if (!edit || edit.id !== c.id) edText.value = c.text;
   edStats.textContent = '';
@@ -5585,8 +5588,8 @@ $('ttsReplaceVoices').addEventListener('click', () => {
   toast(`${own.length === 1 ? '1 block reads' : `${own.length} blocks read`} with ${chosenVoiceName()} again. ⌘Z undoes it`);
 });
 
-// [ and ]: one speed step slower or faster for the selected block.
-function stepBlockSpeed(d) {
+// [ and ]: one speed step slower or faster for the selected block. fine: 1%, with Shift.
+function stepBlockSpeed(d, fine = false) {
   if (qcLocked()) return toast('This review allows comments only');
   if (!writing() && !qc()) return modeOnly('Text to speech', 'write');
   if (!readingControls()) return toast('Turn on text to speech first (⌥⇧V)');
@@ -5595,19 +5598,50 @@ function stepBlockSpeed(d) {
   // Faster or slower than the block's voice reads, it stops: those speeds are greyed out in the menu.
   const top = topSpeed(c.voice), low = lowSpeed(c.voice), cur = c.speed ?? 1;
   const list = SPEEDS.map(([s]) => s).filter((s) => s <= top + 1e-9 && s >= low - 1e-9);
-  const next = d > 0 ? list.find((s) => s > cur + 1e-9) : [...list].reverse().find((s) => s < cur - 1e-9);
-  if (next == null) return toast(d < 0 ? (low > SPEEDS[0][0] ? `Already at the slowest speed this voice reads (${speedLabel(low)})` : 'Already at the slowest speed') : top < MAX_SPEED ? `Already at the fastest speed this voice reads (${speedLabel(top)})` : 'Already at the fastest speed');
+  let next = d > 0 ? list.find((s) => s > cur + 1e-9) : [...list].reverse().find((s) => s < cur - 1e-9);
+  if (fine) {
+    next = Math.min(top, Math.max(low, nudgeSpeed(cur, d)));
+    if ((next - cur) * d < 1e-9) next = null;
+  }
+  if (next == null) return toast(d < 0 ? (low > (fine ? MIN_SPEED : SPEEDS[0][0]) ? `Already at the slowest speed this voice reads (${speedLabel(low)})` : 'Already at the slowest speed') : top < MAX_SPEED ? `Already at the fastest speed this voice reads (${speedLabel(top)})` : 'Already at the fastest speed');
   setBlockSpeed(c, next);
 }
 for (const [v, label] of SPEEDS) edSpeed.add(new Option(label, String(v)));
-// Shown for a custom speed, such as one set by resizing the block.
-const edSpeedCustom = new Option('custom', 'custom');
+// A custom speed, typed in the box beside the menu, or set by Shift+[ ] or by fitting the block.
+const edSpeedCustom = new Option('custom…', 'custom');
 edSpeed.add(edSpeedCustom);
 edSpeed.addEventListener('change', () => {
   const c = selCue();
-  if (c && edSpeed.value !== 'custom') setBlockSpeed(c, edSpeed.value ? +edSpeed.value : null);
+  if (c && edSpeed.value === 'custom') {
+    edSpeedBox.value = speedPercent(c.speed || 1);
+    edSpeedBoxWrap.hidden = false;
+    edSpeedBox.focus();
+    edSpeedBox.select();
+    return;
+  }
+  if (c) setBlockSpeed(c, +edSpeed.value);
   edSpeed.blur();
 });
+// Enter, or leaving the box, sets the speed typed in; Escape, or something that isn't a
+// speed, puts the menu back as it was. Past what the voice reads, it goes as far as it can.
+let speedBoxFor = null; // the block being typed for, as clicking another selects it first
+edSpeedBox.addEventListener('focus', () => { speedBoxFor = selCue()?.id ?? null; });
+function setTypedSpeed(keep) {
+  const c = S.cues.find((x) => x.id === speedBoxFor), v = keep ? typedSpeed(edSpeedBox.value) : null;
+  speedBoxFor = null;
+  if (!c || v == null || speedPercent(v) === speedPercent(c.speed || 1)) return;
+  const to = Math.min(topSpeed(c.voice), Math.max(lowSpeed(c.voice), v));
+  setBlockSpeed(c, to);
+  if (to !== v) toast(`Block #${idx(c.id) + 1} reads at ${speedLabel(to)}, the ${v > to ? 'fastest' : 'slowest'} this voice reads`);
+}
+edSpeedBox.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  e.preventDefault();
+  e.stopPropagation();
+  setTypedSpeed(e.key === 'Enter');
+  edSpeedBox.blur();
+});
+edSpeedBox.addEventListener('blur', () => { setTypedSpeed(true); updateEditor(); });
 
 // ---------------------------------------------------------------- sounds like
 
@@ -11108,7 +11142,7 @@ document.addEventListener('close', (e) => {
   if (!keepsFocusAfterDialog(document.activeElement, !!document.querySelector('dialog[open]'))) document.activeElement?.blur();
 }, true);
 
-const QC_EDIT_KEYS = new Set(['newBlock', 'gapBlock', 'split', 'merge', 'deleteNow', 'deleteAsk', 'setStart', 'setEnd', 'startBack', 'startFwd', 'endBack', 'endFwd', 'moveBack', 'moveFwd', 'startBack10', 'startFwd10', 'endBack10', 'endFwd10', 'moveBack10', 'moveFwd10', 'soundsLike']);
+const QC_EDIT_KEYS = new Set(['newBlock', 'gapBlock', 'split', 'merge', 'deleteNow', 'deleteAsk', 'setStart', 'setEnd', 'startBack', 'startFwd', 'endBack', 'endFwd', 'moveBack', 'moveFwd', 'startBack10', 'startFwd10', 'endBack10', 'endFwd10', 'moveBack10', 'moveFwd10', 'speedDown1', 'speedUp1', 'soundsLike']);
 
 // What each Record mode action does (keymap.js's Record mode group). Only looked up in Record mode.
 // E, Shift+E and S say the script is locked when no block is selected, as their editor keys would.
@@ -11139,6 +11173,8 @@ const RUN = {
   followToggle: () => toggleFlag('follow'),
   videoTextToggle: () => toggleVideoText(),
   speedReset: () => setRate(1),
+  speedDown1: () => stepBlockSpeed(-1, true),
+  speedUp1: () => stepBlockSpeed(1, true),
   frameBack: () => seekBy(-frame()),
   frameFwd: () => seekBy(frame()),
   back3: () => seekBy(-3),
