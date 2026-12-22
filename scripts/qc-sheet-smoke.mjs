@@ -45,7 +45,7 @@ const open = async (blocks, settings = {}) => {
 };
 // The script and its comments as they'd be saved.
 const now = () => js(`(() => { const p = JSON.parse(localStorage.getItem('scribecue.v1') || localStorage.getItem(Object.keys(localStorage).find((k) => { try { return JSON.parse(localStorage[k]).cues || JSON.parse(localStorage[k]).blocks; } catch { return false; } }))); return { cues: (p.cues || p.blocks).map((c) => ({ start: c.start, end: c.end, text: c.text, uid: c.uid, comments: (c.comments || []).map((x) => x.author + ': ' + x.text) })), comments: (p.comments || []).map((x) => x.time + ' ' + x.text) }; })()`);
-// The spreadsheet sent for blocks, with cells filled in: { E2: 'Writer' }.
+// The spreadsheet sent for blocks, with cells filled in: { F2: 'Writer' }.
 async function filled(blocks, cells) {
   const files = await readZip(await toQcXlsx(blocks, { fps: 25 }));
   for (const f of files) if (f.name.endsWith('sheet1.xml')) {
@@ -59,10 +59,10 @@ const give = () => drop('Film QC notes.xlsx', `await (await fetch('/__sheet')).b
 const pick = (choice) => js(`document.querySelector('.prow.sel .pick.${choice}').click(); true`).then(() => sleep(200));
 const blocks = [
   { uid: uid(1), start: 5, end: 8, text: 'A door opens.' }, { uid: uid(2), start: 20, end: 22, text: 'She waits.' },
-  { uid: uid(3), start: 40, end: 43, text: 'Night falls.' }, { uid: uid(4), start: 50, end: 53, text: 'Rain falls on the empty street.' },
+  { uid: uid(3), start: 40, end: 43, text: 'Night falls.' }, { uid: uid(4), start: 50, end: 53, text: 'Rain falls on the empty street.', notes: 'Softly' },
 ];
-const cells = { E2: 'Writer', F2: 'Reword', G2: 'A gate opens.', E3: 'Writer', F3: 'Remove', G3: 'We hear this.', E4: 'Narrator', G4: 'Too fast.', G5: 'Lovely.',
-  B6: '00:00:41:00', F6: 'Add', G6: 'A cat crosses the road.', F7: 'Add', G7: 'Somewhere near the end, a car.' };
+const cells = { F2: 'Writer', G2: 'Reword', H2: 'A gate opens.', F3: 'Writer', G3: 'Remove', H3: 'We hear this.', F4: 'Narrator', H4: 'Too fast.', E5: 'Quickly', H5: 'Lovely.',
+  B6: '00:00:41:00', G6: 'Add', H6: 'A cat crosses the road.', G7: 'Add', H7: 'Somewhere near the end, a car.' };
 try {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true });
@@ -80,7 +80,7 @@ try {
   await filled(blocks, cells); await give();
   await until(`document.getElementById('sheetDlg').open`, 'the window');
   console.log(await text('sheetWhat'), '|', await text('sheetList'), '|', await text('sheetNote'));
-  assert.match(await text('sheetWhat'), /3 block changes to choose from in Pending review, and 4 comments to add/);
+  assert.match(await text('sheetWhat'), /3 block changes to choose from in Pending review, and 5 comments to add/);
   assert.match(await text('sheetList'), /Row 7.*no time/);
   await shoot('1-window');
   for (const [w, hh] of [[900, 500], [720, 600]]) { await size(w, hh); await sleep(200); await shoot(`1-window-${w}`); }
@@ -91,7 +91,7 @@ try {
   // Brought in: comments at once, changes once chosen. Works in Write mode.
   await give(); await until(`document.getElementById('sheetDlg').open`, 'the window'); await click('sheetGo'); await sleep(700);
   let s = await now();
-  assert.deepEqual(s.cues.map((c) => c.comments), [[], ['Ana: For the writer: We hear this.'], ['Ana: For the narrator: Too fast.'], ['Ana: Lovely.']]);
+  assert.deepEqual(s.cues.map((c) => c.comments), [[], ['Ana: For the writer: We hear this.'], ['Ana: For the narrator: Too fast.'], ['Ana: Script notes: Quickly', 'Ana: Lovely.']]);
   assert.equal(s.comments.length, 1);
   assert.deepEqual(s.cues.map((c) => c.text), blocks.map((b) => b.text), 'no block has changed yet');
   assert.equal(await js(`getComputedStyle(document.getElementById('pendingPane')).display`), 'flex', 'Pending review shows in Write');
@@ -117,7 +117,7 @@ try {
   // Opened again: nothing it brought before is added twice.
   await give(); await until(`document.getElementById('sheetDlg').open`, 'the window');
   assert.match(await text('sheetWhat'), /has 3 block changes to choose from in Pending review\./);
-  assert.match(await text('sheetNote'), /4 already in your project/);
+  assert.match(await text('sheetNote'), /5 already in your project/);
   await click('sheetCancel');
 
   // From Compare returned review, in QC.
@@ -140,7 +140,7 @@ try {
   await js(`document.querySelector('#modeSw [data-mode=write]').click(); true`); await sleep(600);
   await open(long); await sleep(2500);
   await js(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); true`);
-  await filled(long, Object.fromEntries(Array.from({ length: 300 }, (_, i) => (i % 3 ? [[`G${i * 8 + 2}`, 'A note.']] : [[`F${i * 8 + 2}`, 'Reword'], [`G${i * 8 + 2}`, `New words ${i}.`]])).flat()));
+  await filled(long, Object.fromEntries(Array.from({ length: 300 }, (_, i) => (i % 3 ? [[`H${i * 8 + 2}`, 'A note.']] : [[`G${i * 8 + 2}`, 'Reword'], [`H${i * 8 + 2}`, `New words ${i}.`]])).flat()));
   await send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await js('__long.length = 0; true');
   const timed = async (label, go, done) => { await js('__long.length = 0; true'); const t = Date.now(); await go(); await until(done, label, 60); await sleep(1500); console.log(`6×, 2,500 blocks: ${label}: ready in ${Date.now() - t - 1500} ms; long tasks ${JSON.stringify((await js('__long')).sort((a, b) => b - a).slice(0, 4))} ms`); };

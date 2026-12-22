@@ -12,7 +12,7 @@ const blocks = [
   { uid: uid(2), start: 20, end: 22, text: 'She waits.\n\nThen she goes.' },
   { uid: uid(3), start: 40, end: 43, text: 'Night falls.' },
 ];
-const HEADS = ['Block', 'Start', 'End', 'Description', 'Who it’s for', 'Change', 'QC note'];
+const HEADS = ['Block', 'Start', 'End', 'Description', 'Script notes', 'Who it’s for', 'Change', 'QC note'];
 // The sheet as rows of cells, changed by edit(rows), the header being row 0.
 const filled = (edit = () => {}, sent = blocks, fps = 25) => {
   const rows = [[...HEADS, `Block ID|1|${fps}|${sent.length}`], ...qcRows(sent, fps).map((r) => [...r])];
@@ -20,7 +20,7 @@ const filled = (edit = () => {}, sent = blocks, fps = 25) => {
   return { sheets: [rows.map((cells, i) => ({ n: i + 1, cells }))], by: 'Ana' };
 };
 const read = (book, now = blocks, more = {}) => readReturned(book, { blocks: now, lengthOf: () => 2, fps: 25, ...more });
-const put = (row, { start, end, desc, who, change, note }) => { for (const [i, v] of [[1, start], [2, end], [3, desc], [4, who], [5, change], [6, note]]) if (v !== undefined) row[i] = v; };
+const put = (row, { start, end, desc, notes, who, change, note }) => { for (const [i, v] of [[1, start], [2, end], [3, desc], [4, notes], [5, who], [6, change], [7, note]]) if (v !== undefined) row[i] = v; };
 const EMPTY = 4; // the first spare row
 
 test('a sheet sent back untouched changes nothing', () => {
@@ -39,6 +39,28 @@ test('notes become comments that say who they’re for', () => {
     { uid: uid(3), text: 'Hm.' }, { time: 30, text: 'For the mixer: Music is loud.' },
   ]);
   assert.equal(r.items.length, 0);
+});
+
+test('the writer’s notes come back only where they were typed over', () => {
+  const noted = blocks.map((b, i) => ({ ...b, ...(i ? {} : { notes: 'Softly.\n\nNo rush' }) }));
+  const same = read(filled(() => {}, noted), noted);
+  assert.deepEqual([same.items, same.comments, same.unclear], [[], [], []]);
+  // Changed here since they were sent: not the reviewer's doing.
+  assert.deepEqual(read(filled(() => {}, noted), blocks).comments, []);
+  const back = read(filled((rows) => { put(rows[1], { notes: 'Louder' }); put(rows[2], { notes: 'Slowly', who: 'Narrator' }); put(rows[EMPTY], { start: '00:00:30:00', notes: 'A gap here' }); }, noted), noted);
+  assert.deepEqual(back.comments, [{ uid: uid(1), text: 'Script notes: Louder' }, { uid: uid(2), text: 'For the narrator: Script notes: Slowly' }, { time: 30, text: 'A gap here' }]);
+  assert.deepEqual([back.items, back.unclear], [[], []]);
+});
+
+test('a sheet from before Script notes still reads', () => {
+  const book = filled((rows) => {
+    put(rows[1], { note: 'Too long', who: 'Writer' });
+    for (const [i, r] of rows.entries()) { r.splice(4, 1); if (i && r.at(-1)) r[r.length - 1] = r.at(-1).split('|').slice(0, 8).join('|'); }
+  });
+  assert.equal(book.sheets[0][1].cells.length, 8);
+  const back = read(book);
+  assert.deepEqual(back.comments, [{ uid: uid(1), text: 'For the writer: Too long' }]);
+  assert.deepEqual([back.items, back.unclear, back.gone], [[], [], []]);
 });
 
 test('Reword, Remove and Add wait for a choice', () => {
@@ -73,7 +95,7 @@ test('words typed over the description count, and the note stays a note', () => 
 test('sorting, and rows put in the middle, make no difference', () => {
   const r = read(filled((rows) => {
     put(rows[3], { change: 'Reword', note: 'Dusk falls.' });
-    rows.splice(2, 0, ['', '00:00:12:00', '', '', '', 'Add', 'A cat passes.', '']);
+    rows.splice(2, 0, ['', '00:00:12:00', '', '', '', '', 'Add', 'A cat passes.', '']);
     rows.splice(1, rows.length - 1, ...rows.slice(1).reverse());
   }));
   assert.deepEqual(r.items.map((i) => [i.uid === uid(3), i.start, i.theirs.text]), [[false, 12, 'A cat passes.'], [true, 40, 'Dusk falls.']]);
@@ -163,7 +185,7 @@ test('the times are read at the frame rate they were written in', () => {
 
 test('other spreadsheets are refused, saying why', async () => {
   assert.throws(() => read({ sheets: [[{ n: 1, cells: ['Name'] }]] }), /isn’t a spreadsheet of QC notes/);
-  assert.throws(() => read(filled((rows) => rows.forEach((r) => { r[7] = ''; }))), /hidden Block ID column is missing/);
+  assert.throws(() => read(filled((rows) => rows.forEach((r) => { r[8] = ''; }))), /hidden Block ID column is missing/);
   assert.throws(() => read(filled(), [{ ...blocks[0], uid: uid(9) }]), /None of its blocks are in this project/);
   await assert.rejects(readWorkbook(new Blob(['not a zip'])), /isn’t an Excel spreadsheet/);
   assert.throws(() => read({ sheets: [[]] }));

@@ -81,7 +81,7 @@ const sheet = async (name) => {
 };
 const uid = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 const blocks = [
-  { uid: uid(1), start: 5, end: 8, text: 'A door opens.' },
+  { uid: uid(1), start: 5, end: 8, text: 'A door opens.', notes: 'Softly' },
   { uid: uid(2), start: 20, end: 20.5, text: 'She crosses the empty hall and looks up at the clock.', extended: true },
   { uid: uid(3), start: 40, end: 43, text: 'Night falls.' },
 ];
@@ -142,6 +142,7 @@ try {
   const rows = await sheet('Film QC notes.xlsx');
   console.log(rows.slice(1, 4).map((r) => r.join(' | ')).join('\n'));
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[0]), blocks.map((b) => b.uid));
+  assert.deepEqual(rows.slice(0, 4).map((r) => r[4]), ['Script notes', 'Softly', '', '']);
   assert.ok(rows[3][1] > '00:00:41', 'the last block comes later, by the stop');
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[2]), blocks.map((b) => String(b.start * 1000)), 'each row keeps the block’s own start');
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[6]), ['0', '1', '0'], 'and whether the video stops for it');

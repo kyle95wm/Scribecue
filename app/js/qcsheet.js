@@ -52,7 +52,7 @@ export async function readWorkbook(file) {
 }
 
 const plain = (v) => String(v ?? '').toLowerCase().replace(/[’']/g, '').trim();
-const HEAD = { start: 'start', end: 'end', desc: 'description', who: 'who its for', change: 'change', note: 'qc note' };
+const HEAD = { start: 'start', end: 'end', desc: 'description', notes: 'script notes', who: 'who its for', change: 'change', note: 'qc note' };
 // Where the headers are: { at, cols, fps, count }, or null.
 function findHeader(rows) {
   for (let at = 0; at < Math.min(rows.length, 15); at++) {
@@ -64,12 +64,13 @@ function findHeader(rows) {
   }
   return null;
 }
-// A row's hidden cell: { uid, n, start, end, shownStart, shownEnd, held, crc }, times in seconds.
+// A row's hidden cell: { uid, n, start, end, shownStart, shownEnd, held, crc, notesCrc }, times in
+// seconds. Sheets from 0.160.0 have no notes.
 function readSent(v) {
-  const m = /^([0-9a-f-]{36})\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|([01])\|([0-9a-f]{1,8})$/.exec(String(v ?? '').trim());
+  const m = /^([0-9a-f-]{36})\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|([01])\|([0-9a-f]{1,8})(?:\|([0-9a-f]{1,8}))?$/.exec(String(v ?? '').trim());
   if (!m) return null;
   const [start, end, shownStart, shownEnd] = m.slice(3, 7).map((ms) => ms / 1000);
-  return { uid: m[1], n: +m[2], start, end, shownStart, shownEnd, held: m[7] === '1', crc: m[8] };
+  return { uid: m[1], n: +m[2], start, end, shownStart, shownEnd, held: m[7] === '1', crc: m[8], notesCrc: m[9] ?? null };
 }
 // From the reviewer's times to the programme's: their video may stop for extended blocks.
 export function timeBack(sent) {
@@ -109,7 +110,10 @@ export function readReturned({ sheets, by = '' }, { blocks, lengthOf, follows = 
   const list = rows.map(({ n, cells }) => {
     const get = (k) => (cols[k] < 0 ? '' : cells[cols[k]] ?? '');
     const words = (k) => tidy(String(get(k)));
-    return { row: n, sent: readSent(get('id')), start: get('start'), end: get('end'), desc: words('desc'), who: words('who'), change: words('change'), note: words('note') };
+    const sent = readSent(get('id')), typed = words('notes');
+    // The writer's notes come back only where they've been typed over, or written in a new row.
+    const notes = typed && (!sent || (sent.notesCrc != null && sentCrc(typed) !== sent.notesCrc)) ? typed : '';
+    return { row: n, sent, notes, start: get('start'), end: get('end'), desc: words('desc'), who: words('who'), change: words('change'), note: words('note') };
   });
   if (!list.some((r) => r.sent)) throw new Error('This spreadsheet doesn’t say which block each row is. Its hidden Block ID column is missing, or it was made before Scribecue kept one. Make a new one to send');
   const ours = new Map(blocks.map((b) => [b.uid, b]));
@@ -144,9 +148,11 @@ export function readReturned({ sheets, by = '' }, { blocks, lengthOf, follows = 
   for (const r of list) {
     const { sent } = r, change = QC_CHANGES.find((c) => plain(c) === plain(r.change)) || '';
     if (!sent) {
+      if (!r.desc && !r.note && !r.change) { r.note = r.notes; r.notes = ''; } // written in the wrong column
       const blank = !r.desc && !r.note && !r.change;
       if (blank) continue;
       const typed = cellTime(r.start, fps), where = { time: Number.isFinite(typed) ? back(typed) : 0 };
+      if (r.notes) say(where, r, `Script notes: ${r.notes}`);
       if (change === 'Add' || (!change && r.desc)) add(r, r.desc || r.note, r.desc ? r.note : '');
       else if (change) puzzle(r, `${change} on a row that isn’t a block`, r.note || r.desc, where);
       else if (Number.isFinite(typed)) say(where, r, r.note);
@@ -154,10 +160,12 @@ export function readReturned({ sheets, by = '' }, { blocks, lengthOf, follows = 
       continue;
     }
     if (own.get(sent.uid) !== r) {
+      if (r.notes) say({ time: Number.isFinite(cellTime(r.start, fps)) ? back(cellTime(r.start, fps)) : sent.start }, r, `Script notes: ${r.notes}`);
       if (change === 'Add') { const typedOver = sentCrc(r.desc) !== sent.crc; add(r, typedOver ? r.desc : r.note, typedOver ? r.note : '', sent); }
       else if (r.note || change) puzzle(r, `a copy of block ${sent.n}’s row`, r.note, { uid: ours.has(sent.uid) ? sent.uid : undefined, time: sent.start });
       continue;
     }
+    if (r.notes) say(ours.has(sent.uid) ? { uid: sent.uid } : { time: sent.start }, r, `Script notes: ${r.notes}`);
     const b = ours.get(sent.uid), over = sentCrc(r.desc) !== sent.crc && !!r.desc;
     const moved = String(r.start).trim() !== fmtTC(sent.shownStart, fps), ended = !sent.held && String(r.end).trim() !== fmtTC(sent.shownEnd, fps);
     if (!b) {

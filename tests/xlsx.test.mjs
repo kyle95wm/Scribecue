@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readZip } from '../app/js/zip.js';
-import { toXlsx, toQcXlsx, qcRows, qcSheetXml, QC_HEADERS, QC_SPARE, QC_WHO, QC_CHANGES, sentCrc, scriptRows, sheetXml, headers, sheetName, scriptLanguage, XLSX_TYPE } from '../app/js/xlsx.js';
+import { tidy, toXlsx, toQcXlsx, qcRows, qcSheetXml, QC_HEADERS, QC_SPARE, QC_WHO, QC_CHANGES, sentCrc, scriptRows, sheetXml, headers, sheetName, scriptLanguage, XLSX_TYPE } from '../app/js/xlsx.js';
 
 const cues = [
   { start: 1.5, end: 4, text: 'A door opens.\n\nSam walks in.', notes: 'Sign reads <EXIT> & "Way out"' },
@@ -65,10 +65,10 @@ test('the workbook is a zip with the parts Excel needs', async () => {
 
 test('QC notes have the script filled in, with the rest left for the reviewer', () => {
   const rows = qcRows(cues, 25);
-  assert.deepEqual(rows[0], [1, '00:00:01:12', '00:00:04:00', 'A door opens.\nSam walks in.', '', '', '', '']);
+  assert.deepEqual(rows[0], [1, '00:00:01:12', '00:00:04:00', 'A door opens.\nSam walks in.', tidy(cues[0].notes), '', '', '', '']);
   assert.equal(rows.length, cues.length + QC_SPARE, 'with spare rows for notes not about a block');
   assert.ok(rows.every((r) => r.length === QC_HEADERS.length));
-  assert.ok(!JSON.stringify(rows).includes('Way out'), 'the writer’s own notes stay out of it');
+  assert.equal(rows.filter((r) => String(r[4]).includes('Way out')).length, 1, 'with the writer’s own notes on their block');
 });
 
 test('who a note is for is picked from a menu of every combination, and one for nobody shows', () => {
@@ -77,9 +77,9 @@ test('who a note is for is picked from a menu of every combination, and one for 
   for (const w of ['writer', 'narrator', 'mixer']) assert.equal(QC_WHO.filter((x) => x.toLowerCase().includes(w)).length, 4, `searching for ${w} finds each of theirs`);
   assert.ok(QC_WHO.every((w) => !w.includes(',')), 'a comma would split a choice in two');
   assert.ok(QC_WHO.join(',').length <= 255, 'Excel’s limit for a menu');
-  assert.ok(sheet.includes(`<autoFilter ref="A1:H${last}"/>`));
-  assert.ok(sheet.includes(`sqref="E2:E${last}"><formula1>"Writer,Narrator,Mixer,`));
-  assert.match(sheet, /LEN\(TRIM\(\$F2\)\)\+LEN\(TRIM\(\$G2\)\)&gt;0,LEN\(TRIM\(\$E2\)\)=0/);
+  assert.ok(sheet.includes(`<autoFilter ref="A1:I${last}"/>`));
+  assert.ok(sheet.includes(`sqref="F2:F${last}"><formula1>"Writer,Narrator,Mixer,`));
+  assert.match(sheet, /LEN\(TRIM\(\$G2\)\)\+LEN\(TRIM\(\$H2\)\)&gt;0,LEN\(TRIM\(\$F2\)\)=0/);
   // Excel refuses a sheet with these out of order.
   const order = ['<sheetData>', '<autoFilter', '<conditionalFormatting', '<dataValidations', '<pageMargins', '<pageSetup'].map((t) => sheet.indexOf(t));
   assert.ok(order.every((n, i) => n > (order[i - 1] ?? 0)), String(order));
@@ -89,20 +89,20 @@ test('the QC notes workbook names its sheet and filter', async () => {
   const files = await readZip(await toQcXlsx(cues, { fps: 25, date: new Date(2026, 10, 17) }));
   const book = await files.find((f) => f.name === 'xl/workbook.xml').blob.text();
   assert.match(book, /<sheet name="QC notes"/);
-  assert.match(book, /_FilterDatabase" localSheetId="0" hidden="1">'QC notes'!\$A\$1:\$H\$33</);
+  assert.match(book, /_FilterDatabase" localSheetId="0" hidden="1">'QC notes'!\$A\$1:\$I\$33</);
 });
 
 test('each block’s ID is in a hidden column, inside what sorting moves', () => {
   const rows = qcRows([{ ...cues[0], uid: 'block-one' }, { ...cues[1], uid: 'block-two' }], 25), sheet = qcSheetXml(rows);
-  assert.deepEqual(rows.slice(0, 3).map((r) => r.at(-1)), [`block-one|1|1500|4000|1500|4000|0|${sentCrc(cues[0].text)}`, `block-two|2|62480|65000|62480|65000|0|${sentCrc(cues[1].text)}`, ''], 'spare rows have none');
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.at(-1)), [`block-one|1|1500|4000|1500|4000|0|${sentCrc(cues[0].text)}|${sentCrc(cues[0].notes)}`, `block-two|2|62480|65000|62480|65000|0|${sentCrc(cues[1].text)}|${sentCrc(cues[1].notes)}`, ''], 'spare rows have none');
   const shifted = qcRows([{ ...cues[1], uid: 'x', sent: { start: 60, end: 60.5, held: true } }], 25);
   assert.match(shifted[0].at(-1), /^x\|1\|60000\|60500\|62480\|65000\|1\|/, 'the project’s times, and those shown');
   assert.match(sheet, />Block ID\|1\|25\|2</, 'the header says the frame rate and how many');
-  assert.match(sheet, /<col min="8" max="8" width="40" customWidth="1" hidden="1"\/>/);
+  assert.match(sheet, /<col min="9" max="9" width="40" customWidth="1" hidden="1"\/>/);
   assert.equal(sheet.match(/hidden="1"/g).length, 1, 'only that column');
-  assert.match(sheet, /<c r="H3"[^>]*><is><t[^>]*>block-two\|2\|/);
-  assert.match(sheet, /<autoFilter ref="A1:H33"/);
-  assert.match(sheet, /<c r="H2" s="2"/, 'without wrapping, which would make every row taller');
+  assert.match(sheet, /<c r="I3"[^>]*><is><t[^>]*>block-two\|2\|/);
+  assert.match(sheet, /<autoFilter ref="A1:I33"/);
+  assert.match(sheet, /<c r="I2" s="2"/, 'without wrapping, which would make every row taller');
   assert.ok(!sheetXml(scriptRows(cues, 25)).includes('hidden='), 'Script as Excel is as before');
 });
 
@@ -111,8 +111,8 @@ test('a change is picked from its own menu, and one with no words yet shows', ()
   assert.deepEqual(QC_CHANGES, ['Reword', 'Remove', 'Add']);
   assert.match(sheet, /<dataValidations count="2">/);
   assert.equal(sheet.match(/<dataValidation /g).length, 2);
-  assert.ok(sheet.includes('sqref="F2:F33"><formula1>"Reword,Remove,Add"</formula1>'));
-  assert.ok(sheet.includes('OR(AND($F2=&quot;Reword&quot;,LEN(TRIM($G2))=0),AND($F2=&quot;Add&quot;,LEN(TRIM($D2))+LEN(TRIM($G2))=0))'), 'Remove needs no words, and an added block’s can be in either column');
+  assert.ok(sheet.includes('sqref="G2:G33"><formula1>"Reword,Remove,Add"</formula1>'));
+  assert.ok(sheet.includes('OR(AND($G2=&quot;Reword&quot;,LEN(TRIM($H2))=0),AND($G2=&quot;Add&quot;,LEN(TRIM($D2))+LEN(TRIM($H2))=0))'), 'Remove needs no words, and an added block’s can be in either column');
   for (const [, prompt] of sheet.matchAll(/ prompt="([^"]*)"/g)) assert.ok(prompt.length <= 255, 'Excel’s limit');
   assert.deepEqual([...sheet.matchAll(/ priority="(\d)"/g)].map((m) => m[1]), ['1', '2', '3', '4']);
 });

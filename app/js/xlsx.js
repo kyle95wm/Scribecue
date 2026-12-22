@@ -41,7 +41,7 @@ const legal = (s) => String(s).replace(/[^\t\n\x20-퟿-�\u{10000}-\u{10FFFF
 const xml = (s) => legal(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const COLS = 'ABCDEFGH';
+const COLS = 'ABCDEFGHI';
 // Styles: 0 Excel's default, 1 a header (bold, ruled under), 2 a short cell, 3 wrapped text,
 // 4 a time to type in, kept as text so Excel doesn't make a time of day of it.
 const STYLES = { header: 1, cell: 2, text: 3, time: 4 };
@@ -81,12 +81,13 @@ export const sheetXml = (rows, text = 'Description') => worksheet(WIDTHS, [row(1
   ...rows.map((values, i) => row(i + 2, values, (col) => (col >= 3 ? STYLES.text : STYLES.cell)))]);
 
 // ---------------------------------------------------------------- QC notes
-// The script for a reviewer to write notes against, in a spreadsheet: a row for each block,
+// The script for a reviewer to write notes against, in a spreadsheet: a row for each block with
+// the writer's own notes on it,
 // who the note is for, picked from a menu, and the note. Spare rows at the end are for notes
 // that aren't about a block, such as a description that's missing.
 export const QC_SHEET = 'QC notes';
 export const QC_SPARE = 30;
-export const QC_HEADERS = ['Block', 'Start', 'End', 'Description', 'Who it’s for', 'Change', 'QC note', 'Block ID'];
+export const QC_HEADERS = ['Block', 'Start', 'End', 'Description', 'Script notes', 'Who it’s for', 'Change', 'QC note', 'Block ID'];
 // The last column is hidden: which block each row is, whatever its number becomes later. It's
 // in the filter's range, so sorting by another column keeps each ID on its own row.
 // The menu. Excel splits it at commas, so none has one. Searching the filter for "narrator"
@@ -95,33 +96,33 @@ export const QC_WHO = ['Writer', 'Narrator', 'Mixer', 'Writer + narrator', 'Writ
 // What a note asks for, when it's more than a comment. New words for a block go in the note,
 // so its description stays as it was sent. An added block's can go in either.
 export const QC_CHANGES = ['Reword', 'Remove', 'Add'];
-const QC_WIDTHS = [9, 15, 15, 55, 30, 14, 52, 40];
-// A check of a block's words as they were sent, to tell when they've been typed over.
+const QC_WIDTHS = [9, 15, 15, 55, 32, 30, 14, 52, 40];
+// A check of a block's words, or its notes, as they were sent, to tell when they've been typed over.
 export const sentCrc = (text) => crc32(new TextEncoder().encode(tidy(legal(text)))).toString(16);
 // What a row's hidden cell holds, for reading the sheet back (qcsheet.js): the block's ID and
 // number, its times in the project and as shown in ms, whether the video stops for it, and the
-// check of its words. sent: the block's own { start, end }, and held, when those shown differ.
+// checks of its words and its notes. sent: the block's own { start, end }, and held, when those shown differ.
 const ms = (t) => Math.round(t * 1000);
 const idCell = (c, n, { start, end, held = false } = c.sent || c) =>
-  [c.uid, n, ms(start), ms(end), ms(c.start), ms(c.end), held ? 1 : 0, sentCrc(c.text)].join('|');
+  [c.uid, n, ms(start), ms(end), ms(c.start), ms(c.end), held ? 1 : 0, sentCrc(c.text), sentCrc(c.notes)].join('|');
 export const qcRows = (cues, fps = 25) => [
-  ...scriptRows(cues, fps).map((r, i) => [...r.slice(0, 4), '', '', '', cues[i].uid ? idCell(cues[i], i + 1) : '']),
+  ...scriptRows(cues, fps).map((r, i) => [...r, '', '', '', cues[i].uid ? idCell(cues[i], i + 1) : '']),
   ...Array.from({ length: QC_SPARE }, () => QC_HEADERS.map(() => '')),
 ];
 // The hidden column's header also says the frame rate the times are in, and how many blocks
 // were sent, so a deleted row can be told. That column doesn't wrap, or every row would be as
 // tall as it needs.
 export function qcSheetXml(rows, fps = 25) {
-  const last = rows.length + 1, who = `E2:E${last}`, change = `F2:F${last}`;
+  const last = rows.length + 1, who = `F2:F${last}`, change = `G2:G${last}`;
   const rule = (priority, dxf, formula) => `<cfRule type="expression" dxfId="${dxf}" priority="${priority}"><formula>${xml(formula)}</formula></cfRule>`;
   const heads = [...QC_HEADERS.slice(0, -1), `${QC_HEADERS.at(-1)}|1|${fps}|${rows.filter((r) => r.at(-1)).length}`];
   return worksheet(QC_WIDTHS, [row(1, heads, () => STYLES.header),
     ...rows.map((values, i) => row(i + 2, values, (col) => (col === QC_HEADERS.length - 1 ? STYLES.cell : col >= 3 ? STYLES.text : col ? STYLES.time : STYLES.cell)))],
-  `<autoFilter ref="A1:H${last}"/>` +
+  `<autoFilter ref="A1:I${last}"/>` +
     // Blue once picked. Orange while there's a note or a change with nobody to send it to, or
     // new words are still to be written.
-    `<conditionalFormatting sqref="${who}">${rule(1, 0, 'LEN(TRIM($E2))>0')}${rule(2, 1, 'AND(LEN(TRIM($F2))+LEN(TRIM($G2))>0,LEN(TRIM($E2))=0)')}</conditionalFormatting>` +
-    `<conditionalFormatting sqref="${change}">${rule(3, 1, 'OR(AND($F2="Reword",LEN(TRIM($G2))=0),AND($F2="Add",LEN(TRIM($D2))+LEN(TRIM($G2))=0))')}${rule(4, 0, 'LEN(TRIM($F2))>0')}</conditionalFormatting>` +
+    `<conditionalFormatting sqref="${who}">${rule(1, 0, 'LEN(TRIM($F2))>0')}${rule(2, 1, 'AND(LEN(TRIM($G2))+LEN(TRIM($H2))>0,LEN(TRIM($F2))=0)')}</conditionalFormatting>` +
+    `<conditionalFormatting sqref="${change}">${rule(3, 1, 'OR(AND($G2="Reword",LEN(TRIM($H2))=0),AND($G2="Add",LEN(TRIM($D2))+LEN(TRIM($H2))=0))')}${rule(4, 0, 'LEN(TRIM($G2))>0')}</conditionalFormatting>` +
     `<dataValidations count="2"><dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick from the list, so this note shows when someone looks for theirs. Keep what you typed?" promptTitle="Who it’s for" prompt="Click the arrow and pick who should act on this note." sqref="${who}"><formula1>"${xml(QC_WHO.join(','))}"</formula1></dataValidation>` +
     `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Not on the list" error="Pick Reword, Remove or Add, or leave it empty for an ordinary note." promptTitle="Change" prompt="Only if the block should change. Reword: write the new words under QC note. Add: use an empty row at the end, with its time under Start and its words under Description or QC note." sqref="${change}"><formula1>"${xml(QC_CHANGES.join(','))}"</formula1></dataValidation></dataValidations>`, QC_HEADERS.length - 1);
 }
@@ -186,5 +187,5 @@ export const toXlsx = (cues, { fps = 25, lang = 'en', text = 'Description', date
 // The same for a reviewer's notes.
 export function toQcXlsx(cues, { fps = 25, date } = {}) {
   const rows = qcRows(cues, fps);
-  return workbook(workbookXml(QC_SHEET, `$A$1:$H$${rows.length + 1}`), qcSheetXml(rows, fps), date);
+  return workbook(workbookXml(QC_SHEET, `$A$1:$I$${rows.length + 1}`), qcSheetXml(rows, fps), date);
 }
