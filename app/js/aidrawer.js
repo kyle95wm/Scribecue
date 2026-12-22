@@ -1,7 +1,7 @@
 // The AI help drawer: settings for the person's AI provider, a chat about the scene, and
 // "Draft this block". The requests themselves are built in ai.js.
 import {
-  PROVIDERS, buildRequest, recentFrames, claudeChat, withNotes, SYSTEM, readReply, failure, listModels, fitBudget, shortenPrompt, draftPrompt, draftSpeed, toPace, PACES, chatContext, clock, SCENE_SYSTEM,
+  PROVIDERS, CLAUDE_MODELS, buildRequest, recentFrames, claudeChat, withNotes, SYSTEM, readReply, failure, listModels, fitBudget, shortenPrompt, draftPrompt, draftSpeed, toPace, PACES, chatContext, clock, SCENE_SYSTEM,
   pkcePair, openRouterAuthUrl, openRouterKey,
 } from './ai.js';
 import { tts, chosenVoice, DEFAULT_CPS, atBase, estimate as readTime, speedLabel, topSpeed } from './tts.js';
@@ -845,7 +845,8 @@ function renderSetup() {
   $('aiRemember').checked = ai.remember;
   $('aiFrames').value = String(ai.frames);
   $('aiPace').value = String(toPace(ai.pace));
-  const sel = $('aiModel'), list = ai.lists[p] || [], cur = ai.models[p] || P.defaultModel || '';
+  // Claude's list comes with Scribecue, so one saved by an older version isn't used.
+  const sel = $('aiModel'), list = (p === 'anthropic' && ai.lists[p] ? CLAUDE_MODELS : ai.lists[p]) || [], cur = ai.models[p] || P.defaultModel || '';
   sel.textContent = '';
   for (const m of [...new Set([cur, ...list].filter(Boolean))]) {
     const o = document.createElement('option');

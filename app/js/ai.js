@@ -11,7 +11,7 @@ import { refImages, REFS_INTRO, numberedIntro, ollamaRoom } from './characters.j
 export const PROVIDERS = {
   anthropic: {
     name: 'Claude (Anthropic)', keyUrl: 'https://console.anthropic.com/settings/keys',
-    keyHint: 'sk-ant-…', defaultModel: 'claude-opus-5-5',
+    keyHint: 'sk-ant-…', defaultModel: 'claude-opus-5-6',
   },
   openai: { name: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-…' },
   gemini: { name: 'Gemini (Google)', keyUrl: 'https://aistudio.google.com/app/apikey', keyHint: 'AIza…' },
@@ -20,11 +20,19 @@ export const PROVIDERS = {
 };
 
 const ANTHROPIC_VERSION = '2026-10-21';
-// Claude's current models, best first. Anthropic's model list can't be read from a web
-// page, so this is the list offered.
-export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-1'];
+// Claude's current models, best first, then the ones before them. Anthropic's model list
+// can't be read from a web page, so this is the list offered.
+export const CLAUDE_MODELS = [
+  'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2',
+  'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-1',
+];
+// The model a key is checked with. Not Opus 5.6 or Fable: they turn down accounts that keep
+// no data at Anthropic, whose keys still work with the others.
+const CLAUDE_KEY_CHECK = 'claude-haiku-5-5';
 // Models that can hand a declined request on to another Claude model by themselves.
-const CLAUDE_FALLBACKS = new Set(['claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
+const CLAUDE_FALLBACKS = new Set([
+  'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5',
+]);
 
 // The instructions every provider gets.
 export const SYSTEM = `You help a writer create audio description: short narration of what's on screen for blind and partially sighted viewers, read in the gaps between dialogue.
@@ -447,7 +455,7 @@ export async function listModels(provider, { key, base }, fetcher = fetch) {
     await get('https://api.anthropic.com/v1/messages/count_tokens', {
       'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION,
       'anthropic-dangerous-direct-browser-access': 'true',
-    }, { method: 'POST', body: JSON.stringify({ model: CLAUDE_MODELS[0], messages: [{ role: 'user', content: 'Hi' }] }) });
+    }, { method: 'POST', body: JSON.stringify({ model: CLAUDE_KEY_CHECK, messages: [{ role: 'user', content: 'Hi' }] }) });
     return [...CLAUDE_MODELS];
   }
   if (provider === 'openai') {

@@ -52,7 +52,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: site }); await sleep(800);
   await js(`localStorage.clear();for(const [k,v] of Object.entries({welcome:'1',seenVersion:'999.0.0',updates:'0',mode:'write',setupModes:'{"write":true,"transcribe":true,"qc":true,"record":true}',loops:'{"write":true,"transcribe":true}'}))localStorage.setItem('scribecue.'+k,v);
-    localStorage.setItem('scribecue.ai',JSON.stringify({provider:'anthropic',models:{anthropic:'claude-opus-5-5'},frames:3}));
+    localStorage.setItem('scribecue.ai',JSON.stringify({provider:'anthropic',models:{anthropic:'claude-opus-5-6'},frames:3}));
     localStorage.setItem('scribecue.ai.keys',JSON.stringify({anthropic:'test'}));
     localStorage.setItem('scribecue.v1',JSON.stringify({cues:${JSON.stringify(cues)},dirty:false}));true`);
   await send('Page.reload'); await sleep(1500);

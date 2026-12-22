@@ -101,7 +101,7 @@ export function withBlock(cues, block) {
 // Rough cost of one draft with three frames, in US cents, from the AI guide's figures.
 // Models not listed aren't estimated.
 const CENTS = [
-  [/claude-opus/, 1, 2], [/claude-sonnet/, 0.6, 1.2], [/claude-haiku/, 0.1, 0.3], [/claude-fable/, 1, 2],
+  [/claude-opus/, 1, 2], [/claude-sonnet/, 0.6, 1.2], [/claude-haiku/, 0.1, 0.3], [/claude-fable/, 2, 4],
   [/gpt-6(\.\d)?-astra/, 2, 3], [/gpt-6(\.\d)?-sol/, 0.4, 0.7], [/gpt-6(\.\d)?-luna/, 0.02, 0.1],
 ];
 // What a run of count drafts will roughly cost and take. cents: [low, high] or null when

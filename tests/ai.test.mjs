@@ -18,6 +18,13 @@ test('each provider gets the frames and words in its own format', () => {
   assert.equal(a.headers['anthropic-beta'], 'server-side-fallback-2026-07-01');
   assert.deepEqual(a.body.messages[0].content[0], { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } });
   assert.ok(!('temperature' in a.body));
+  for (const model of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2']) {
+    const n = buildRequest('anthropic', { key: 'k', model, messages: turn });
+    assert.equal(n.body.model, model);
+    assert.equal(n.body.fallbacks, 'default', model);
+    assert.deepEqual(n.body.output_config, { effort: 'medium' });
+    assert.equal(n.body.thinking, undefined); // always on: these models refuse other settings
+  }
   // Haiku has no fallbacks
   const h = buildRequest('anthropic', { key: 'k', model: 'claude-haiku-5-5', messages: turn });
   assert.equal(h.body.fallbacks, undefined);
@@ -97,7 +104,11 @@ test('model lists keep chat models that can see frames', async () => {
   assert.deepEqual(await listModels('ollama', {}, ollama), ['gemma3:12b', 'old:1b']); // a model too old to say is kept
   let asked;
   const claude = await listModels('anthropic', { key: 'k' }, async (url, o) => { asked = { url, o }; return new Response('{"input_tokens":8}'); });
-  assert.equal(claude[0], 'claude-opus-5-5');
+  assert.equal(claude[0], 'claude-opus-5-6');
+  assert.equal(claude[0], PROVIDERS.anthropic.defaultModel);
+  for (const m of ['claude-sonnet-5-6', 'claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-1']) assert.ok(claude.includes(m), m);
+  // The key is checked with a model that doesn't need Anthropic to keep data for 30 days.
+  assert.equal(JSON.parse(asked.o.body).model, 'claude-haiku-5-5');
   assert.equal(asked.url, 'https://api.anthropic.com/v1/messages/count_tokens');
   assert.equal(asked.o.method, 'POST');
   assert.equal(asked.o.headers['x-api-key'], 'k');

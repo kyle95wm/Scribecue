@@ -315,11 +315,18 @@ The model matters more than anything else.
 
 ### Online models
 
-- **Claude Opus 5.5** (`claude-opus-5-5`, the default with a Claude key): Anthropic's
-  most capable everyday model: careful, concise, and good at keeping to the time available.
-- **Claude Sonnet 5.5** (`claude-sonnet-5-5`): nearly as good, at about half the price. A
-  sensible everyday choice.
-- **Claude Haiku 5.5** (`claude-haiku-5-5`): very cheap and fast, for rough first drafts.
+- **Claude:**
+  - **Claude Opus 5.6** (`claude-opus-5-6`, the default with a Claude key): the one to start
+    with, for careful, concise drafts.
+  - **Claude Sonnet 5.6** (`claude-sonnet-5-6`): half the price of Opus. A sensible everyday
+    choice.
+  - **Claude Haiku 5.5** (`claude-haiku-5-5`): very cheap and fast, for rough first drafts.
+  - **Claude Fable 5.2** (`claude-fable-5-2`): Anthropic's most capable, at twice the price
+    of Opus, for busy or tricky scenes.
+  - Opus 5.5, Sonnet 5.5 and Fable 5.1 are still in the list. If you already use one,
+    Scribecue keeps it until you pick another.
+  - Anthropic keeps what you send to Opus 5.6 and Fable for 30 days. If your organization
+    has a zero data retention agreement, they may not work: pick Sonnet 5.6 or Opus 5.5.
 - **OpenAI:**
   - **GPT-6.1 Sol** (`gpt-6.1-sol`): the one to start with. Good and inexpensive, for
     everyday drafting.
@@ -329,7 +336,7 @@ The model matters more than anything else.
     questions.
 - **Gemini:** pick its newest model from the list **Load models** shows. Gemini's Flash
   models are fast and inexpensive.
-- **Through OpenRouter**, the same models have names like `anthropic/claude-sonnet-5.5` and
+- **Through OpenRouter**, the same models have names like `anthropic/claude-sonnet-5.6` and
   `google/gemini-3.8-flash`. With a direct Claude key, Scribecue also sets the model's effort
   and turns on Anthropic's automatic fallback to another Claude model if a request is
   declined; through OpenRouter those extras aren't available.
@@ -471,9 +478,10 @@ provider's dashboard shows the real figures.
 
 | Model | One draft, with 3 frames |
 | --- | --- |
-| Claude Opus 5.5 | Roughly 1–2 cents |
-| Claude Sonnet 5.5 | About a cent |
+| Claude Opus 5.6 | Roughly 1–2 cents |
+| Claude Sonnet 5.6 | About a cent |
 | Claude Haiku 5.5 | A fraction of a cent |
+| Claude Fable 5.2 | About 2–4 cents |
 | GPT-6 Astra | About 2–3 cents |
 | GPT-6.1 Sol | Half a cent |
 | GPT-6 Luna | A tiny fraction of a cent |
