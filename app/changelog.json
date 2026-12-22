@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.158.0",
+    "date": "2026-12-21",
+    "notes": "## Custom speed for a block\n\n- For a block that only needs a little more speed to fit its gap. `Shift+[` and `Shift+]` make its reading 1% slower or faster. Hold one down to go further.\n- Or choose **custom…** in the block's speed menu and type a percentage, such as `+8` or `-5`.\n- `[` and `]` still take the bigger steps.\n- To use other keys, go to **Change shortcuts**. If you'd already given one of these keys another job, it keeps it."
+  },
+  {
     "version": "0.157.2",
     "date": "2026-12-21",
     "notes": "## Fixed\n\n- In Settings, **Text to speech** now opens when you click it from **Online voices**. Before, you had to go to another section first.\n- Searching Settings for something in the section you were already in could leave it blank. This affected Transcribing, Text to speech and Storage."
