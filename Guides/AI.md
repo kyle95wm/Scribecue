@@ -480,7 +480,8 @@ provider's dashboard shows the real figures.
 
 - **Draft the script** makes one draft per gap, so a whole film costs a few hundred drafts.
 - **Scene summaries** add about 50 requests for a two-hour film.
-- **Chats** cost more as they grow, though only the latest messages resend their frames.
+- **Chats** cost more as they grow. Each message resends the ones before it, with only the
+  latest frames: up to about 16 with Claude. **New chat** starts small again.
   A question about the whole script of a film costs about as much as **Check with AI**.
 - **Characters** add a little to every request: each picture costs about as much as a few
   lines of text.
