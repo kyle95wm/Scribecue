@@ -227,8 +227,8 @@ function render() {
 }
 
 export function openStt() {
-  const d = $('sttDlg');
-  if (!d.open) d.showModal();
+  // Always, even when it's open: search results may be showing instead.
+  $('sttDlg').showModal();
   render();
   checkStt();
 }
