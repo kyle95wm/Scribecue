@@ -58,6 +58,15 @@ export const isBlockSpeed = (v) => typeof v === 'number' && v >= MIN_SPEED && v 
 export const speedLabel = (s) => (s === 1 ? 'normal' : `${s > 1 ? '+' : '−'}${Math.round(Math.abs(s - 1) * 100)}%`);
 // Menu name: "fast (+15%)" for the set speeds, "custom (+12%)" for others.
 export const speedName = (s) => SPEEDS.find(([v]) => v === s)?.[1] || `custom (${speedLabel(s)})`;
+// A speed as the Custom box shows it, in percent faster or slower: "+8", "−5" or "0".
+export const speedPercent = (s) => { const n = Math.round((s - 1) * 100); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`; };
+// A speed typed there, such as "+8", "8%" or "−5", or null if it isn't one.
+export function typedSpeed(text) {
+  const s = String(text ?? '').trim().replace(/%$/, '').trim().replace(/^\+/, '').replace(/^[−–]/, '-'), v = Math.round(Number(s));
+  return s !== '' && Number.isFinite(v) ? (100 + v) / 100 : null;
+}
+// The next 1% step up (d 1) or down (d -1) from a speed, which may lie between steps.
+export const nudgeSpeed = (s, d) => (d > 0 ? Math.floor(s * 100 + 1e-6) + 1 : Math.ceil(s * 100 - 1e-6) - 1) / 100;
 
 // The base speed, as in Frazier: every reading is made at it times its own speed, so
 // a whole project can be made a little faster or slower and its speeds keep their names.

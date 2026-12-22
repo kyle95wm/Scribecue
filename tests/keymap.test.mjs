@@ -144,3 +144,14 @@ test('Record mode gives Alt+Shift+M, N and T to the takes, which the locked scri
     assert.equal(other.get(combo), out);
   }
 });
+
+test('Shift+[ and ] change a block’s speed by 1%, and are locked in Record mode', () => {
+  assert.equal(lookup().get('Shift+BracketLeft'), 'speedDown1');
+  assert.equal(lookup().get('Shift+BracketRight'), 'speedUp1');
+  assert.ok(REC_LOCKED.has('speedDown1') && REC_LOCKED.has('speedUp1'));
+});
+
+test('a key someone chose keeps its job when a new default uses it too', () => {
+  assert.equal(lookup({ play: ['Shift+BracketRight'] }).get('Shift+BracketRight'), 'play');
+  assert.equal(lookup({ play: ['Shift+BracketRight'] }, 'record').get('Shift+BracketRight'), 'play');
+});
