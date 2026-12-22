@@ -198,6 +198,46 @@ class Burning(unittest.TestCase):
             vf = after(self.burn({"timecode": True}, rate)[0], "-vf")[0]
             self.assertIn(f"timecode='00\\:00\\:00\\{sep}00':rate={rate}", vf, rate)
 
+    def test_a_reviewers_video_has_the_mix_and_counts_at_the_scripts_rate(self):
+        burn = {"timecode": True, "height": 720, "mix": True, "rate": "24/1", "crf": 26}
+        self.assertTrue(server.good_burn(burn))
+        args, secs = self.burn(burn, rate="25/1")
+        self.assertEqual(after(args, "-i"), ["/work/j/video.mkv", "/work/j/mix.wav"])
+        self.assertEqual(after(args, "-map"), ["0:v:0", "1:a:0"])
+        vf = after(args, "-vf")[0]
+        self.assertTrue(vf.startswith("fps=fps=24/1:start_time=0,scale="), vf)
+        self.assertIn(":rate=24/1", vf)
+        self.assertNotIn("-shortest", args)
+        self.assertEqual(secs, 60.0)
+
+    def test_an_extended_reviewers_video_draws_after_the_pauses(self):
+        with tempfile.TemporaryDirectory() as d:
+            job = {"dir": d, "codec": None, "video": "mp4", "replace": False, "copy": None, "track": 0, "pauses": [[5, 2.5]],
+                   "burn": {"timecode": True, "subs": True, "mix": True, "rate": "25/1"}}
+            with mock.patch.object(server, "probe", return_value=(ENG, 60.0)):
+                args, secs = server.command(job)
+            with open(after(args, "-filter_complex_script")[0]) as f:
+                text = f.read()
+        self.assertEqual(secs, 62.5)
+        self.assertEqual(after(args, "-map"), ["[v]", "1:a:0"])
+        self.assertIn("-shortest", args)
+        order = [text.index(k) for k in ("setpts=", "fps=fps=25/1", "tpad=", "drawtext=", "subtitles=", "format=yuv420p[v]")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(text.count("fps=fps="), 1)
+
+    def test_which_jobs_wait_for_a_mix(self):
+        self.assertTrue(server.needs_mix({"burn": None, "copy": None}))
+        self.assertFalse(server.needs_mix({"burn": None, "copy": "mp4"}))
+        self.assertFalse(server.needs_mix({"burn": {"subs": True}, "copy": None}))
+        self.assertTrue(server.needs_mix({"burn": {"mix": True}, "copy": None}))
+
+    def test_rates_are_checked(self):
+        for good in ("25/1", "30000/1001", "23976/1000"):
+            self.assertTrue(server.good_rate(good), good)
+        for bad in ("25", "0/1", "25/0", "1000/1", "25/1,drawtext=x", "25/1\n", 25, None):
+            self.assertFalse(server.good_rate(bad), bad)
+        self.assertFalse(server.good_burn({"timecode": True, "rate": None}))
+
     def test_burns_are_checked(self):
         self.assertTrue(server.good_burn({"subs": True}))
         self.assertTrue(server.good_burn({"timecode": True, "size": "xl", "bg": "solid", "pos": "top", "height": 0}))

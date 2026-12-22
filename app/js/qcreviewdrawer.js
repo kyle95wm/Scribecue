@@ -50,7 +50,7 @@ export function openReviewCompare() {
   if (!h.allowed() || working) return h.toast('Switch to QC and open the project or original QC package to compare a returned review');
   authoring = h.authoring(); local = h.project(); generation = h.generation(); returned = result = null; finished = false;
   $('Intro').textContent = intro();
-  status(authoring ? 'Choose the returned QC package. Accepting saves your authoring project.' : 'Choose the returned QC package. Your current work stays open until the combined review is saved.');
+  status(authoring ? 'Choose the returned QC package, or the spreadsheet. Accepting a package saves your authoring project.' : 'Choose the returned QC package. Your current work stays open until the combined review is saved.');
   render(); $('Dlg').showModal();
 }
 // Applies the choices made in Pending review to the current work, then saves as before.
@@ -114,10 +114,12 @@ export function initReviewCompare(hooks) {
   $('File').onchange = async () => {
     const file = $('File').files[0]; $('File').value = '';
     if (!file || working) return;
+    // A reviewer's spreadsheet has its own window.
+    if (/\.xlsx$/i.test(file.name)) { $('Dlg').close(); return h.sheet(file); }
     working = true; result = null; finished = false; busy(true); render();
     try {
       current();
-      if (!/\.scribecueqc$/i.test(file.name)) throw new Error('Choose the returned .scribecueqc package');
+      if (!/\.scribecueqc$/i.test(file.name)) throw new Error('Choose the returned .scribecueqc package or .xlsx spreadsheet');
       returned = file; status('Opening returned review…'); result = await compare(); current();
       const items = reviewItems(result, local);
       if (items.length) {

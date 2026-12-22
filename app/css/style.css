@@ -1897,7 +1897,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 #qcPlaybackDlg { max-width: 720px; }
 #qcExportDlg { max-width: 680px; }
 #qcVoiceList, #qcExportVoices { font: 13px/1.5 var(--sans); max-height: 200px; overflow-y: auto; }
-#qcPlaybackDlg button[aria-pressed="true"], #burnDlg button[aria-pressed="true"], #dawDlg button[aria-pressed="true"], #wavInDlg button[aria-pressed="true"], #wordsDlg button[aria-pressed="true"], #heardDlg button[aria-pressed="true"], #driveVideoDlg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+#qcPlaybackDlg button[aria-pressed="true"], #qcExportDlg .lookrow button[aria-pressed="true"], #burnDlg button[aria-pressed="true"], #dawDlg button[aria-pressed="true"], #wavInDlg button[aria-pressed="true"], #wordsDlg button[aria-pressed="true"], #heardDlg button[aria-pressed="true"], #driveVideoDlg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 #qcExportProgress { width: 100%; }
 .mode-qc #edText { font-family: var(--sans); }
 
@@ -1935,6 +1935,8 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .prow .pick.local[aria-pressed="true"] { color: var(--bg); background: var(--bad); border-color: var(--bad); }
 .prow.decided:not(.sel) .tx, .prow.decided:not(.sel) .t { opacity: 0.55; }
 .prow.conflict .d { color: var(--warn); }
+.pmore { margin: 4px 0 2px calc(2em + 10px); font-size: 13px; overflow-wrap: anywhere; }
+.pmore.pwarn { color: var(--warn); }
 .ppair { display: grid; gap: 8px; margin: 6px 0 2px calc(2em + 10px); }
 .pside { min-width: 0; }
 .pside .pl { margin-right: 8px; color: var(--accent); font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }

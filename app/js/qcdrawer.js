@@ -3,6 +3,7 @@ import { keyName } from './qcspeech.js';
 import { buildReview, openReview, hasReviewText, playbackReading, reviewSink, voiceReport, liveBlock, liveVoices, REVIEW_EXT } from './qc.js';
 import { reviewVoices, reviewAudio, voiceLabel, chosenVoice, cloudOf, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, isPersonalPollyKey, reviewPollyCreds, webPiper, downloadVoice, loadPiper, megabytes, missingVoiceAdvice } from './tts.js';
 import { HOSTED } from './config.js';
+import { initNotes, openNotes, startNotes, paintNotes, forNotes, notesRunning } from './qcnotes.js';
 const $ = (id) => document.getElementById(id);
 let h, controller = null;
 export function refreshQc() {
@@ -54,6 +55,7 @@ export function refreshQc() {
   $('qcPollyAccess').hidden = !pollyAccess;
   if (!pollyAccess) { $('qcExportPolly').setAttribute('aria-pressed', 'false'); clearPollyFields(); }
   $('qcPollyKeyRow').hidden = $('qcExportPolly').getAttribute('aria-pressed') !== 'true';
+  paintNotes(report.some((v) => cloudOf(v.id)));
 }
 // What reads a package's changed blocks, for one kind of key.
 function keyNote(name, review) {
@@ -102,11 +104,13 @@ export async function offerLiveVoices() {
 export function openQcPlayback() { if (!h.qc()) return; refreshQc(); $('qcPlaybackDlg').showModal(); refreshQc(); }
 export function openQcExport() {
   if (!h.canCreate()) return h.toast('QC packages are made from the writer’s project. Open it to create a new package');
-  $('qcExportAllowEdits').setAttribute('aria-pressed', 'false'); $('qcExportGoogle').setAttribute('aria-pressed', 'false'); $('qcGoogleKey').value = ''; $('qcExportPolly').setAttribute('aria-pressed', 'false'); clearPollyFields(); $('qcExportStatus').textContent = ''; $('qcExportDlg').showModal(); refreshQc(); }
+  if (notesRunning()) return $('qcExportDlg').showModal(); // still making the reviewer's video
+  $('qcExportAllowEdits').setAttribute('aria-pressed', 'false'); $('qcExportGoogle').setAttribute('aria-pressed', 'false'); $('qcGoogleKey').value = ''; $('qcExportPolly').setAttribute('aria-pressed', 'false'); clearPollyFields(); $('qcExportStatus').textContent = ''; $('qcExportDlg').showModal(); refreshQc(); openNotes(); }
 const clearPollyFields = () => { $('qcPollyKey').value = ''; $('qcPollySecret').value = ''; };
 const POLLY_FIELDS = ['qcExportPolly', 'qcPollyKey', 'qcPollySecret', 'qcPollyRegion'];
 export function initQc(hooks) {
   h = hooks;
+  initNotes({ ...h.notes, refresh: refreshQc, idle: () => !controller && !notesRunning() });
   $('qcPollyRegion').append(...POLLY_REGIONS.map((r) => new Option(pollyRegionLabel(r), r[0])));
   $('qcExportAllowEdits').onclick = () => { if (!controller) { $('qcExportAllowEdits').setAttribute('aria-pressed', String($('qcExportAllowEdits').getAttribute('aria-pressed') !== 'true')); refreshQc(); } };
   $('qcExportGoogle').onclick = () => {
@@ -142,12 +146,13 @@ export function initQc(hooks) {
   $('qcVoiceGet').onclick = getVoices;
   $('qcVoiceLater').onclick = () => $('qcVoiceDlg').close();
   $('qcExportClose').onclick = () => { controller?.abort(); $('qcExportDlg').close(); };
-  $('qcExportStop').onclick = () => controller?.abort();
+  $('qcExportStop').onclick = () => (controller ? controller.abort() : h.notes.stop());
   $('qcExportDlg').addEventListener('cancel', () => controller?.abort());
   $('qcExportDlg').addEventListener('close', () => { $('qcGoogleKey').value = ''; clearPollyFields(); });
   for (const id of ['qcPlaybackDlg', 'qcExportDlg', 'qcVoiceDlg']) document.addEventListener('keydown', (e) => { if ($(id).open) e.stopPropagation(); }, true);
   $('qcExportStart').onclick = async () => {
     if (controller || !h.canCreate()) return;
+    if (forNotes()) return startNotes();
     const allowEdits = $('qcExportAllowEdits').getAttribute('aria-pressed') === 'true';
     const googleReviewKey = $('qcExportGoogle').getAttribute('aria-pressed') === 'true' ? $('qcGoogleKey').value.trim() : '';
     if ($('qcExportGoogle').getAttribute('aria-pressed') === 'true' && !googleReviewKey) { $('qcExportStatus').textContent = 'Paste the separate review key first'; return; }
@@ -161,7 +166,7 @@ export function initQc(hooks) {
     const report = voiceReport(project.blocks, project.settings, reviewVoices());
     if (report.some((v) => !v.available || !v.exportable)) return refreshQc();
     controller = new AbortController(); h.busy(true); $('qcExportAllowEdits').disabled = true; $('qcExportGoogle').disabled = true; $('qcGoogleKey').disabled = true; for (const id of POLLY_FIELDS) $(id).disabled = true;
-    $('qcExportStart').disabled = true; $('qcExportStop').hidden = false; $('qcExportProgress').hidden = false;
+    $('qcForScribecue').disabled = $('qcForNotes').disabled = $('qcExportStart').disabled = true; $('qcExportStop').hidden = false; $('qcExportProgress').hidden = false;
     let sink;
     try {
       sink = await reviewSink();

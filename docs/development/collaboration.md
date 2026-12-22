@@ -309,7 +309,7 @@ project (a room). See `relay/README.md` to run or deploy it. The rules are in
 - The owner and Can edit see suggestions in Pending review, in Write as well as QC, as they
   arrive. **Apply choices** puts accepted ones in the script, credited to the reviewer, and
   clears every chosen one for everyone. A suggestion that changes needs choosing again.
-- A returned QC review comes first: suggestions wait while one is open.
+- A returned QC review or spreadsheet comes first: suggestions wait while one is open.
 - In a shared project, "Edited by" shows from the start.
 - `scripts/relay-review-smoke.mjs` runs a reviewer and a commenter against an owner at 6×
   with 1,500 blocks. Measured: a suggestion reached the owner within 1 s of starting to

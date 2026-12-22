@@ -128,7 +128,7 @@ export const STEPS = [
     title: 'Projects and exports',
     text: (mode) => mode === 'record' ? `File has Open, Recents, Export and Close. Started in another DAW? Import takes brings in what you recorded, from one WAV. Export (${keyFor('exportDialog')}) makes the narration WAV for the mixer, or a package to carry on on another computer.`
       : `File has ${mode === 'qc' ? '' : 'New, '}Open, Recents, ${mode === 'qc' ? '' : 'Add a script, Fit to a new cut, Import no-go zones, '}Save, Export and Close. Rest on an item to see what it does. Save keeps everything as a Scribecue project, so you can pick up where you left off, and Save to Google Drive lets you open it on any computer. Export (${keyFor('exportDialog')}) opens a window of every file you can make. ${mode === 'write'
-      ? 'It’s grouped by who it’s for: a QC package or an Excel file for a reviewer’s notes, a recording file for a narrator, finished audio, and files for other tools: the script as SRT, WebVTT or Excel, DAW markers and a video with subtitles.'
+      ? 'It’s grouped by who it’s for: a QC package for a reviewer, with or without Scribecue, a recording file for a narrator, finished audio, and files for other tools: the script as SRT, WebVTT or Excel, DAW markers and a video with subtitles.'
       : 'It has the script as SRT, WebVTT or Excel, DAW markers or a video with subtitles, to hand off.'} It can check spelling and grammar first.`,
   },
   {
