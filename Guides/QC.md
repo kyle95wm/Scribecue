@@ -378,7 +378,8 @@ the writer.
 
 **To fill it in,** the reviewer takes the files out of the zip, then:
 
-1. Find the block the note is about. Each has a row, with its times and words.
+1. Find the block the note is about. Each has a row, with its times and words. **Script notes**
+   has any notes the writer put on the block.
 2. Click the cell under **Who it’s for**, then its arrow. Pick who should act on the note, such as
    **Writer** or **Narrator + mixer**. It's orange while there's a note with nobody picked.
 3. Write the note under **QC note**.
@@ -413,6 +414,7 @@ the writer.
 | A note with only a time | A comment at that time |
 | **Reword**, **Remove** or **Add** | A change to accept or reject |
 | New words typed over the description, or new times | A change to accept or reject |
+| Anything typed over **Script notes** | A comment on that block. The block’s own notes stay as they are |
 
 - **Anything unclear is listed,** such as a new block with no time. It's kept as a comment, so
   nothing is lost.
