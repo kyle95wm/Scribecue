@@ -26,7 +26,7 @@ await send('Network.enable'); await send('Network.setBypassServiceWorker', { byp
 await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: site }); await sleep(800);
 await js(`(async()=>{localStorage.clear();sessionStorage.clear();for(const [k,v] of Object.entries({welcome:'1',seenVersion:'999.0.0',updates:'0',mode:'write',setupModes:'{"write":true,"transcribe":true,"qc":true,"record":true}',loops:'{"write":true,"transcribe":true}'}))localStorage.setItem('scribecue.'+k,v);
-  localStorage.setItem('scribecue.ai',JSON.stringify({provider:'anthropic',models:{anthropic:'claude-opus-5-5'}}));sessionStorage.setItem('scribecue.ai.keys',JSON.stringify({anthropic:'stub'}));
+  localStorage.setItem('scribecue.ai',JSON.stringify({provider:'anthropic',models:{anthropic:'claude-opus-5-6'}}));sessionStorage.setItem('scribecue.ai.keys',JSON.stringify({anthropic:'stub'}));
   for(const n of ['scribecue','scribecue-takes'])await new Promise(ok=>{const q=indexedDB.deleteDatabase(n);q.onsuccess=q.onerror=q.onblocked=ok;});location.reload();return 1})()`);
 await sleep(2500);
 await send('Emulation.setCPUThrottlingRate', { rate: 6 });
