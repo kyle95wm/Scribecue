@@ -157,18 +157,18 @@ export function burnCommand({ video, srt, out, opts, rate, track = 0 }) {
 // A reviewer's video, to go with their spreadsheet: the timecode counts at the script's own
 // rate, so both show the same times. mix: the readings are in it, in place of the video's
 // sound. Small enough to send, as a narrator's copy is.
-export const reviewJob = ({ timecode, subs, height, mix, look = {}, fps }) =>
-  ({ timecode, subs, height, mix, ...look, rate: ffRate(fps), crf: NARRATOR_CRF });
+export const reviewJob = ({ height, mix, fps }) =>
+  ({ timecode: true, subs: false, height, mix, rate: ffRate(fps), crf: NARRATOR_CRF });
 // The same with ffmpeg of one's own. mix: the mix's file name, if it has one. pauses: for an
 // extended video, whose filter goes in a file of its own, named filter. Returns { command,
 // filter }, filter being that file's text, or ''.
-export function reviewCommand({ video, mix, srt, filter, out, opts, pauses = [], track = 0 }) {
-  if (!mix) return { command: burnCommand({ video, srt, out, opts, rate: opts.rate, track }), filter: '' };
-  const picture = pauses.length ? `-filter_complex_script ${quote(filter)} -map "[v]"` : `-vf "${burnFilter(opts, opts.rate, srt)}" -map 0:v:0`;
+export function reviewCommand({ video, mix, filter, out, opts, pauses = [], track = 0 }) {
+  if (!mix) return { command: burnCommand({ video, out, opts, rate: opts.rate, track }), filter: '' };
+  const picture = pauses.length ? `-filter_complex_script ${quote(filter)} -map "[v]"` : `-vf "${burnFilter(opts, opts.rate)}" -map 0:v:0`;
   return {
     command: `ffmpeg -i ${quote(video)} -i ${quote(mix)} ${picture} -map 1:a:0 -c:v libx264 -preset veryfast -crf ${NARRATOR_CRF} ` +
       `-ac 2 -c:a aac -b:a 192k -movflags +faststart ${pauses.length ? '-shortest ' : ''}${quote(out)}`,
-    filter: pauses.length ? holdFilter(pauses, opts.rate, burnFilter(opts, opts.rate, srt, true)) : '',
+    filter: pauses.length ? holdFilter(pauses, opts.rate, burnFilter(opts, opts.rate, '', true)) : '',
   };
 }
 // A narrator's copy of the video: smaller, with nothing burnt in. See recdrive.js.

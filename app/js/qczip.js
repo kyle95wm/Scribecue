@@ -9,7 +9,7 @@ export const HOW_TO = 'How to review.txt';
 export const zipName = (base) => `${base} QC package.zip`;
 
 // What the reviewer reads first. video: its file's name, or '' if it isn't in the zip.
-export function howTo({ kind, main, video, edits = false, timecode = false, script = false }) {
+export function howTo({ kind, main, video, edits = false, timecode = false }) {
   const about = [`${main}: ${kind === 'notes' ? 'the script. Each row is a block, one piece of description' : 'the script and its readings, to open in Scribecue'}.`,
     video ? `${video}: the programme to watch.` : 'The video isn\'t in here. The writer sends it separately.'];
   const steps = kind === 'notes' ? [
@@ -28,7 +28,7 @@ export function howTo({ kind, main, video, edits = false, timecode = false, scri
     `Save with Ctrl+S (Cmd+S on a Mac). It saves a ${REVIEW_EXT} file.`,
     `Send only that ${REVIEW_EXT} file back.`,
   ];
-  const extra = kind === 'notes' ? ['Don\'t delete or move columns, or rename the headings. One column is hidden. Leave it.', 'If the picture stops while a description is read, that\'s meant to happen.', ...(script ? ['The words on the picture are the script.'] : [])]
+  const extra = kind === 'notes' ? ['Don\'t delete or move columns, or rename the headings. One column is hidden. Leave it.', 'If the picture stops while a description is read, that\'s meant to happen.']
     : ['Scribecue is free: https://scribecue.kyleadvoice.ca'];
   return ['HOW TO REVIEW', '', 'In this zip', ...about.map((s) => `- ${s}`), '', 'What to do', ...steps.map((s, i) => `${i + 1}. ${s}`), '', 'Good to know', ...extra.map((s) => `- ${s}`), ''].join('\r\n').replace(/(?<!\r)\n/g, '\r\n');
 }

@@ -350,13 +350,12 @@ the writer.
 **To make it:**
 
 1. In Write or QC mode, choose **Export → QC package**, then **Someone without Scribecue**.
-2. To make a video for them too, turn on **Include a video**. Choose what's in it:
+2. To make a video for them too, turn on **Include a video**. The time is always on the picture,
+   to match the spreadsheet. Choose the rest:
 
    | Choice | What it does |
    | --- | --- |
    | **The readings** | Mixes the voices in, as in the [full mix](WRITING.md#exporting-the-full-mix). Turn it off if the video already has the narration. |
-   | **Timecode** | Shows the time on the picture. It matches the times in the spreadsheet. |
-   | **The script** | Shows each block's words on the picture. |
    | **Resolution** | Smaller is quicker to make and send. |
 
 3. Click **Make QC package** and choose where to save it. You can close the window while it works.

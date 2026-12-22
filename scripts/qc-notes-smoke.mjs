@@ -117,13 +117,13 @@ try {
   assert.equal(await js(`document.getElementById('qcExportStart').textContent`), 'Make QC package');
   await shoot('1-package');
   await click('qcForNotes');
-  assert.deepEqual([await pressed('qcVideoOn'), await pressed('qcVideoReadings'), await pressed('qcVideoTc'), await pressed('qcVideoSubs')], [true, true, true, false]);
+  assert.deepEqual([await pressed('qcVideoOn'), await pressed('qcVideoReadings')], [true, true]);
+  assert.match(await js(`document.getElementById('qcVideoNote').textContent`), /The time is on the picture/);
   await shoot('2-notes');
   for (const [w, hh] of [[900, 500], [720, 600]]) { await size(w, hh); await sleep(200); await shoot(`2-notes-${w}`); }
   await size(1440, 900);
 
   // The spreadsheet and the video, with the page kept responsive.
-  await click('qcVideoSubs');
   await send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await js('__long.length = 0; true');
   let t = Date.now();
@@ -209,7 +209,7 @@ try {
     await click('qcExportStart');
     await until(`!document.getElementById('qcNotesCmds').hidden`, 120, 'the command');
     await sleep(500);
-    assert.deepEqual(saved, [ZIP, 'Film QC mix.wav', 'Film QC script.srt', 'Film QC filter.txt']);
+    assert.deepEqual(saved, [ZIP, 'Film QC mix.wav', 'Film QC filter.txt']);
     await writeFile(join(out, 'command.txt'), await js(`document.getElementById('qcNotesCmd').textContent`));
     for (const [w, hh] of [[1440, 900], [900, 500], [720, 600]]) {
       await size(w, hh); await js(`document.getElementById('qcExportClose').scrollIntoView({ block: 'end' }); true`); await sleep(200); await shoot(`5-command-${w}`);

@@ -1,6 +1,6 @@
 // The QC package window's other half: for a reviewer without Scribecue, a spreadsheet to write
-// notes in and, if wanted, a video to go with it, with the readings in it and the timecode
-// on the picture. app.js makes the files (makeQcNotes); this holds the choices.
+// notes in and, if wanted, a video to go with it, with the readings in it and always the
+// timecode on the picture. app.js makes the files (makeQcNotes); this holds the choices.
 import { burnHeights, burnHeight } from './ffcmd.js';
 import { sizeText } from './sharedvideo.js';
 
@@ -17,8 +17,6 @@ export function cleanChoices(saved) {
     kind: KINDS.includes(o.kind) ? o.kind : 'scribecue',
     media: typeof o.media === 'boolean' ? o.media : true,
     video: typeof o.video === 'boolean' ? o.video : null,
-    timecode: typeof o.timecode === 'boolean' ? o.timecode : true,
-    subs: typeof o.subs === 'boolean' ? o.subs : false,
     height: HEIGHTS.includes(o.height) ? o.height : 720,
   };
 }
@@ -30,7 +28,7 @@ export function notesPlan(o, { has, ffmpeg, browser = false, voices, tts, readin
   return {
     video: has && (o.video ?? (ffmpeg === true || browser)),
     readings: voices && (readings ?? tts),
-    timecode: o.timecode, subs: o.subs, height: burnHeight(o.height, source),
+    height: burnHeight(o.height, source),
   };
 }
 // What ffmpeg in Docker's status says about a reviewer's video.
@@ -56,17 +54,16 @@ export function paintNotes(cloud) {
   press('qcVideoOn', p.video); $('qcVideoOn').disabled = running || !has;
   $('qcVideoOpts').hidden = !p.video;
   press('qcVideoReadings', p.readings); $('qcVideoReadings').disabled = running || !voices;
-  press('qcVideoTc', p.timecode); press('qcVideoSubs', p.subs);
   const fits = burnHeights(source);
   for (const b of $('qcVideoHeight').querySelectorAll('button')) {
     b.hidden = !fits.includes(+b.dataset.height); b.setAttribute('aria-pressed', String(+b.dataset.height === p.height));
   }
   $('qcVideoRes').hidden = fits.length < 2;
-  for (const b of $('qcExportDlg').querySelectorAll('#qcForRow button, #qcVideoTc, #qcVideoSubs, #qcVideoHeight button')) b.disabled = running;
+  for (const b of $('qcExportDlg').querySelectorAll('#qcForRow button, #qcVideoHeight button')) b.disabled = running;
   $('qcVideoNote').textContent = !has ? 'Open the programme’s video to make a copy for them.'
     : !p.video ? 'Send them the video or the finished mix yourself.'
-      : [!voices ? 'A voice in this project can’t be put in a file, so the video has the programme’s own sound.'
-        : p.readings ? (extended ? 'It stops for extended blocks. The times in the spreadsheet match it.' : '')
+      : ['The time is on the picture, to match the spreadsheet.', !voices ? 'A voice in this project can’t be put in a file, so the video has the programme’s own sound.'
+        : p.readings ? (extended ? 'The video stops for extended blocks.' : '')
           : 'Without the readings, it has the programme’s own sound.',
       ffmpeg === true ? 'ffmpeg in Docker makes it, which can take a while for a long film.'
         : browser ? 'This browser makes it, which can take a while for a long film. Keep this tab open until it’s done.'
@@ -122,8 +119,6 @@ export function initNotes(hooks) {
   $('qcMediaOn').onclick = () => { if (h.idle()) keep({ media: !choices.media }); };
   $('qcVideoOn').onclick = () => keep({ video: !plan().video });
   $('qcVideoReadings').onclick = () => { readings = !plan().readings; h.refresh(); };
-  $('qcVideoTc').onclick = () => keep({ timecode: !choices.timecode });
-  $('qcVideoSubs').onclick = () => keep({ subs: !choices.subs });
   $('qcVideoHeight').onclick = (e) => { const b = e.target.closest('button'); if (b) keep({ height: +b.dataset.height }); };
   $('qcNotesCmdCopy').onclick = () => h.copy($('qcNotesCmd').textContent);
 }
