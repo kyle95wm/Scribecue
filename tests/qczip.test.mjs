@@ -47,7 +47,8 @@ test('a narration zip isn’t taken for a QC package', async () => {
 test('the instructions name what’s in the zip, and match the spreadsheet’s own headings', () => {
   const notes = howTo({ kind: 'notes', main: 'Film QC notes.xlsx', video: 'Film QC video.mp4', timecode: true });
   assert.match(notes, /Film QC notes\.xlsx: /); assert.match(notes, /Film QC video\.mp4: /); assert.match(notes, /matches Start and End/);
-  assert.match(howTo({ kind: 'notes', main: 'a.xlsx', video: '' }), /sends it separately/);
+  const alone = howTo({ kind: 'notes', main: 'a.xlsx', video: '' });
+  assert.match(alone, /sends it separately/); assert.doesNotMatch(alone, /time on the picture/, 'their own video may have none');
   const xlsx = readFileSync(new URL('../app/js/xlsx.js', import.meta.url), 'utf8');
   for (const w of ['Who it’s for', 'QC note', 'Change', 'Reword', 'Remove', 'Add', 'Description', 'Start']) {
     assert.ok(notes.includes(w.replace('’', '\'')), `the instructions say ${w}`); assert.ok(xlsx.includes(w), `the spreadsheet has ${w}`);

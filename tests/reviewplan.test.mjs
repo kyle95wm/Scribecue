@@ -1,7 +1,7 @@
 // The parts of a browser-made reviewer's video that need no browser (reviewplan.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { outSize, reviewBitrate, firstFrame, pausedTime, frameTC, scriptLook, wrapLines, scriptAt } from '../app/js/reviewplan.js';
+import { outSize, reviewBitrate, firstFrame, pausedTime, frameTC } from '../app/js/reviewplan.js';
 import { fmtTC } from '../app/js/formats.js';
 import { ffExact } from '../app/js/ffcmd.js';
 
@@ -32,13 +32,4 @@ test('a pause holds the picture before it', () => {
   const at = pausedTime([{ at: 40, secs: 3 }, { at: 20, secs: 2 }]);
   assert.deepEqual([0, 19.96, 20, 39.96, 40, 50].map((t) => +at(t).toFixed(2)), [0, 19.96, 22, 41.96, 45, 55]);
   assert.equal(at(1), 1, 'going back starts again');
-});
-
-test('the script shows for its block’s time, wrapped to fit', () => {
-  const at = scriptAt([{ start: 5, end: 8, text: 'b' }, { start: 1, end: 3, text: 'a' }, { start: 6, end: 7, text: ' ' }, { start: 7, end: 9, text: 'c' }]);
-  const seen = [0, 1, 2.9, 3, 5, 7.5, 8, 9].map((t) => at(t).map((b) => b.text).join('+'));
-  assert.deepEqual(seen, ['', 'a', 'a', '', 'b', 'b+c', 'c', '']);
-  assert.deepEqual(wrapLines('one <i>two</i> three\nfour', 8, (s) => s.length), ['one two', 'three', 'four']);
-  assert.deepEqual(wrapLines('averyveryverylongword', 5, (s) => s.length), ['averyveryverylongword']);
-  assert.equal(scriptLook({ size: 'm', bg: 'dark', pos: 'top' }, 576).line, 40);
 });

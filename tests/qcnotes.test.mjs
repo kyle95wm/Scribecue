@@ -9,11 +9,11 @@ test('a first time makes a QC package, and a video with the readings and timecod
   const o = cleanChoices(null);
   assert.equal(o.kind, 'scribecue');
   assert.equal(o.media, true, 'with its video');
-  assert.deepEqual(notesPlan(o, here), { video: true, readings: true, timecode: true, subs: false, height: 720 });
+  assert.deepEqual(notesPlan(o, here), { video: true, readings: true, height: 720 });
 });
 
 test('damaged choices fall back to the usual ones', () => {
-  assert.deepEqual(cleanChoices({ kind: 'x', video: 'yes', timecode: 1, subs: null, height: 333 }), cleanChoices({}));
+  assert.deepEqual(cleanChoices({ kind: 'x', video: 'yes', height: 333 }), cleanChoices({}));
   assert.equal(cleanChoices({ height: 0 }).height, 0, 'Original is a choice');
 });
 
@@ -41,6 +41,12 @@ test('an ffmpeg from before reviewers’ videos says so', () => {
   assert.equal(reviewVideoFrom({ burn: true }), 'old');
   assert.equal(reviewVideoFrom({ burn: false }), false);
   assert.equal(reviewVideoFrom(null), false);
+});
+
+test('the timecode and script aren’t choices, whatever was kept from before', () => {
+  assert.deepEqual(cleanChoices({ timecode: false, subs: true }), cleanChoices({}));
+  const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /qcVideoTc|qcVideoSubs/);
 });
 
 test('the Export window has one QC choice', () => {

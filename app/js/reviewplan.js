@@ -1,6 +1,6 @@
 // A reviewer's video made in the browser, without ffmpeg (review-worker.js does the work).
 // These are the parts that need no browser. It follows what ffmpeg makes (ffcmd.js and
-// ffmpeg/server.py): the same size, times and pauses, with the timecode and script in the
+// ffmpeg/server.py): the same size, times and pauses, with the timecode in the
 // same places.
 import { fmtTC } from './formats.js';
 
@@ -31,37 +31,3 @@ export function pausedTime(pauses) {
 }
 // The timecode on frame n, counting from 0 at the script's rate, as in the spreadsheet.
 export const frameTC = (n, fps) => fmtTC((n + 0.01) / fps, fps);
-
-// How the script is drawn on a picture this high, as scriptStyle in ffcmd.js: libass's screen
-// is 288 high, and its sizes are a line's height, 1.164 of the letters' size in DejaVu Sans.
-const SIZES = { s: 16, m: 20, l: 25, xl: 30 }, BOXES = { none: 0, light: 0.45, dark: 0.75, solid: 1 };
-export function scriptLook({ size = 'm', bg = 'none', pos = 'bottom' }, height) {
-  const u = height / 288, line = (SIZES[size] || SIZES.m) * u;
-  return { line, font: line / 1.164, box: BOXES[bg] ?? 0, top: pos === 'top', margin: 50 * u, side: 12 * u, edge: 2 * u };
-}
-// Text as lines no wider than max: its own breaks kept, with formatting tags left out.
-export function wrapLines(text, max, widthOf) {
-  const out = [];
-  for (const para of String(text).replace(/<\/?[ibu]>/gi, '').split('\n').map((p) => p.trim()).filter(Boolean)) {
-    let line = '';
-    for (const word of para.split(/\s+/)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && widthOf(next) > max) { out.push(line); line = word; } else line = next;
-    }
-    out.push(line);
-  }
-  return out;
-}
-// What the script says at t, going forwards: blocks sorted by start. Its value stays the same
-// array until it changes, so it's drawn once.
-export function scriptAt(blocks) {
-  const list = blocks.filter((b) => String(b.text).trim()).sort((a, b) => a.start - b.start);
-  let i = 0, on = [];
-  return (t) => {
-    if ((i < list.length && list[i].start <= t) || on.some((b) => b.end <= t)) {
-      while (i < list.length && list[i].start <= t) on.push(list[i++]);
-      on = on.filter((b) => b.end > t);
-    }
-    return on;
-  };
-}
