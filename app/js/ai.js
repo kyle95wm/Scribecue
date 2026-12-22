@@ -193,6 +193,28 @@ export function recentFrames(messages, keep = 2) {
   }).reverse();
 }
 
+// Claude ties each reply's thinking to everything sent before it: the instructions, the
+// characters' pictures and every earlier message, stills included. If any of that changes,
+// Claude turns the whole request down. So a conversation with Claude goes back exactly as it
+// was, and when something has to change, the earlier replies go back without their thinking.
+export const CLAUDE_STILLS = 16; // the most stills in a conversation before older ones go
+
+const isThinking = (b) => b.type === 'thinking' || b.type === 'redacted_thinking';
+const withoutThinking = (m) => (m.raw ? { ...m, raw: m.raw.filter((b) => !isThinking(b)) } : m);
+const samePictures = (a, b) => a.length === b.length && a.every((r, i) => r.label === b[i].label && r.data === b[i].data);
+
+// The conversation to send Claude before a new turn. sent: what this returned as sent for
+// the last request that was answered, or null. Returns { chat, sent }, to keep once this
+// request is answered too.
+export function claudeChat(chat, turn, { system, characters = [], sent = null }) {
+  const now = { system, refs: refImages(characters) };
+  const stills = [...chat, turn].reduce((n, m) => n + (m.images?.length || 0), 0);
+  const full = stills > CLAUDE_STILLS;
+  if (!full && sent && sent.system === system && samePictures(sent.refs, now.refs)) return { chat, sent };
+  const kept = full ? recentFrames([...chat, turn]).slice(0, -1) : chat;
+  return { chat: kept.map(withoutThinking), sent: now };
+}
+
 // Ollama's room for the words of a request, in tokens: 8,192, or more for a long chat,
 // in steps of 4,096 so the model isn't reloaded for every message.
 export function ollamaContext(system, messages) {
@@ -215,7 +237,7 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
       output_config: { effort: 'medium' },
       messages: messages.map((m) => ({
         role: m.role,
-        content: m.role === 'assistant' ? (m.raw || [{ type: 'text', text: m.text }]) : [
+        content: m.role === 'assistant' ? (m.raw?.length ? m.raw : [{ type: 'text', text: m.text }]) : [
           ...(refsOf(m).length ? [{ type: 'text', text: REFS_INTRO }] : []),
           ...refsOf(m).flatMap((r) => [{ type: 'text', text: `${r.label}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: r.data } }]),
           ...(m.images || []).map((im) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: im.data } })),
@@ -227,7 +249,15 @@ export function buildRequest(provider, { key, model, base, system = SYSTEM, mess
       ...json, 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION,
       'anthropic-dangerous-direct-browser-access': 'true',
     };
-    if (CLAUDE_FALLBACKS.has(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+    const betas = [];
+    if (CLAUDE_FALLBACKS.has(model)) { body.fallbacks = 'default'; betas.push('server-side-fallback-2026-07-01'); }
+    // In case earlier thinking still doesn't match (see claudeChat): Claude leaves it out,
+    // rather than turning the request down.
+    if (messages.some((m) => m.raw?.some(isThinking))) {
+      body.thinking = { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } };
+      betas.push('thinking-binding-controls-2026-08-01');
+    }
+    if (betas.length) headers['anthropic-beta'] = betas.join(',');
     return { url: 'https://api.anthropic.com/v1/messages', headers, body };
   }
   if (provider === 'openai' || provider === 'openrouter') {
@@ -323,7 +353,10 @@ export async function readReply(provider, response, onText = () => {}) {
   if (provider === 'anthropic') {
     const blocks = [];
     for await (const e of events(response.body)) {
-      if (e.type === 'content_block_start') blocks[e.index] = { ...e.content_block };
+      if (e.type === 'message_start') {
+        const lost = (e.message?.input_transformations || []).filter((x) => x.reason === 'prefix_binding_mismatch');
+        if (lost.length) console.warn(`Claude left out earlier thinking that no longer matched: ${lost.map((x) => x.path).join(', ')}`);
+      } else if (e.type === 'content_block_start') blocks[e.index] = { ...e.content_block };
       else if (e.type === 'content_block_delta') {
         const b = blocks[e.index], d = e.delta;
         if (d.type === 'text_delta') { b.text = (b.text || '') + d.text; add(d.text); }
@@ -332,7 +365,9 @@ export async function readReply(provider, response, onText = () => {}) {
       } else if (e.type === 'message_delta') stop = e.delta?.stop_reason || stop;
       else if (e.type === 'error') throw new Error(e.error?.message || 'Claude stopped with an error');
     }
-    return { text, raw: blocks.filter(Boolean), stop };
+    // When another Claude model took over partway, the first one's thinking can't go back.
+    const over = blocks.findLastIndex((b) => b?.type === 'fallback');
+    return { text, raw: blocks.filter((b, i) => b && !(i < over && isThinking(b))), stop };
   }
   if (provider === 'openai' || provider === 'openrouter') {
     for await (const e of events(response.body)) {

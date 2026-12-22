@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PROVIDERS, SYSTEM, SCENE_SYSTEM, systemWith, withNotes, usefulOpenAI, usefulGemini, buildRequest, recentFrames, readReply, failure, listModels, fitBudget, shortenPrompt, nearbyScript, draftPrompt, draftSpeed, toPace, PACES, DEFAULT_PACE,
+  PROVIDERS, SYSTEM, SCENE_SYSTEM, systemWith, withNotes, usefulOpenAI, usefulGemini, buildRequest, recentFrames, claudeChat, CLAUDE_STILLS, readReply, failure, listModels, fitBudget, shortenPrompt, nearbyScript, draftPrompt, draftSpeed, toPace, PACES, DEFAULT_PACE,
   pkcePair, openRouterAuthUrl, openRouterKey,
 } from '../app/js/ai.js';
 
@@ -155,6 +155,77 @@ test('only the latest messages keep their frames', () => {
   assert.deepEqual(out.map((m) => m.images?.length ?? null), [0, null, 1, null, 1]);
   assert.equal(out[0].text, 'one'); // the words stay
   assert.equal(msgs[0].images.length, 1); // and the conversation itself is unchanged
+});
+
+// Claude's own rule: each reply's thinking is signed with everything sent before it, and a
+// request where that has changed, or where earlier thinking is missing, is turned down.
+const prefixOf = (body, i) => JSON.stringify([body.system, body.messages.slice(0, i)]);
+function strictClaude() {
+  let chat = [], sent = null;
+  return {
+    get chat() { return chat; },
+    ask(text, stills = 0, { system = 'S', characters = [], fails = false } = {}) {
+      const turn = { role: 'user', text, images: Array.from({ length: stills }, (_, i) => ({ data: `${text}${i}`, at: i })) };
+      const c = claudeChat(chat, turn, { system, characters, sent });
+      const { body } = buildRequest('anthropic', { key: 'k', model: 'claude-opus-5-5', system, characters, messages: [...c.chat, turn] });
+      body.messages.forEach((m, i) => {
+        for (const b of m.role === 'assistant' ? m.content : []) if (b.type === 'thinking') assert.equal(b.signature, prefixOf(body, i), `thinking in message ${i} still matches`);
+      });
+      if (fails) return body;
+      const raw = [{ type: 'thinking', thinking: '', signature: prefixOf(body, body.messages.length) }, { type: 'text', text: `re ${text}` }];
+      chat = [...c.chat, turn, { role: 'assistant', text: `re ${text}`, raw }];
+      sent = c.sent;
+      return body;
+    },
+  };
+}
+const thinkingIn = (body) => body.messages.filter((m) => m.role === 'assistant' && m.content.some((b) => b.type === 'thinking')).length;
+const stillsIn = (body) => body.messages.map((m) => m.content.filter((b) => b.type === 'image').length);
+
+test('a conversation with Claude goes back unchanged, stills and all', () => {
+  const c = strictClaude();
+  for (const q of ['one', 'two', 'three']) c.ask(q, 3);
+  const body = c.ask('four', 3);
+  assert.deepEqual(stillsIn(body), [3, 0, 3, 0, 3, 0, 3]);
+  assert.equal(thinkingIn(body), 3);
+  assert.equal(body.thinking.block_binding.prefix_mismatch_behavior, 'drop_block');
+});
+
+test('older stills go once there are many, with the thinking that saw them', () => {
+  const c = strictClaude();
+  let most = 0, dropped = false;
+  for (let i = 0; i < 20; i++) {
+    const body = c.ask(`q${i}`, 3), n = stillsIn(body).reduce((a, b) => a + b, 0);
+    most = Math.max(most, n);
+    if (i && !thinkingIn(body)) { dropped = true; assert.equal(n, 6, 'the last two lots stay'); }
+    assert.equal(body.messages.length, i * 2 + 1, 'the words stay');
+  }
+  assert.ok(dropped && most <= CLAUDE_STILLS);
+});
+
+test('new instructions or characters go to Claude without the thinking from before them', () => {
+  const c = strictClaude(), mara = [{ id: 'a', name: 'Mara', about: '', pics: [{ data: 'QUJD', at: 1 }] }];
+  c.ask('one', 1); c.ask('two', 1);
+  assert.equal(thinkingIn(c.ask('draft', 1, { system: 'T' })), 0);
+  assert.equal(thinkingIn(c.ask('again', 1, { system: 'T' })), 1);
+  assert.equal(thinkingIn(c.ask('who', 1, { system: 'T', characters: mara })), 0);
+  assert.equal(thinkingIn(c.ask('who else', 1, { system: 'T', characters: mara })), 1);
+  // A removed character's picture doesn't go again.
+  assert.doesNotMatch(JSON.stringify(c.ask('gone', 0, { system: 'T' }).messages), /QUJD/);
+  // A request that failed changes nothing for the next.
+  const before = c.chat;
+  c.ask('lost', 1, { system: 'U', fails: true });
+  assert.equal(c.chat, before);
+  assert.equal(thinkingIn(c.ask('back', 1, { system: 'T' })), 1);
+});
+
+test('thinking from before another Claude model took over isn’t sent back', async () => {
+  const on = (index, content_block) => `data: ${JSON.stringify({ type: 'content_block_start', index, content_block })}`;
+  const r = await readReply('anthropic', streamOf([
+    on(0, { type: 'thinking', thinking: '', signature: 'a' }), on(1, { type: 'text', text: 'Hi' }), on(2, { type: 'fallback' }),
+    on(3, { type: 'thinking', thinking: '', signature: 'b' }), on(4, { type: 'text', text: ' there' }), '',
+  ].join('\n')));
+  assert.deepEqual(r.raw.map((b) => b.signature || b.type), ['text', 'fallback', 'b', 'text']);
 });
 
 test('project notes go with the instructions, and nothing extra goes without them', () => {

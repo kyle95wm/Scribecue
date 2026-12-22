@@ -1,7 +1,7 @@
 // The AI help drawer: settings for the person's AI provider, a chat about the scene, and
 // "Draft this block". The requests themselves are built in ai.js.
 import {
-  PROVIDERS, buildRequest, recentFrames, withNotes, SYSTEM, readReply, failure, listModels, fitBudget, shortenPrompt, draftPrompt, draftSpeed, toPace, PACES, chatContext, clock, SCENE_SYSTEM,
+  PROVIDERS, buildRequest, recentFrames, claudeChat, withNotes, SYSTEM, readReply, failure, listModels, fitBudget, shortenPrompt, draftPrompt, draftSpeed, toPace, PACES, chatContext, clock, SCENE_SYSTEM,
   pkcePair, openRouterAuthUrl, openRouterKey,
 } from './ai.js';
 import { tts, chosenVoice, DEFAULT_CPS, atBase, estimate as readTime, speedLabel, topSpeed } from './tts.js';
@@ -65,6 +65,7 @@ let hooks = {
   applyEdits: () => 0, select: () => {},
 };
 let chat = []; // the conversation, as ai.js messages
+let claudeSent = null; // the instructions and pictures Claude's replies in it were given (see claudeChat)
 let running = null; // AbortController of the request under way
 
 // ---- frames
@@ -190,7 +191,9 @@ async function send(msg, shown, frames, draft = null, { chat: chatting = false, 
   const turn = { role: 'user', text: msg, images: frames.map(({ data, at }) => ({ data, at })) };
   const provider = ai.provider, model = ai.models[provider];
   const system = chatting ? instructions(`${SYSTEM}\n\n${CHAT_TOOLS}`) : instructions();
-  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system, messages: recentFrames([...chat, turn]), characters: hooks.characters() });
+  const characters = hooks.characters();
+  const claude = provider === 'anthropic' ? claudeChat(chat, turn, { system, characters, sent: claudeSent }) : null;
+  const req = buildRequest(provider, { key: keys()[provider], model, base: ai.base, system, messages: claude ? [...claude.chat, turn] : recentFrames([...chat, turn]), characters });
   const out = bubble(`assistant${draft ? ' draft' : ''}`);
   const tag = document.createElement('span');
   tag.className = 'tag';
@@ -209,6 +212,7 @@ async function send(msg, shown, frames, draft = null, { chat: chatting = false, 
       body.data = 'The model declined to answer this. Try rewording it, or another model.';
       return;
     }
+    if (claude) { chat = claude.chat.slice(); claudeSent = claude.sent; }
     chat.push(turn, { role: 'assistant', text: reply.text, ...(reply.raw ? { raw: reply.raw } : {}) });
     if (chatting) { followUp = chatReply(out, body, reply.text, asks); return reply.text; }
     const text = unquote(reply.text);
@@ -1213,7 +1217,7 @@ export function initAi(h) {
     save(); renderSetup(); renderWho();
     $('aiSetupStatus').textContent = 'Forgotten.';
   });
-  $('aiNew').addEventListener('click', () => { if (running) running.abort(); chat = []; $('aiLog').textContent = ''; note('New conversation.'); });
+  $('aiNew').addEventListener('click', () => { if (running) running.abort(); chat = []; claudeSent = null; $('aiLog').textContent = ''; note('New conversation.'); });
   $('aiDraft').addEventListener('click', () => draftBlock());
   $('aiScript').addEventListener('click', openDraftScript);
   $('aiReview').addEventListener('click', openReviewScript);
