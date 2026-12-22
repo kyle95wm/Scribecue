@@ -120,7 +120,7 @@ test('readings for added blocks cannot claim an original block, another voice, o
   await assert.rejects(tamper((m) => { m.proposals[0].blockUid = r.project.blocks[0].uid; }), /rewrites are damaged/);
   await assert.rejects(tamper((m) => { m.proposals[0].key = m.proposals[0].key.replace('Standard-A', 'Standard-B'); m.proposals[0].voice = 'google:en-US-Standard-B'; }), /rewrites are damaged/);
   await assert.rejects(tamper(() => {}, 3), /rewrites are damaged/);
-  await assert.rejects(tamper((m) => { m.review = 7; }), /newer Scribecue/);
+  await assert.rejects(tamper((m) => { m.review = 8; }), /newer Scribecue/);
 });
 
 test('a QC re-read with Google reads a block’s lines one at a time', async () => {
@@ -227,7 +227,7 @@ test('both kinds of key can share a package', async () => {
 
 test('Polly keys and readings need the version that understands them', async () => {
   const withKey = await pollySetup();
-  await assert.rejects(rewrap(withKey, (m) => { m.review = 7; }), /newer Scribecue/);
+  await assert.rejects(rewrap(withKey, (m) => { m.review = 8; }), /newer Scribecue/);
   await assert.rejects(rewrap(withKey, (m) => { m.review = 5; }), /review key is damaged/);
   await assert.rejects(rewrap(withKey, (m) => { m.reviewAccess.polly.region = 'mars-1'; }), /review key is damaged/);
   await assert.rejects(rewrap(withKey, (m) => { m.reviewAccess = {}; }), /review key is damaged/);

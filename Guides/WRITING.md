@@ -211,6 +211,16 @@ Tick **Use them in every block with these words** to fix the word everywhere at 
 Readings and the description track use the new sound. The script and SRT exports keep
 the word as written.
 
+**For a word that comes up in all your projects,** such as your own name, click **Every
+project** beside it. It's then said that way everywhere, without adding it again.
+
+- To see or change the list, go to **Settings**, **Text to speech**, **Sounds like, for every
+  project**.
+- A block's own sound for a word goes before the list's.
+- The list is kept in this browser. It goes with your settings when you
+  [export them or sync them](GETTING-STARTED.md#backing-up-your-settings).
+- People you share a project with, or send a QC package to, hear the words it uses.
+
 Sounds like is for text to speech. To tell a narrator, use the block's **Notes**.
 
 ![The Sounds like dialog, with diagonally to be said as dye-AG-nuh-lee](../docs/screenshots/sounds-like.png)

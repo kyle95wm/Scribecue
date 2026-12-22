@@ -1441,7 +1441,7 @@ docker compose up -d --build</code></pre>
     <label class="updopt"><input type="checkbox" id="sayAll"> Use them in every block with these words
       <span id="sayAllCount" class="dim"></span></label>
     <p class="dim small">Spell it how it sounds, such as <em>shiv-AWN</em> for Siobhan. Each word or phrase
-      is matched as a whole word, in any case. Tip: select a word in the text box and click
+      is matched as a whole word, in any case. <span id="sayEveryNote"><strong>Every project</strong> says a word that way in all your projects.</span> Tip: select a word in the text box and click
       <strong>Sounds Like</strong> under it, or press <kbd>⌥</kbd><kbd>⇧</kbd><kbd>P</kbd>, and it's filled in for you.</p>
     <div class="updbtns">
       <button id="sayTry">Hear the block</button>
@@ -1554,6 +1554,11 @@ docker compose up -d --build</code></pre>
         </select>
       </div>
       <p class="warnbox cloudcost" hidden>You're using a Google Cloud or Amazon Polly voice, so making all readings, updating all timings or fitting speeds to timings reads every block with it, apart from lines it has already read at the same voice and speed. That uses up your free characters, and may cost money once they run out.</p>
+      <h3>Sounds like, for every project</h3>
+      <p class="small">How to say names and terms that come up in all your projects. A block's own
+        <strong>Sounds like</strong> goes first.</p>
+      <div id="everySayRows" class="sayrows"></div>
+      <p class="updstatus"><button id="everySayAdd">Add a word</button></p>
       <h3>Make all readings</h3>
       <p class="small">Read every block now, at its own speed, so each one plays straight away and its
         length is exact. Timings aren't changed. The readings are kept in this browser, so they're still

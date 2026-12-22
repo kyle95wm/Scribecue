@@ -13,6 +13,7 @@
 //   are offered; online voices send the text to their provider, so they need a
 //   separate opt-in.
 
+import { sayPattern, showEvery } from './saywords.js';
 import { HOSTED } from './config.js';
 import { TRACK_FORMATS, MIX_FORMATS } from './mp3.js';
 import { layTrackBlob, writeWav } from './audio.js';
@@ -455,8 +456,6 @@ export const onlyNotes = (text) => !spoken(text) && !!spoken(text, false);
 // A block's "sounds like" words, [[written, said], …]: each written word or phrase is
 // read aloud as the other, as a whole word and whatever its case. Only the reading
 // changes; the block's text stays as it is, in exports too.
-const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const sayPattern = (words) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.map(reEsc).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 export function soundsLike(text, say) {
   const pairs = (say || []).filter(([w, s]) => w?.trim() && s?.trim()).map(([w, s]) => [w.trim(), s.trim()])
     .sort((a, b) => b[0].length - a[0].length); // "New York" before "York"
@@ -1922,6 +1921,7 @@ function render(googleError = '') {
   $('ttsDuck').checked = tts.duck;
   $('ttsNotes').checked = tts.skipNotes;
   $('ttsImport').value = tts.onImport;
+  showEvery();
   $('ttsOnChange').value = tts.onChange;
   $('ttsTrackAs').value = TRACK_FORMATS[tts.trackAs] ? tts.trackAs : 'wav';
   renderFfmpeg();
