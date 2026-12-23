@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.161.4",
+    "date": "2026-12-22",
+    "notes": "## Find projects with their video in Google Drive\n\n- **File → Open from Google Drive** now has three tabs: **All**, **Video in Drive** and **Video not in Drive**. Each shows how many projects it has.\n- It opens on **All**, newest first, as before.\n- Projects you've already saved to Drive are sorted for you. The first time takes a few seconds if you have a lot.\n- A video you only sent from **Share** doesn't count as in Drive here."
+  },
+  {
     "version": "0.161.3",
     "date": "2026-12-22",
     "notes": "## Fixed\n\n- Making a video with your own ffmpeg, from the command Scribecue gives you, could make the sound about 1 dB too quiet. It happened with a newer ffmpeg and E-AC-3 5.1 sound. It now matches the video ffmpeg in Docker makes.\n- If you saved the command, copy it again from Scribecue."
