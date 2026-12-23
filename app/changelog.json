@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.161.3",
+    "date": "2026-12-22",
+    "notes": "## Fixed\n\n- Making a video with your own ffmpeg, from the command Scribecue gives you, could make the sound about 1 dB too quiet. It happened with a newer ffmpeg and E-AC-3 5.1 sound. It now matches the video ffmpeg in Docker makes.\n- If you saved the command, copy it again from Scribecue."
+  },
+  {
     "version": "0.161.2",
     "date": "2026-12-22",
     "notes": "## Fixed\n\n- **Video with subtitles** put the script at the middle left if **Text over the video** was **Classic**, at the **Top**. It's now at the top centre, as it is over the video."
