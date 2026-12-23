@@ -191,7 +191,7 @@ const AUDIT_MORE = `(async () => {
     d.showModal();
     for (const el of d.querySelectorAll('[hidden]')) el.hidden = false;
     document.getElementById('recFileVersion').textContent = 'Version 12. It asks for 40 pickups: blocks ' + Array.from({ length: 40 }, (_, i) => i * 7 + 3).join(', ') + '. Takes of the other blocks carry over.';
-    document.getElementById('recFileCmd').textContent = 'ffmpeg -i "A rather long film title, director’s cut, final mix v3.mov" -vf "scale=-2:min(720\\\\,trunc(ih/2)*2),format=yuv420p" -map 0:v:0 -map "0:a:0?" -c:v libx264 -preset veryfast -crf 26 -ac 2 -c:a aac -b:a 192k -movflags +faststart "A rather long film title, director’s cut, final mix v3 - narrator.mp4"';
+    document.getElementById('recFileCmd').textContent = 'ffmpeg -i "A rather long film title, director’s cut, final mix v3.mov" -vf "scale=-2:min(720\\\\,trunc(ih/2)*2),format=yuv420p" -map 0:v:0 -map "0:a:0?" -c:v libx264 -preset veryfast -crf 26 -af asidedata=mode=delete:type=DOWNMIX_INFO -ac 2 -c:a aac -b:a 192k -movflags +faststart "A rather long film title, director’s cut, final mix v3 - narrator.mp4"';
     document.getElementById('recFileSmallNote').textContent = 'About 1.1 GB instead of 12.4 GB. ffmpeg in Docker makes it first, which can take a while for a long film.';
     document.getElementById('recFileDriveNote').textContent = 'Sends A rather long film title, director’s cut, final mix v3.mov (12.4 GB) in place of A rather long film title, director’s cut, final mix v2.mov. Narrators are asked to download it.';
     await wait(50);
