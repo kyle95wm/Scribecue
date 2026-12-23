@@ -5378,7 +5378,12 @@ async function exportMix() {
   // In the video, if it's a video ffmpeg can put it in.
   const ext = file.name.split('.').pop().toLowerCase();
   const into = !pausing && tts.ffmpeg && tts.mixInto && FF_VIDEOS.includes(ext);
-  if (!pausing && tts.ffmpeg && tts.mixInto && !into) return (ttsMixStatus.textContent = `ffmpeg can put the mix in an MP4, MOV, MKV or WebM video, not a .${ext} file.`);
+  if (!pausing && tts.ffmpeg && tts.mixInto && !into) {
+    // It ends here, so the button comes back and other exports can start.
+    busy(ttsMixExport, ttsMixBar, false);
+    ttsMixStop.hidden = true;
+    return report(ttsMixStatus, `ffmpeg can put the mix in an MP4, MOV, MKV or WebM video, not a .${ext} file.`);
+  }
   const ff = !!(tts.ffmpeg && (as.ffmpeg || into));
   // Without ffmpeg, the browser puts it in the video, where it can save as it goes.
   const inBrowser = !pausing && !tts.ffmpeg && !!tts.mixInto && S.hasVideo && canMux(ext) && !!window.showSaveFilePicker;
