@@ -91,7 +91,8 @@ export function burnFilter(opts, rate, srt, held = false) {
   }
   if (needsASS(opts)) parts.push(`subtitles=filename='${srt}'`); // its styles are in it
   else if (subs) {
-    const style = scriptStyle(opts).join('\\,');
+    // force_style numbers positions as SSA does, where the top centre is 6, not ASS's 8.
+    const style = scriptStyle(opts).join('\\,').replace('Alignment=8', 'Alignment=6');
     parts.push(`subtitles=filename='${srt}':force_style='${style}'`);
   }
   parts.push('format=yuv420p');
