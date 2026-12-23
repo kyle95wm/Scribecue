@@ -64,7 +64,7 @@ test('burn in: smaller first, then the timecode, then the script, as the server 
   assert.match(vf, /filename='Film.srt'/);
   assert.match(vf, /FontSize=25/);
   assert.match(vf, /BorderStyle=1/);
-  assert.match(vf, /Alignment=8/);
+  assert.match(vf, /Alignment=6/, 'the top centre, as force_style numbers it');
 });
 
 test('burn in: only what was asked for, and drop-frame timecode at 29.97 and 59.94', () => {

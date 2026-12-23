@@ -188,7 +188,7 @@ class Burning(unittest.TestCase):
         vf = after(self.burn({"subs": True, "bg": "light", "pos": "top"})[0], "-vf")[0]
         self.assertIn("BorderStyle=3", vf)  # a box behind each line
         self.assertIn("OutlineColour=&H8C000000&", vf)
-        self.assertIn("Alignment=8", vf)
+        self.assertIn("Alignment=6", vf)  # the top centre, as force_style numbers it
         vf = after(self.burn({"subs": True})[0], "-vf")[0]  # by default, as the burn-in script did
         for style in ("BorderStyle=1", "Outline=2", "Shadow=3", "BackColour=&H80000000&", "FontSize=20", "MarginV=50"):
             self.assertIn(style, vf)

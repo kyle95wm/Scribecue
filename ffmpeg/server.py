@@ -176,7 +176,8 @@ def script_style(burn):
     box = BOXES[burn.get("bg", "none")]
     look = (["BorderStyle=1", "OutlineColour=&H00000000&", "BackColour=&H80000000&", "Outline=2", "Shadow=3"] if box is None
             else ["BorderStyle=3", f"OutlineColour=&H{box}000000&", "BackColour=&HFF000000&", "Outline=2", "Shadow=0"])
-    return ["PrimaryColour=&H00FFFFFF&", *look, f"Alignment={8 if burn.get('pos') == 'top' else 2}",
+    # force_style numbers positions as SSA does, where the top centre is 6, not ASS's 8.
+    return ["PrimaryColour=&H00FFFFFF&", *look, f"Alignment={6 if burn.get('pos') == 'top' else 2}",
             "MarginV=50", "MarginL=12", "MarginR=12"]
 
 
