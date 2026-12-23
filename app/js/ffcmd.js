@@ -150,10 +150,12 @@ export function burnASS(blocks, opts, fps = 25) {
 }
 
 // The sound in stereo, as the server makes it (see ffmpeg/server.py). opts.crf: 26 for a
-// narrator's smaller copy, with nothing burnt in; 20 otherwise.
+// narrator's smaller copy, with nothing burnt in; 20 otherwise. asidedata: a newer
+// ffmpeg (8, not the server's 6.1) follows the mix levels in AC-3 and E-AC-3, which can make
+// the dialogue quieter. Without them, it mixes as the server does.
 export function burnCommand({ video, srt, out, opts, rate, track = 0 }) {
   return `ffmpeg -i ${quote(video)} -vf "${burnFilter(opts, rate, srt)}" -map 0:v:0 -map "0:a:${track}?" ` +
-    `-c:v libx264 -preset veryfast -crf ${opts.crf === NARRATOR_CRF ? NARRATOR_CRF : 20} -ac 2 -c:a aac -b:a 192k -movflags +faststart ${quote(out)}`;
+    `-c:v libx264 -preset veryfast -crf ${opts.crf === NARRATOR_CRF ? NARRATOR_CRF : 20} -af asidedata=mode=delete:type=DOWNMIX_INFO -ac 2 -c:a aac -b:a 192k -movflags +faststart ${quote(out)}`;
 }
 // A reviewer's video, to go with their spreadsheet: the timecode counts at the script's own
 // rate, so both show the same times. mix: the readings are in it, in place of the video's

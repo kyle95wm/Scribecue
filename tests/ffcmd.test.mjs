@@ -83,7 +83,7 @@ test('burn in: the command quotes the names and the optional track, for zsh too'
   assert.match(cmd, /^ffmpeg -i 'My "film"!.mp4' -vf "/);
   assert.match(cmd, /-map "0:a:1\?"/);
   assert.match(cmd, /'My film - subtitles.mp4'$/);
-  assert.ok(cmd.includes(' -ac 2 -c:a aac '), 'the sound in stereo, as the server makes it');
+  assert.ok(cmd.includes(' -af asidedata=mode=delete:type=DOWNMIX_INFO -ac 2 -c:a aac '), 'the sound in stereo, at the server’s levels in a newer ffmpeg too');
 });
 
 test('frame rates and names for a command', () => {
