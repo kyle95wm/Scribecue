@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.161.2",
+    "date": "2026-12-22",
+    "notes": "## Fixed\n\n- **Video with subtitles** put the script at the middle left if **Text over the video** was **Classic**, at the **Top**. It's now at the top centre, as it is over the video."
+  },
+  {
     "version": "0.161.1",
     "date": "2026-12-22",
     "notes": "## A simpler QC video\n\n- In **Export → QC package → Someone without Scribecue**, the video no longer has **Timecode** and **The script** switches.\n- The timecode is always on the picture, to match the spreadsheet. The script never is, so it doesn't cover what they're checking. It's in the spreadsheet.\n- To make a video with the script on it, use **Export → Video with subtitles**.\n\n## Fixed\n\n- **How to review.txt** mentioned the time on the picture even when the package had no video."
