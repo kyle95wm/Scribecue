@@ -2,7 +2,7 @@
 // on any computer they connect. Sealed as a shared project's is (sharedvideo.js), but never
 // shared: only their Google account can fetch it. The project file says where it is and holds
 // its key. No DOM or network here: tested in tests/projectvideo.test.mjs.
-import { readVideoInfo, videoInfo, isShared, sizeText } from './sharedvideo.js';
+import { cleanName, readVideoInfo, videoInfo, isShared, sizeText } from './sharedvideo.js';
 
 const isSource = (s) => !!s && typeof s === 'object' && typeof s.name === 'string' && !!s.name.trim() && Number.isSafeInteger(s.size) && s.size > 0;
 
@@ -24,6 +24,19 @@ export const inDriveAlready = (v, file) => !!v && !!file && (isShared(v, file) |
 // The video a project is saved with. With the smaller copy open, it's still the full one, so
 // the full one opens again on the computer that has it.
 export const mediaFor = (v, file, duration = null) => (isCopy(v, file) ? { ...v.source } : { name: file.name, size: file.size, duration });
+
+// A project as it goes in a QC package: without the video's Drive id and key, which would open
+// the video to anyone with the package once it's sent through Share. When the smaller copy
+// stands in for the full video, its name and size stay (videoCopy), so a reviewer's is still
+// known as the project's.
+export function forPackage({ driveVideo, ...project }) {
+  const v = cleanProjectVideo(driveVideo), m = project.media;
+  return v?.source && m?.name === v.source.name && m.size === v.source.size ? { ...project, videoCopy: { name: v.name, size: v.size } } : project;
+}
+export const cleanVideoCopy = (c) => (isSource(c) ? { name: c.name.slice(0, 300), size: c.size } : null);
+// Whether the file open is the smaller copy a package named. media: S.projectMedia, whose
+// `copy` is the package's videoCopy.
+export const isMediaCopy = (media, file) => !!media?.copy && !!file && media.copy.name === cleanName(file.name) && media.copy.size === file.size;
 
 // The smaller copy's name: the video's, with its height, as an MP4.
 export const smallName = (name, height) => `${String(name).replace(/\.[^.]+$/, '')} - ${height}p.mp4`;

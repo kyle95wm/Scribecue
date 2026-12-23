@@ -132,6 +132,9 @@ over a track that already contains description. `T` and `Shift+T` change audio t
 
 The zip holds the `.scribecueqc` package, the video and **How to review.txt**.
 
+**Video in your Google Drive?** The package doesn't give access to it. Packages made in 0.161.4
+or earlier hold its key, so take care who has them if you send that video through **Share**.
+
 ![QC package export with its voice check](../docs/screenshots/qc-package.png)
 
 What happens to each voice:
