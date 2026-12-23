@@ -7,7 +7,7 @@ import { GRACES, readDrive, readSentVideo, cleanFix } from './recording.js';
 import { cleanScenes } from './aiscript.js';
 import { cleanCharacters } from './characters.js';
 import { cleanLaneEdits } from './dialogue.js';
-import { cleanProjectVideo } from './projectvideo.js';
+import { cleanProjectVideo, cleanVideoCopy } from './projectvideo.js';
 
 // Scribecue project files (.scribecue): a whole piece of work in one JSON file, so you
 // can keep several projects and pick up where you left off. SRT and VTT exports are for
@@ -92,6 +92,8 @@ export function toProject({ blocks, media = null, settings = {}, view = {}, app 
     ...(cleanOwnRecording(ownRecording) ? { ownRecording: cleanOwnRecording(ownRecording) } : {}),
     // Where the video is in the writer's own Google Drive (projectvideo.js).
     ...(cleanProjectVideo(driveVideo) ? { driveVideo: cleanProjectVideo(driveVideo) } : {}),
+    // A QC package's: the smaller copy that stands in for its video (forPackage).
+    ...(cleanVideoCopy(media?.copy) ? { videoCopy: cleanVideoCopy(media.copy) } : {}),
     settings,
     view,
     blocks: blocks.map(({ uid, start, end, text, speed, voice, dip, dipBy, vol, auto, fit, pinned, say, comments, qcReading, pickup, fix, extended, ownSecs, notes, edited, ai, heard }) => ({
@@ -174,6 +176,7 @@ export function fromProject(json) {
     recording: cleanRecording(json.recording),
     ownRecording: cleanOwnRecording(json.ownRecording),
     driveVideo: cleanProjectVideo(json.driveVideo),
+    videoCopy: cleanVideoCopy(json.videoCopy),
     comments: cleanComments(json.comments, true),
     bookmarks: cleanBookmarks(json.bookmarks),
     zones: cleanZones(json.zones),

@@ -61,7 +61,7 @@ import { initSettingsFile } from './settingsfile.js';
 import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, listProjectVideos, readProject, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, openToAnyone, makePrivate, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
 import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY, driveAnswer, tidyStep, tidyDue, KEEP_DAYS, DAY } from './recdrive.js';
-import { cleanProjectVideo, projectVideo, inDriveAlready, isCopy, mediaFor, smallName, windowText } from './projectvideo.js';
+import { cleanProjectVideo, projectVideo, inDriveAlready, isCopy, isMediaCopy, mediaFor, smallName, windowText } from './projectvideo.js';
 import { projectName } from './driveprojects.js';
 import { isDriveRef, filterProjects, newerInDrive, isKnown, stillThere, videoTabs, tabToShow } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
@@ -7572,10 +7572,11 @@ function clearReview() { endPending(); stopPreviousReading(); S.review = null; S
 // The video the project is saved with: the one open, or the full one when that's its smaller
 // copy from Google Drive, or else the one it was saved with before.
 function mediaNow() {
+  if (isMediaCopy(S.projectMedia, S.videoFile)) return S.projectMedia;
   return S.videoFile ? mediaFor(S.driveVideo, S.videoFile, S.hasVideo ? duration() : null) : S.projectMedia;
 }
 // Whether this file is the project's video: the one it was saved with, or its copy in Drive.
-const isProjectVideo = (media, file) => sameMedia(media, file) || (isCopy(S.driveVideo, file) && sameMedia(media, S.driveVideo.source));
+const isProjectVideo = (media, file) => sameMedia(media, file) || isMediaCopy(media, file) || (isCopy(S.driveVideo, file) && sameMedia(media, S.driveVideo.source));
 // The words for every project that the script uses, for its file, or undefined for none.
 const saysUsed = () => { const list = usedSay(everySay(), S.cues); return list.length ? list : undefined; };
 function projectData() {
@@ -7914,7 +7915,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   // ask now, autosave waits, paused, for a click.
   if (handle && (AUTO.can || handle.kind === 'drive')) handle.requestPermission({ mode: 'readwrite' }).catch(() => 'prompt').then(checkWrite);
   else showAutosave();
-  S.projectMedia = p.media;
+  S.projectMedia = p.media && p.videoCopy ? { ...p.media, copy: p.videoCopy } : p.media;
   S.driveVideo = p.driveVideo;
   showOwnOffer(null);
   S.comments = p.comments;
@@ -7954,7 +7955,7 @@ async function openProject(file, handle = null, confirmed = false, expectedGener
   changed();
   select(S.cues[p.view.selected]?.id ?? S.cues[0]?.id ?? null, { seek: false });
   S.pendingPlayhead = p.view.playhead ?? null;
-  const ready = S.videoFile && isProjectVideo(p.media, S.videoFile);
+  const ready = S.videoFile && isProjectVideo(S.projectMedia, S.videoFile);
   if (ready && S.pendingPlayhead != null) { seek(S.pendingPlayhead); S.pendingPlayhead = null; }
   projectSaved(file.name);
   if (review?.live) offerLiveVoices();

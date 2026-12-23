@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanProjectVideo, projectVideo, isCopy, inDriveAlready, mediaFor, smallName, windowText } from '../app/js/projectvideo.js';
+import { cleanProjectVideo, projectVideo, isCopy, isMediaCopy, inDriveAlready, mediaFor, smallName, windowText } from '../app/js/projectvideo.js';
 import { newKey } from '../app/js/sharedvideo.js';
 import { toProject, fromProject } from '../app/js/project.js';
+import { buildReview, readReview, resaveReview } from '../app/js/qc.js';
 
 const FULL = { name: 'Film.mov', size: 5e9, type: 'video/quicktime' };
 const SMALL = { name: 'Film - 720p.mp4', size: 9e8, type: 'video/mp4' };
@@ -54,3 +55,41 @@ test('the window says what’s there, and what can be done', () => {
 });
 
 test('the smaller copy is named after the video', () => assert.equal(smallName('My.Film.mov', 720), 'My.Film - 720p.mp4'));
+
+// A project with a Kokoro block, so its package carries a reading.
+const withVideo = (driveVideo, media = FULL) => toProject({ projectId: crypto.randomUUID(), blocks: [{ uid: crypto.randomUUID(), start: 1, end: 3, text: 'Mara arrives.', voice: 'kokoro:af_heart' }],
+  settings: { mode: 'qc', ttsBase: 1 }, media: { name: media.name, size: media.size, duration: 3600 }, driveVideo });
+const make = async (b) => ({ blob: new Blob([new Uint8Array(100)]), secs: 2, voice: b.voice });
+const holdsNothing = async (file) => { const text = await file.text(); assert.equal(text.includes(at.key), false, 'no key'); assert.equal(text.includes(at.id), false, 'no Drive id'); assert.equal(text.includes('driveVideo'), false); };
+
+test('a QC package holds neither the video’s key nor where it is in Google Drive', async () => {
+  for (const v of [asIs, copy]) for (const allowEdits of [false, true]) for (const handoff of [false, true]) {
+    const p = withVideo(v), file = await buildReview(p, make, { allowEdits, handoff });
+    await holdsNothing(file);
+    assert.deepEqual(p.driveVideo, v, 'the writer’s project keeps them');
+    assert.equal((await readReview(file)).parsed.media.name, FULL.name);
+  }
+});
+
+test('a package from before loses them when it’s saved again', async () => {
+  const review = await readReview(await buildReview(withVideo(null), make));
+  const again = resaveReview(review, withVideo(copy));
+  await holdsNothing(again);
+  assert.deepEqual((await readReview(again)).parsed.videoCopy, { name: SMALL.name, size: SMALL.size });
+});
+
+test('a reviewer’s smaller copy is still the project’s video, however often it’s saved', async () => {
+  let review = await readReview(await buildReview(withVideo(copy), make));
+  for (let i = 0; i < 2; i++) {
+    const media = { ...review.parsed.media, copy: review.parsed.videoCopy };
+    assert.equal(isMediaCopy(media, SMALL), true);
+    assert.equal(isMediaCopy(media, { name: 'Other.mp4', size: 5 }), false);
+    const saved = toProject({ ...review.parsed, media });
+    assert.equal(saved.media.name, FULL.name);
+    review = await readReview(resaveReview(review, saved));
+  }
+  // Not the smaller copy of the video the project was saved with, or no smaller copy.
+  for (const p of [withVideo(copy, { name: 'Other.mov', size: 5 }), withVideo(asIs)]) assert.equal((await readReview(await buildReview(p, make))).parsed.videoCopy, null);
+  assert.equal(isMediaCopy(null, SMALL), false);
+  assert.equal(isMediaCopy({ name: 'Film.mov' }, null), false);
+});

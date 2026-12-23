@@ -6,6 +6,7 @@ import { fromProject, validIdentity, validRevision } from './project.js';
 import { speechSpec, speechKey, sameSpeech, rewriteOf, additionOf, rereads } from './qcspeech.js';
 import { isPollyVoice, validPollyKey } from './polly.js';
 import { blockSay } from './saywords.js';
+import { forPackage } from './projectvideo.js';
 export const REVIEW_EXT = '.scribecueqc';
 const MAGIC = 'SCQC0001', FOOTER = 12, MAX_MANIFEST = 16 * 1024 * 1024;
 const bytes = (s) => new TextEncoder().encode(s);
@@ -122,7 +123,8 @@ function trailer(length) {
 }
 // access: the review keys, { googleKey, polly }, either or both.
 function manifestParts(project, readings, allowEdits = false, baselineId = null, proposals = [], access = null, live = false) {
-  const { reviewAudio, ...packageProject } = project;
+  // Packages made before the video's key was left out lose it when they're saved again.
+  const { reviewAudio, ...packageProject } = forPackage(project);
   // Readings for added blocks need version 4, so older versions say to update rather than fail.
   // Version 6 is Polly's readings and keys, which older versions would call damaged.
   // Version 7 has "sounds like" words for every project, without which older versions would

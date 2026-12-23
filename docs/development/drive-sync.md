@@ -126,8 +126,12 @@ with a smaller copy as a choice, and deletable without the project.
 
 - **Sealed and uploaded as shared videos are** (below), but never opened to anyone
   (`own` in `uploadVideo`). Marked `scribecue=project-video`.
-- **`driveVideo` in the project file** holds the Drive id and key. They're no use without the
-  Google account, so a project or QC package sent to someone else gives nothing away.
+- **`driveVideo` in the project file** holds the Drive id and key. While the video is private
+  they're no use without the Google account. Once it's sent through Share they're enough to
+  download and watch it, so treat the project file as private too.
+- **QC packages leave them out** (`forPackage`), and an older package loses them when it's
+  saved again. Only a smaller copy's name and size stay, as `videoCopy`, so a reviewer's
+  copy still matches the project.
 - **Downloading** is signed. The worker asks the page for a pass before each request, so a long
   download, or one carried on later, outlives a pass.
 - **Offered only if Drive says it's there** (`projectInfo`), so others aren't offered a video
