@@ -58,12 +58,12 @@ import { initReminder } from './reminder.js';
 import { announce, speakable, speakKeys, playLabel, blockLabel, keepsFocusAfterDialog, leavesDrawer, toastMs } from './a11y.js';
 import { initOffline, openOffline, keepStorage } from './offline.js';
 import { initSettingsFile } from './settingsfile.js';
-import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, openToAnyone, makePrivate, newRecordingFile, writeRecordingFile } from './googledrive.js';
+import { initDrive, refreshDrive, connected as driveOn, canConnect as canDrive, canProjects, connect as connectDrive, listProjects, listProjectVideos, readProject, createProject, projectInfo, driveHandle, firstSave, setSaveNew, uploadVideo, deleteVideo, canShareVideo, videoUrl, driveSpace, ownVideoUrl, videoToken, openToAnyone, makePrivate, newRecordingFile, writeRecordingFile } from './googledrive.js';
 import * as sv from './sharedvideo.js';
 import { sealRecording, openRecording as openSealedRecording, endedNote, sendPlan, sentVideo, NAME_EXT as REC_DRIVE_EXT, smallerOffer, sameLength, copyName, SMALL_HEIGHT, versionStep, CHECK_EVERY, driveAnswer, tidyStep, tidyDue, KEEP_DAYS, DAY } from './recdrive.js';
 import { cleanProjectVideo, projectVideo, inDriveAlready, isCopy, mediaFor, smallName, windowText } from './projectvideo.js';
 import { projectName } from './driveprojects.js';
-import { isDriveRef, filterProjects, newerInDrive } from './driveprojects.js';
+import { isDriveRef, filterProjects, newerInDrive, isKnown, stillThere, videoTabs, tabToShow } from './driveprojects.js';
 import { initGuides, openGuide, guidesHere } from './guide.js';
 import { matcher, count as countMatches, replaceIn, nextMatch } from './findreplace.js';
 import { rangeIds, moveLimit, moveTicked, dragTicked, crossLimit, jumpZone, parseAmount, blockList } from './bulk.js';
@@ -7320,6 +7320,10 @@ firstSaveDlg.addEventListener('keydown', (e) => e.stopPropagation());
 
 const driveDlg = $('driveDlg'), driveFind = $('driveFind');
 let driveFiles = [], driveAdding = false;
+let driveVideos = null; // { known, there } once it's known which projects have their video in Drive
+let driveTab = 'all'; // which of videoTabs shows
+let driveCheck = null; // stops the check for that, while it runs
+const DRIVE_VIDEOS = 'scribecue.driveVideos'; // see isKnown in driveprojects.js
 // The Drive list opens a project, or, from the Add window, adds one to it.
 const DRIVE_TEXT = {
   open: ['Open from Google Drive', $('driveIntro').textContent],
@@ -7331,6 +7335,10 @@ async function openFromDrive(add = false) {
   if (!(await driveForProjects())) return;
   driveAdding = add;
   [$('driveTitle').textContent, $('driveIntro').textContent] = DRIVE_TEXT[add ? 'add' : 'open'];
+  driveCheck?.abort();
+  driveCheck = driveVideos = null;
+  driveTab = 'all';
+  $('driveTabs').hidden = true;
   driveFiles = [];
   driveFind.value = '';
   $('driveList').replaceChildren();
@@ -7339,17 +7347,48 @@ async function openFromDrive(add = false) {
   if (!driveDlg.open) driveDlg.showModal();
   driveFind.focus();
   try {
-    driveFiles = await listProjects();
-    renderDrive();
+    const files = await listProjects();
+    if (!driveDlg.open || driveAdding !== add) return;
+    driveFiles = files;
+    // Adding only takes a project's blocks, so its video doesn't matter there.
+    if (!add && files.length) await checkDriveVideos();
+    else renderDrive();
   } catch (e) {
     $('driveEmpty').textContent = `Couldn’t list your projects: ${e.message}.`;
   }
 }
+// Finds which projects have their video in Drive, then adds the tabs. Every project shows
+// meanwhile. Only projects that changed since the last time are read, a few at once.
+async function checkDriveVideos() {
+  const stop = driveCheck = new AbortController(), files = driveFiles;
+  renderDrive();
+  let known = {};
+  try { known = stillThere(JSON.parse(localStorage.getItem(DRIVE_VIDEOS)) || {}, files); } catch { /* damaged or blocked */ }
+  const todo = files.filter((f) => !isKnown(known, f));
+  const next = async () => {
+    for (let f; !stop.signal.aborted && (f = todo.shift());) {
+      try {
+        const video = cleanProjectVideo(JSON.parse(await readProject(f.id, stop.signal)).driveVideo)?.id || '';
+        known[f.id] = { rev: f.headRevisionId, video };
+      } catch { /* listed as not checked */ }
+    }
+  };
+  const [there] = await Promise.all([listProjectVideos(stop.signal).catch(() => null), ...Array.from({ length: 4 }, next)]);
+  try { localStorage.setItem(DRIVE_VIDEOS, JSON.stringify(known)); } catch { /* blocked */ }
+  if (driveCheck !== stop) return;
+  driveCheck = null;
+  if (there) driveVideos = { known, there };
+  renderDrive();
+}
+function stopDriveCheck() { driveCheck?.abort(); driveCheck = null; }
+const driveTabsFor = (files) => videoTabs(files, driveVideos.known, driveVideos.there);
+const pickDriveTab = () => { if (driveVideos) driveTab = tabToShow(driveTabsFor(filterProjects(driveFiles, driveFind.value)), driveTab); };
 function renderDrive() {
-  const shown = filterProjects(driveFiles, driveFind.value);
-  $('driveList').replaceChildren(...shown.map((f) => {
+  const found = filterProjects(driveFiles, driveFind.value), list = $('driveList');
+  const row = (f) => {
     const b = document.createElement('button');
     b.className = 'wzcard wzchoice sharedrow';
+    b.dataset.id = f.id;
     const body = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = f.name;
@@ -7361,13 +7400,33 @@ function renderDrive() {
     b.setAttribute('aria-label', `${f.name}. ${facts.textContent}`);
     b.addEventListener('click', () => (driveAdding ? addDriveProject(f) : openDriveProject(f)));
     return b;
+  };
+  const on = list.contains(document.activeElement) ? document.activeElement.dataset.id : '';
+  const tabs = driveVideos ? driveTabsFor(found) : [];
+  const shown = driveVideos ? tabs.find((t) => t.key === driveTab)?.files || [] : found;
+  const bar = $('driveTabs'), onTab = bar.contains(document.activeElement);
+  bar.hidden = !tabs.length;
+  bar.replaceChildren(...tabs.map(({ key, title, files }) => {
+    const b = document.createElement('button'), n = document.createElement('span');
+    n.className = 'tabcount';
+    n.textContent = files.length;
+    b.append(`${title} `, n);
+    b.setAttribute('aria-pressed', String(key === driveTab));
+    b.addEventListener('click', () => { driveTab = key; renderDrive(); });
+    return b;
   }));
+  if (onTab) (bar.querySelector('[aria-pressed="true"]') || driveFind).focus();
+  // As tall as All needs, so the tabs stay put when another is chosen.
+  list.style.setProperty('--rows', Math.max(0, ...tabs.map((t) => t.files.length)));
+  list.replaceChildren(...shown.map(row));
+  if (on) ([...list.querySelectorAll('.sharedrow')].find((b) => b.dataset.id === on) || driveFind).focus();
   const empty = $('driveEmpty');
-  empty.hidden = shown.length > 0;
-  empty.textContent = driveFiles.length ? 'Nothing here matches.' : 'No projects in Google Drive yet. File → Save to Google Drive puts the open one there.';
+  empty.hidden = shown.length > 0 && !driveCheck;
+  empty.textContent = shown.length ? 'Checking which have their video in Google Drive…' : driveVideos && driveFiles.length && !driveFind.value.trim() ? (driveTab === 'with' ? 'No projects have their video in Google Drive yet. File → Video in Google Drive… adds the open project’s.' : 'Every project here has its video in Google Drive.') : driveFiles.length ? 'Nothing here matches.' : 'No projects in Google Drive yet. File → Save to Google Drive puts the open one there.';
 }
 async function openDriveProject(f) {
   act('Open a project from Google Drive');
+  stopDriveCheck();
   const h = driveHandle({ id: f.id, name: f.name, revision: f.headRevisionId });
   try {
     $('driveEmpty').hidden = false;
@@ -7379,8 +7438,9 @@ async function openDriveProject(f) {
     $('driveEmpty').textContent = `Couldn’t open ${f.name}: ${e.code === 'gone' ? 'it’s no longer in Google Drive' : e.message}.`;
   }
 }
-driveFind.addEventListener('input', renderDrive);
+driveFind.addEventListener('input', () => { pickDriveTab(); renderDrive(); });
 $('driveClose').addEventListener('click', () => driveDlg.close());
+driveDlg.addEventListener('close', stopDriveCheck);
 driveDlg.addEventListener('click', (e) => { if (e.target === driveDlg) driveDlg.close(); });
 document.addEventListener('keydown', (e) => {
   if (!driveDlg.open) return;

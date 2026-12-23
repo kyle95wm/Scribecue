@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyName, filterProjects, isDriveRef, driveRef, changedElsewhere, oneAtATime, firstSaveGoes, projectName, newerInDrive } from '../app/js/driveprojects.js';
+import { copyName, filterProjects, isDriveRef, driveRef, changedElsewhere, oneAtATime, firstSaveGoes, projectName, newerInDrive, isKnown, stillThere, videoTabs, tabToShow } from '../app/js/driveprojects.js';
 
 test('a copy gets the first free number, whatever the case', () => {
   assert.equal(copyName('Pilot.scribecue', []), 'Pilot.scribecue');
@@ -18,6 +18,31 @@ test('the Drive list is newest first, and search needs every word', () => {
   ];
   assert.deepEqual(filterProjects(files).map((f) => f.name), ['Lights episode 2.scribecue', 'Pilot.scribecue', 'Lights episode 1.scribecue']);
   assert.deepEqual(filterProjects(files, 'episode LIGHTS 1').map((f) => f.name), ['Lights episode 1.scribecue']);
+});
+
+test('the Drive list has All, a tab for projects with their video in Drive, and one for the rest', () => {
+  const f = (id, rev = 'r1') => ({ id, name: `${id}.scribecue`, headRevisionId: rev });
+  const known = { a: { rev: 'r1', video: '' }, b: { rev: 'r1', video: 'v1' }, c: { rev: 'r1', video: 'deleted' }, d: { rev: 'r1', video: 'v2' } };
+  const tabs = (files, there) => videoTabs(files, known, new Set(there));
+  const seen = (...x) => tabs(...x).map((t) => [t.key, t.files.map((y) => y.id).join('')]);
+  assert.deepEqual(seen([f('a'), f('b'), f('c'), f('d')], ['v1', 'v2']), [['all', 'abcd'], ['with', 'bd'], ['without', 'ac']], 'in the order given; a deleted video isn’t there');
+  assert.deepEqual(seen([f('b')], ['v1']), [['all', 'b'], ['with', 'b'], ['without', '']], 'every tab, even when one is empty');
+  assert.deepEqual(seen([f('b', 'r2'), f('new')], ['v1']), [['all', 'bnew'], ['with', ''], ['without', ''], ['unsure', 'bnew']], 'not guessed at');
+  // The tab shown: the one chosen, or All when only the others have something.
+  const both = tabs([f('a'), f('b')], ['v1']), one = tabs([f('a')], []), none = tabs([], []);
+  assert.equal(tabToShow(both, 'without'), 'without');
+  assert.equal(tabToShow(one, 'with'), 'all');
+  assert.equal(tabToShow(none, 'without'), 'without', 'nothing anywhere: it stays');
+  assert.equal(tabToShow(none, 'unsure'), 'all', 'a tab that’s gone');
+});
+
+test('a project is read again only once it has changed', () => {
+  const known = { a: { rev: 'r1', video: '' }, b: { rev: 'r1', video: 'v1' }, gone: { rev: 'r1', video: '' }, odd: { rev: 'r1' } };
+  assert.ok(isKnown(known, { id: 'a', headRevisionId: 'r1' }), 'known to have none');
+  assert.ok(!isKnown(known, { id: 'b', headRevisionId: 'r2' }));
+  assert.ok(!isKnown(known, { id: 'odd', headRevisionId: 'r1' }));
+  assert.ok(!isKnown({ x: { video: '' } }, { id: 'x' }), 'no revision: never known');
+  assert.deepEqual(stillThere(known, [{ id: 'a', headRevisionId: 'r1' }, { id: 'b', headRevisionId: 'r2' }]), { a: known.a });
 });
 
 test('a Drive project is kept as plain data, and a change elsewhere is spotted', () => {

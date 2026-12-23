@@ -134,6 +134,13 @@ with a smaller copy as a choice, and deletable without the project.
   they can't reach.
 - **A smaller copy** keeps `source`, the full video's name, size and length. `mediaNow` saves
   the project with the full one, so it reopens on the computer that has it.
+- **The Drive list's tabs**: All first, then video in Drive or not (Kyle asked, 2026-12-22).
+  Only the project file names its video, so Open from Google Drive reads each project once,
+  four at a time. `scribecue.driveVideos` keeps the answer with the file's revision, so only
+  changed projects are read again. The videos are listed too, as one may have been deleted.
+  Nothing is written to Drive. A video sent only from Share isn't in the project file, so it
+  doesn't count. Add from Google Drive has no tabs: it takes only blocks. A search goes to
+  All when only another tab has a match.
 - **Kept in OPFS** with the shared videos. `scribecue.projectVideos` maps Drive ids to projects.
 - **Sharing reuses it** (Kyle asked, 2026-12-18). **Send the video** opens the same Drive file to
   anyone with its id (`openToAnyone`). The shared note has `kept: true`. Taking it out, or

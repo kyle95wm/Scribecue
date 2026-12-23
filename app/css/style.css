@@ -1450,6 +1450,9 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 #recentsFind { width: 100%; margin: 4px 0 8px; font: 13px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .recentkinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .recentkinds[hidden] { display: none; }
+.recentkinds .tabcount { font-family: var(--mono); }
+#driveTabs { margin-top: 8px; }
+#driveTabs:not([hidden]) ~ #driveList { min-height: min(56vh, calc(var(--rows) * 68px)); }
 .recentkinds button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .recentrow { display: flex; align-items: center; gap: 6px; }
 .recentrow .sharedrow { flex: 1; min-width: 0; }

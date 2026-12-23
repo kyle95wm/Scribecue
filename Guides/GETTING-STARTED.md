@@ -511,6 +511,8 @@ Keep a project in Google Drive to open it on any computer.
 1. Choose **File**, then **Save to Google Drive** (`Alt+Shift+U`). From then on, saving and
    autosave go there.
 2. On another computer, choose **File**, then **Open from Google Drive** (`Alt+Shift+G`).
+   To see only projects with their [video in Google Drive](#the-video-in-google-drive) too,
+   click **Video in Drive**.
 
 - **New projects:** with Drive connected, the first `Ctrl/Cmd+S` asks for a name and where to
   save. Press **Always save new projects there** to stop being asked. To change it later, use

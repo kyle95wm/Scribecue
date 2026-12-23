@@ -224,6 +224,11 @@ export async function listProjects() {
   return (await r.json()).files || [];
 }
 
+// The ids of every project's own video in this Drive, and one project's file as text, to tell
+// which projects have theirs there.
+export const listProjectVideos = async (signal) => new Set((await listAll(`appProperties has { key='${MARK.key}' and value='project-video' } and trashed=false`, 'id', '', signal)).map((f) => f.id));
+export const readProject = async (id, signal) => (await drive(`${API}/${encodeURIComponent(id)}?alt=media`, { signal })).text();
+
 async function names() {
   const q = encodeURIComponent(`'${await folderId()}' in parents and trashed=false`);
   return ((await (await drive(`${API}?q=${q}&fields=files(name)&pageSize=1000`)).json()).files || []).map((f) => f.name);
@@ -398,10 +403,10 @@ export async function writeRecordingFile(id, bytes) {
 // A folder in the Scribecue folder, found by the recording's key, laid out as a session
 // folder: session.json, and takes/ with a WAV for each. Private to this Google account.
 const FOLDER_TYPE = 'application/vnd.google-apps.folder';
-async function listAll(q, fields, more = '') {
+async function listAll(q, fields, more = '', signal) {
   const out = [];
   for (let page = ''; ;) {
-    const r = await (await drive(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${fields})&pageSize=1000&spaces=drive${more}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`)).json();
+    const r = await (await drive(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${fields})&pageSize=1000&spaces=drive${more}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { signal })).json();
     out.push(...(r.files || []));
     if (!(page = r.nextPageToken)) return out;
   }
