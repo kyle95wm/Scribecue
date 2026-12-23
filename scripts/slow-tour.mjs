@@ -476,9 +476,13 @@ try {
     const exporting = (name, button, statusEl, secs) => step(name, async () => {
       await press('V', 'KeyV', { mods: MODS.alt | MODS.shift, text: 'V' }); await sleep(500);
       const n = await saved();
+      const status = `document.getElementById('${statusEl}').textContent`;
+      await js(`${status} = ''; 1`);
       await click(button);
-      await until(`window.__m.saved.length > ${n}`, secs, 500);
-      const said = await js(`document.getElementById('${statusEl}').textContent`);
+      await until(`window.__m.saved.length > ${n} || /^Couldn/.test(${status})`, secs, 500);
+      // The file is saved a moment before the message says so.
+      await until(`/^(Saved|Couldn)/.test(${status})`, 30);
+      const said = await js(status);
       await closeDialogs();
       return said.slice(0, 90);
     });
