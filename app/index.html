@@ -1027,8 +1027,9 @@ docker compose up -d --build</code></pre>
     <h2 id="driveTitle">Open from Google Drive</h2>
     <p id="driveIntro" class="dim small">Projects you saved to the Scribecue folder in your Google Drive, from any computer. Choose one to open it. If its video isn’t in Drive too, open it here from this computer.</p>
     <input id="driveFind" type="search" placeholder="Search by name" spellcheck="false" autocomplete="off" aria-label="Search projects in Google Drive">
-    <div id="driveList" class="sharedlist recentslist"></div>
+    <div id="driveTabs" class="recentkinds" role="group" aria-label="Show" hidden></div>
     <p id="driveEmpty" class="dim small" role="status" hidden></p>
+    <div id="driveList" class="sharedlist recentslist"></div>
     <div class="updbtns"><button id="driveClose">Close</button></div>
   </dialog>
   <dialog id="driveVideoDlg" class="updbox wizard" aria-labelledby="driveVideoTitle">

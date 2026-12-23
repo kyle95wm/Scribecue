@@ -1,7 +1,8 @@
 // Projects in Google Drive, in headless, muted Chrome at a CPU slowdown, with Google, Drive
 // and the relay's sign-in helper stood in for. Saves a 1500-block project to Drive, autosaves
 // an edit, saves a copy when another computer changed it, keeps saving to Drive after a
-// reload, opens a project from the list, and adds 3 blocks of one with Add a script. A newer
+// reload, opens a project from the list, and adds 3 blocks of one with Add a script. The list
+// has tabs, by whether each project's video is in Drive too, with 40 more projects. A newer
 // version made elsewhere opens on reload and on coming back, or asks when there are changes
 // here, with both answers. A new project's first save asks for a name and
 // where it goes, and can remember that.
@@ -38,6 +39,7 @@ const make = (meta, body) => { const f = { id: `f${++n}`, revision: `r${n}-1`, m
 const meta = (f) => ({ id: f.id, name: f.name, headRevisionId: f.revision, modifiedTime: f.modifiedTime, trashed: f.trashed });
 const bodyOf = (request) => request.postDataEntries ? Buffer.concat(request.postDataEntries.map((e) => Buffer.from(e.bytes || '', 'base64'))).toString() : (request.postData || '');
 const asked = [];
+let slowReads = 0; // how long Drive takes to send a file, in ms
 events.push(async (m) => {
   if (m.method !== 'Fetch.requestPaused') return;
   const { requestId, request } = m.params, url = new URL(request.url);
@@ -56,6 +58,7 @@ events.push(async (m) => {
     if (q.includes("appDataFolder") || url.searchParams.get('spaces') === 'appDataFolder') return reply({ files: [] });
     let list = [...files.values()].filter((f) => !f.trashed);
     if (q.includes('vnd.google-apps.folder')) list = list.filter((f) => f.folder);
+    else if (q.includes("value='project-video'")) list = list.filter((f) => f.video);
     else if (q.includes('appProperties')) list = list.filter((f) => f.project);
     else if (q.includes('in parents')) list = list.filter((f) => f.parent === q.match(/'([^']+)' in parents/)[1]);
     return reply({ files: list.map(meta) });
@@ -65,6 +68,7 @@ events.push(async (m) => {
   if (one) {
     const f = files.get(one[1]);
     if (!f) return reply({}, { status: 404 });
+    if (url.searchParams.get('alt') === 'media' && slowReads) await sleep(slowReads);
     return url.searchParams.get('alt') === 'media' ? reply(f.body) : reply(meta(f));
   }
   if (p === '/upload/drive/v3/files' && request.method === 'POST') {
@@ -241,6 +245,77 @@ try {
   await wait(`document.getElementById('driveDlg').open`);
   assert.equal(await js(`document.getElementById('driveTitle').textContent`), 'Open from Google Drive');
   await js(`document.getElementById('driveClose').click(),true`);
+
+  // In tabs, by whether the video is in Drive too: 40 more projects, read once each.
+  // The blocks just added are saved first, so the open project doesn't change meanwhile.
+  await waitFor(() => projects().some((f) => JSON.parse(f.body).blocks.length === 1503), 'the added blocks reached Drive');
+  const base = JSON.parse(projects()[0].body), extra = [];
+  const add = (name, video) => { const f = make({ name: `${name}.scribecue`, project: true }, JSON.stringify({ ...base, ...(video ? { driveVideo: { v: 1, id: video, key: 'k'.repeat(43), name: 'Film.mp4', size: 1000, type: 'video/mp4', duration: 60, at: 1 } } : {}) })); extra.push(f.id); return f; };
+  for (let i = 1; i <= 38; i++) add(`Episode ${i}`);
+  const film = make({ name: 'Film.mp4', video: true }, ''); film.id = 'videoAbCdEfGh1234'; files.set(film.id, film); extra.push(film.id);
+  add('With its video', film.id);
+  add('Video deleted since', 'videoDeleted12345');
+  const all = projects().length, read = () => asked.filter((x) => x.endsWith('?media') && files.get(x.match(/files\/([^?]+)/)[1])?.project); // not the settings, which sync now and then
+  const tabs = () => js(`document.getElementById('driveTabs').hidden?[]:[...document.querySelectorAll('#driveTabs button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?' *':''))`);
+  const rows2 = () => js(`document.querySelectorAll('#driveList .sharedrow').length`);
+  const search = (text) => js(`document.getElementById('driveFind').value='${text}';document.getElementById('driveFind').dispatchEvent(new Event('input'));true`);
+  const openList = () => js(`document.querySelector('[data-act="openDrive"]').click(),true`);
+  const listed = `!document.getElementById('driveTabs').hidden`;
+  slowReads = 300; asked.length = 0;
+  await js(`window.__long=[];true`);
+  t0 = Date.now();
+  await openList();
+  await wait(`document.querySelectorAll('#driveList .sharedrow').length===${all}`);
+  assert.deepEqual(await tabs(), [], 'by date while it checks');
+  assert.match(await js(`document.getElementById('driveEmpty').textContent`), /^Checking which have their video/);
+  await shoot('checking');
+  await js(`document.querySelectorAll('#driveList .sharedrow')[5].focus(),window.__row=document.activeElement.dataset.id,true`);
+  await wait(listed);
+  assert.equal(await js(`document.activeElement.dataset.id===window.__row`), true, 'the same project keeps the focus');
+  const listLong = await js(`window.__long`);
+  console.log(`tabs for ${all} projects of 1500 blocks in ${Date.now() - t0} ms: ${listLong.length} long tasks, longest ${Math.round(Math.max(0, ...listLong))} ms`);
+  assert.deepEqual(await tabs(), [`All ${all} *`, 'Video in Drive 1', `Video not in Drive ${all - 1}`], 'opens on All');
+  assert.equal(await rows2(), all);
+  await shoot('tabs-all');
+  const top = () => js(`document.getElementById('driveTabs').getBoundingClientRect().top`), was = await top();
+  await js(`document.querySelectorAll('#driveTabs button')[1].focus(),document.activeElement.click(),true`);
+  assert.deepEqual([await tabs(), await rows2()], [[`All ${all}`, 'Video in Drive 1 *', `Video not in Drive ${all - 1}`], 1]);
+  assert.equal(await top(), was, 'the tabs stay put');
+  assert.equal(await js(`document.activeElement.textContent`), 'Video in Drive 1', 'and keep the focus');
+  assert.equal(await js(`document.getElementById('driveEmpty').hidden`), true);
+  await js(`document.getElementById('driveList').scrollTop=0,document.getElementById('driveFind').focus(),true`);
+  await shoot('tabs');
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 500, deviceScaleFactor: 1, mobile: false });
+  await sleep(300); await shoot('tabs-short');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await search('deleted');
+  assert.deepEqual([await tabs(), await rows2()], [['All 1 *', 'Video in Drive 0', 'Video not in Drive 1'], 1], 'a search goes to All when only another tab has it');
+  await js(`document.querySelectorAll('#driveTabs button')[1].click(),true`);
+  assert.equal(await js(`document.getElementById('driveEmpty').textContent`), 'Nothing here matches.');
+  await js(`document.getElementById('driveClose').click(),true`);
+  // Next time only the one that changed is read.
+  files.get(extra[0]).revision = 'changed';
+  asked.length = 0; t0 = Date.now();
+  await openList();
+  await wait(listed);
+  assert.deepEqual(await tabs(), [`All ${all} *`, 'Video in Drive 1', `Video not in Drive ${all - 1}`], 'All again when opened');
+  console.log(`the list again in ${Date.now() - t0} ms`);
+  assert.deepEqual(read(), [`GET /drive/v3/files/${extra[0]}?media`], 'only the changed project read');
+  await js(`document.getElementById('driveClose').click(),true`);
+  // Closing stops the check.
+  await js(`localStorage.removeItem('scribecue.driveVideos'),true`);
+  asked.length = 0;
+  await openList(); await sleep(700);
+  await js(`document.getElementById('driveClose').click(),true`);
+  await sleep(500); const stopped = read().length;
+  await sleep(1500);
+  assert.equal(read().length, stopped, 'nothing read once closed');
+  console.log(`closed after ${stopped} of ${all} reads; other files read: ${asked.filter((x) => x.endsWith('?media')).length - stopped}`);
+  assert.ok(stopped < all);
+  assert.deepEqual(await js(`window.__errors||[]`), []);
+  slowReads = 0;
+  for (const id of extra) files.delete(id);
+  for (const [id, f] of files) if (f === film) files.delete(id);
 
   // A newer version from another computer. With nothing unsaved here, reopening opens it.
   await wait(`document.getElementById('autosaveBtn').textContent==='saved to Drive'`);

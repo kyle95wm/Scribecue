@@ -26,6 +26,24 @@ export function filterProjects(files, text = '') {
     .sort((a, b) => (a.modifiedTime < b.modifiedTime ? 1 : a.modifiedTime > b.modifiedTime ? -1 : 0));
 }
 
+// Which projects have their video in Drive too. Only the project file says, so each is read
+// once, and `known` keeps the answer for as long as the file's revision is the same:
+// project id → { rev, video }, video being the Drive id of its video, or ''.
+export const isKnown = (known, f) => !!f.headRevisionId && known[f.id]?.rev === f.headRevisionId && typeof known[f.id].video === 'string';
+// `known` without projects that are gone from Drive.
+export const stillThere = (known, files) => Object.fromEntries(files.filter((f) => isKnown(known, f)).map((f) => [f.id, known[f.id]]));
+// The list's tabs, [{ key, title, files }], All first. there: the ids of the videos in Drive now, as one
+// may have been deleted there since. Projects that couldn't be read aren't guessed at: they get
+// a tab of their own, only when there are some.
+export function videoTabs(files, known, there) {
+  const has = [], hasnt = [], unsure = [];
+  for (const f of files) (!isKnown(known, f) ? unsure : there.has(known[f.id].video) ? has : hasnt).push(f);
+  return [{ key: 'all', title: 'All', files }, { key: 'with', title: 'Video in Drive', files: has }, { key: 'without', title: 'Video not in Drive', files: hasnt },
+    ...(unsure.length ? [{ key: 'unsure', title: 'Couldn’t check', files: unsure }] : [])];
+}
+// The tab to show for a search: the one chosen, or All when only the others have a match.
+export const tabToShow = (tabs, key) => (tabs.find((t) => t.key === key && (t.files.length || !tabs[0].files.length)) || tabs[0]).key;
+
 // What a Drive project is kept as in this browser, to save to it again after a reload.
 export const isDriveRef = (v) => !!v && v.kind === 'drive' && typeof v.id === 'string' && typeof v.name === 'string';
 export const driveRef = (h) => ({ kind: 'drive', id: h.id, name: h.name, revision: h.revision || '' });

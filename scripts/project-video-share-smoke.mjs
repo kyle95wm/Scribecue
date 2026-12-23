@@ -46,6 +46,7 @@ const server = createServer(async (req, res) => {
     const q = url.searchParams.get('q') || '';
     let list = [...files.values()];
     if (q.includes('vnd.google-apps.folder')) list = list.filter((f) => f.folder);
+    else if (q.includes("value='project-video'")) list = list.filter((f) => f.props?.scribecue === 'project-video');
     else if (q.includes('appProperties')) list = list.filter((f) => f.project);
     else if (q.includes('in parents')) list = list.filter((f) => f.parent === q.match(/'([^']+)' in parents/)[1]);
     else list = [];
