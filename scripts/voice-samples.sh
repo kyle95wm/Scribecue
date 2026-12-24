@@ -5,9 +5,6 @@
 # reading as a small MP3 with ffmpeg, all at the same loudness so they're easy to compare.
 #
 #   scripts/voice-samples.sh [URL]    (default http://127.0.0.1:8484/)
-#
-# Piper voices that aren't running there are skipped. For the web version's extra ones
-# (app/js/piper-more.js), add them to PIPER_VOICES in .env first.
 set -euo pipefail
 
 url="${1:-http://127.0.0.1:8484/}"
@@ -16,9 +13,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 
-# The Piper container's voices (piper/Dockerfile), then the web version's extra ones.
-PIPER="en_US-lessac-medium en_US-ryan-medium en_GB-alba-medium en_GB-alan-medium
-  en_GB-cori-medium en_US-bryce-medium en_US-joe-medium en_US-john-medium en_US-kristin-medium en_US-ljspeech-medium en_US-norman-medium"
+# Same voices as the Piper container (piper/Dockerfile).
+PIPER="en_US-lessac-medium en_US-ryan-medium en_GB-alba-medium en_GB-alan-medium"
 KOKORO="af_heart am_liam bf_alice bm_lewis"
 TEXT="Rain streaks the window. Maya sets down her coffee, reads the letter twice, then folds it into her coat pocket."
 
@@ -28,9 +24,7 @@ sample() { # name path body
   echo "$out/$1.mp3"
 }
 
-running="$(curl -sSf "${url%/}/tts/voices")"
 for v in $PIPER; do
-  case "$running" in *"\"$v\""*) ;; *) echo "Skipped $v: not running" >&2; continue ;; esac
   name="${v#*-}"; name="${name%-medium}"
   # noise_w_scale 0, as in the app, so a sample sounds as it does in Scribecue.
   sample "$name" tts/synthesize "{\"text\": \"$TEXT\", \"voice\": \"$v\", \"length_scale\": 1, \"noise_w_scale\": 0}"

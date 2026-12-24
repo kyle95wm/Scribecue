@@ -1,14 +1,12 @@
 // Runs Piper for the web version of Scribecue (see piper-engine.js), away from the page
 // so reading a block never holds up the video or typing. It also downloads the engine
-// and voices from Scribecue's own site, or for some voices from Hugging Face (see
-// piper-more.js), and keeps them in the browser's storage, so they
+// and voices from Scribecue's own site and keeps them in the browser's storage, so they
 // download once and then work offline.
 //
 // Messages in: { id, op: 'status' | 'download' | 'remove' | 'synthesize', ... }.
 // Messages out: { id, ok, result | error }, and { op: 'progress', voice, loaded, total }
 // while downloading.
 import { createEngine } from './piper-engine.js';
-import { MORE_VOICES, moreFile } from './piper-more.js';
 
 const BASE = new URL('../piper/', import.meta.url);
 const STORE = 'piper-voices'; // not "scribecue-…", which new versions clear out
@@ -39,25 +37,7 @@ async function status() {
     const m = k.url.match(/([^/]+)\.onnx$/);
     if (m && await c.match(url(`${m[1]}.onnx.json`))) downloaded.push(decodeURIComponent(m[1]));
   }
-  const more = Object.fromEntries(Object.entries(MORE_VOICES).map(([id, v]) => [id, v.bytes]));
-  return { offered: list?.voices ? { ...more, ...list.voices } : null, engine: list?.engine || 0, engineReady: await has(ENGINE), downloaded };
-}
-
-// Asks for a file, from wherever it's kept. Hugging Face isn't told which site is asking,
-// and its answer isn't kept in the browser's own cache too, as the voice is stored below.
-async function get(name) {
-  const more = moreFile(name);
-  if (!more) return fetch(url(name), { cache: 'no-cache' });
-  return fetch(more.url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
-    .catch(() => { throw new Error('couldn’t reach Hugging Face, where this voice comes from'); });
-}
-
-// A file from another site is only kept if it's exactly the one expected.
-async function checkFile(name, blob) {
-  const more = moreFile(name);
-  if (!more) return;
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
-  if ([...hash].map((b) => b.toString(16).padStart(2, '0')).join('') !== more.sha256) throw new Error('the file wasn’t the one expected. Try again later');
+  return { offered: list?.voices || null, engine: list?.engine || 0, engineReady: await has(ENGINE), downloaded };
 }
 
 // Downloads what this voice needs that isn't stored yet, reporting progress as it goes.
@@ -65,7 +45,7 @@ async function download(voice, report) {
   const c = await store();
   const need = [];
   for (const n of [...ENGINE, ...voiceFiles(voice)]) if (!(await c.match(url(n)))) need.push(n);
-  const heads = await Promise.all(need.map(get));
+  const heads = await Promise.all(need.map((n) => fetch(url(n), { cache: 'no-cache' })));
   heads.forEach((r, i) => { if (!r.ok) throw new Error(`couldn’t download ${need[i]} (${r.status})`); });
   // Sizes from the voice list, since a compressed download's own length is the smaller
   // compressed one.
@@ -84,9 +64,7 @@ async function download(voice, report) {
       report(loaded, total);
     }
     const type = heads[i].headers.get('content-type') || 'application/octet-stream';
-    const blob = new Blob(parts, { type });
-    await checkFile(need[i], blob);
-    await c.put(url(need[i]), new Response(blob, { headers: { 'Content-Type': type } }));
+    await c.put(url(need[i]), new Response(new Blob(parts, { type }), { headers: { 'Content-Type': type } }));
   }
   report(total, total);
 }

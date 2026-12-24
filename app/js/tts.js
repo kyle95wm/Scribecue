@@ -15,7 +15,6 @@
 
 import { sayPattern, showEvery } from './saywords.js';
 import { HOSTED } from './config.js';
-import { MORE_VOICES, MORE_NOTE } from './piper-more.js';
 import { TRACK_FORMATS, MIX_FORMATS } from './mp3.js';
 import { layTrackBlob, writeWav } from './audio.js';
 import { extendedTimeline } from './extended.js';
@@ -334,7 +333,7 @@ export async function googleFailure(r) {
 export function piperVoiceList(json) {
   return Object.keys(json || {}).sort().map((id) => {
     const [lang = '', name = id] = id.split('-');
-    const pretty = name === 'ljspeech' ? 'LJSpeech' : name.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+    const pretty = name.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
     return { voiceURI: 'piper:' + id, piper: id, name: pretty, lang: lang.replace('_', '-'), localService: true };
   });
 }
@@ -933,8 +932,6 @@ export function webVoiceChoices() {
   return pickVoices(piperVoiceList(webPiper.offered), { lang: navigator.language || 'en' })
     .map((v) => ({ id: v.piper, name: v.name, lang: v.lang, bytes: webPiper.offered[v.piper] }));
 }
-// The one to suggest: the first in the user's language from Scribecue's own site.
-export const suggestedVoice = (list) => list.find((v) => v.lang === list[0].lang && !MORE_VOICES[v.id]) || list[0];
 export const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
 
 export async function downloadVoice(voice, { choose = true } = {}) {
@@ -975,7 +972,7 @@ function renderWeb() {
   const every = pickVoices(piperVoiceList(webPiper.offered), { lang: navigator.language || 'en' });
   const keep0 = sel.value || tts.voice.replace(/^piper:/, '');
   const offered = inLanguage(every, shownLanguage(), 'piper:' + keep0);
-  const keep = [...offered].some((v) => v.piper === keep0) ? keep0 : suggestedVoice(offered.map((v) => ({ id: v.piper, lang: v.lang })))?.id;
+  const keep = [...offered].some((v) => v.piper === keep0) ? keep0 : offered[0]?.piper;
   sel.textContent = '';
   for (const v of offered) {
     const o = document.createElement('option');
@@ -996,10 +993,8 @@ function renderWeb() {
     $('ttsWebBar').value = d.loaded;
     $('ttsWebStatus').textContent = d.total ? `${mb(d.loaded)} of ${mb(d.total)}` : 'Starting…';
   } else $('ttsWebStatus').textContent = '';
-  $('ttsWebNote').textContent = [
-    !webPiper.engineReady && `The first voice also downloads the speech engine, ${mb(webPiper.engine)}, which all the voices share.`,
-    !got && MORE_VOICES[sel.value] && `This voice ${MORE_NOTE}.`,
-  ].filter(Boolean).join(' ');
+  $('ttsWebNote').textContent = webPiper.engineReady ? ''
+    : `The first voice also downloads the speech engine, ${mb(webPiper.engine)}, which all the voices share.`;
 }
 
 // all: also ask about Kokoro when it isn't downloaded, to offer it (see loadKokoro).
