@@ -6,8 +6,7 @@
 // Switching to a mode that hasn't been set up yet runs just that mode's part of it
 // (openModeSetup), once for each mode.
 
-import { MORE_VOICES, MORE_NOTE } from './piper-more.js';
-import { tts, SPEEDS, MAX_BASE, toBase, fillVoiceSelect, chosenVoice, setTtsOption, loadPiper, webPiper, webVoiceChoices, suggestedVoice, downloadVoice, megabytes } from './tts.js';
+import { tts, SPEEDS, MAX_BASE, toBase, fillVoiceSelect, chosenVoice, setTtsOption, loadPiper, webPiper, webVoiceChoices, downloadVoice, megabytes } from './tts.js';
 import { updateChoice, setUpdateChoice } from './update.js';
 import { HOSTED } from './config.js';
 import { drawLevel, sizeMeter, showLoudest } from './levelmeter.js';
@@ -164,13 +163,10 @@ function webPiperOffer() {
   $('wzWebPiper').hidden = !choices.length;
   if (!choices.length) return;
   const sel = $('wzPiperVoice'), keep = sel.value;
-  if (!sel.options.length) {
-    for (const v of choices) sel.add(new Option(`${v.name} (${v.lang})`, v.id));
-    sel.value = suggestedVoice(choices).id;
-  }
+  if (!sel.options.length) for (const v of choices) sel.add(new Option(`${v.name} (${v.lang})`, v.id));
   if (keep) sel.value = keep;
   const v = choices.find((c) => c.id === sel.value) || choices[0];
-  $('wzPiperSize').textContent = `${megabytes(v.bytes)} to download${webPiper.engineReady ? '' : `, plus ${megabytes(webPiper.engine)} for the speech engine the first time`}. It downloads when you finish, and you can carry on meanwhile; then it works offline. Lengths are exact with it, and you can export a description track.${MORE_VOICES[v.id] ? ` This voice ${MORE_NOTE}.` : ''}`;
+  $('wzPiperSize').textContent = `${megabytes(v.bytes)} to download${webPiper.engineReady ? '' : `, plus ${megabytes(webPiper.engine)} for the speech engine the first time`}. It downloads when you finish, and you can carry on meanwhile; then it works offline. Lengths are exact with it, and you can export a description track.`;
   $('wzPiperVoice').disabled = !$('wzPiperGet').checked;
   for (const el of [$('wzPiperVoice').parentElement, $('wzPiperSize')]) el.classList.toggle('dimmed', !$('wzPiperGet').checked);
 }

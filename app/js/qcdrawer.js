@@ -1,7 +1,6 @@
 import { POLLY_REGIONS, POLLY_REGION, pollyRegionLabel } from './polly.js';
 import { keyName } from './qcspeech.js';
 import { buildReview, openReview, hasReviewText, playbackReading, reviewSink, voiceReport, liveBlock, liveVoices, REVIEW_EXT } from './qc.js';
-import { MORE_VOICES, MORE_NOTE } from './piper-more.js';
 import { reviewVoices, reviewAudio, voiceLabel, chosenVoice, cloudOf, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, isPersonalPollyKey, reviewPollyCreds, webPiper, downloadVoice, loadPiper, megabytes, missingVoiceAdvice } from './tts.js';
 import { HOSTED } from './config.js';
 import { HOW_TO, zipName, howTo, askZip, saveZip, removeHalfMade, outOfZip, DOWNLOAD_TIME } from './qczip.js';
@@ -83,9 +82,6 @@ function showVoiceOffer() {
   }));
   $('qcVoiceGet').hidden = !get.length;
   $('qcVoiceGet').textContent = `Download ${megabytes(size)}`;
-  const far = get.filter((id) => MORE_VOICES[id.slice(6)]);
-  $('qcVoiceFrom').hidden = !far.length;
-  $('qcVoiceFrom').textContent = far.length ? `${new Intl.ListFormat('en-GB').format(far.map(voiceLabel))} ${far.length > 1 ? MORE_NOTE.replace('comes', 'come').replace('voice', 'voices') : MORE_NOTE}.` : '';
   $('qcVoiceStatus').textContent = '';
   if (!$('qcVoiceDlg').open) $('qcVoiceDlg').showModal();
 }
