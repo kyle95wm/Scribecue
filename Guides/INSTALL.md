@@ -141,8 +141,21 @@ Add as many as you like.
 | [ffmpeg](#the-full-mix-in-the-video-ffmpeg), more video and audio exports | `ffmpeg` |
 | [Ollama](#ollama-in-docker), AI help on your own computer | `ollama` |
 
-1. In the Scribecue folder, create a file called `.env`, or open the one there.
-2. List what you want, with commas between:
+1. In the Scribecue folder, open the file called `.env`. If there isn't one, copy
+   `.env.example`, which lists every setting. On a Mac or Linux:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Find `COMPOSE_PROFILES`. Remove the `# ` before it, and list what you want, with commas
+   between:
 
    ```
    COMPOSE_PROFILES=piper,whisper
@@ -165,7 +178,7 @@ Until you add it, the text to speech settings ends with a short note about it:
 
 ![The Did you know? box about Piper at the bottom of the text to speech settings](../docs/screenshots/piper-tip.png)
 
-To add it, create a file called `.env` in the Scribecue folder containing:
+To add it, put this in your [`.env` file](#optional-extras):
 
 ```
 COMPOSE_PROFILES=piper
