@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.161.6",
+    "date": "2026-12-23",
+    "notes": "## Easier Docker setup\n\n- If you run Scribecue with Docker, there's now a file called `.env.example` in its folder. It lists every setting, with what each one does: extras such as Piper and Whisper, voices, models and ports.\n- To use it, copy it to a new file called `.env`, and turn on what you want. The steps are at the top of the file.\n- Already have a `.env` file? Keep it. Nothing in it needs to change.\n- Nothing else in Scribecue has changed."
+  },
+  {
     "version": "0.161.5",
     "date": "2026-12-23",
     "notes": "## QC packages and videos in Google Drive\n\n- If you keep a project's video in Google Drive, QC packages no longer hold the key to it. Before, if you also sent the video from **Share**, someone with only the package could have downloaded and watched it.\n- Packages you've already sent still hold the key. If that matters, delete the video with **File → Video in Google Drive**, then add it again. It gets a new key.\n- Packages from before lose the key when they're saved again in this version.\n- Opening your own QC package on another computer no longer offers its video from Drive. Open the project instead.\n\n## Fixed\n\n- Exporting the full mix could get stuck in Docker, with **In the video** on and a file ffmpeg can't use, such as an AVI. Other exports then wouldn't start until you reloaded the page."
