@@ -65,9 +65,12 @@ computer, and it works offline.
 - **WAV or MP3:** choose under **Save as** in the text to speech settings. A WAV keeps full
   quality for the final mix, at about 160 MB an hour. An MP3 is about 43 MB.
 
-There are four English voices. Click one to hear it: [Lessac](../docs/voices/lessac.mp3)
-and [Ryan](../docs/voices/ryan.mp3) (US), and [Alba](../docs/voices/alba.mp3) and
-[Alan](../docs/voices/alan.mp3) (UK).
+Click a voice to hear it. All are English.
+
+| | US | UK |
+|---|---|---|
+| **Web version and Docker** | [Lessac](../docs/voices/lessac.mp3), [Ryan](../docs/voices/ryan.mp3) | [Alba](../docs/voices/alba.mp3), [Alan](../docs/voices/alan.mp3) |
+| **More in the web version** | [Bryce](../docs/voices/bryce.mp3), [Joe](../docs/voices/joe.mp3), [John](../docs/voices/john.mp3), [Kristin](../docs/voices/kristin.mp3), [LJSpeech](../docs/voices/ljspeech.mp3), [Norman](../docs/voices/norman.mp3) | [Cori](../docs/voices/cori.mp3) |
 
 ### In the web version
 
@@ -77,10 +80,16 @@ and [Ryan](../docs/voices/ryan.mp3) (US), and [Alba](../docs/voices/alba.mp3) an
 The first voice is about 100 MB, and each one after that about 63 MB. Setup can download
 one for you too. To free the space, pick the voice and click **Remove**.
 
+The voices marked **More in the web version** download from
+[Hugging Face](https://huggingface.co/rhasspy/piper-voices). It sees your IP address and the
+voice you chose, but never your script. The others come from Scribecue's own site.
+
 ### With Docker
 
 Piper can run in a container next to Scribecue, which reads a little faster. See
 [Natural-sounding voices](INSTALL.md#natural-sounding-voices-piper).
+
+It starts with four voices. To add others, such as Cori, see `PIPER_VOICES` there.
 
 ## Kokoro voices
 
