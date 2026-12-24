@@ -80,6 +80,8 @@ The guides also open inside Scribecue: press `?` and click **Guides**.
   - OpenSubtitles, when you search it for a video's subtitles;
   - [online, Google Cloud and Amazon Polly voices](Guides/VOICES.md), which send each line's text
     to be read;
+  - Hugging Face, when you download [some Piper voices](Guides/VOICES.md#in-the-web-version) in
+    the web version. It never sees your script;
   - the [sharing service](Guides/SHARING.md), once you share a project or open a shared one.
     It can't read what it passes on.
 - **Piper, Kokoro and speech to text run on your computer,** in your browser or in
