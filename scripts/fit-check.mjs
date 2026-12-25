@@ -240,7 +240,11 @@ const AUDIT_MORE = `(async () => {
     document.getElementById('aiCharStatus').textContent = '13 characters go with every request. Small models, such as Ollama’s, may mix people up: remove those not in this part.';
   }
 
-  // Drawers, from the side bar.
+  // Drawers, from the side bar. AI help's icon shows once a provider is chosen: here, Ollama.
+  document.getElementById('aiProvider').value = 'ollama';
+  document.getElementById('aiConnect').click();
+  await wait(300);
+  if (!document.getElementById('aiBtn').getClientRects().length) out.push('AI help’s icon did not show once connected');
   for (const b of document.querySelectorAll('#rail button[aria-controls]')) {
     if (!b.getClientRects().length) continue;
     for (const x of document.querySelectorAll('dialog[open]')) x.close(); // such as the update check's, which opens late

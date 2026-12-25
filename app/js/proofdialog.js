@@ -151,6 +151,7 @@ function renderAi() {
   const s = aiStatus(), ai = $('checkAi'), note = $('checkAiNote');
   $('checkAiStop').hidden = !aiRun;
   if (aiRun) return;
+  ai.hidden = note.hidden = !s.wanted; // not offered until they've chosen a provider
   ai.disabled = s.offline;
   ai.textContent = s.ready ? 'Check with AI' : 'Connect AI help';
   if (note.dataset.result) return;

@@ -227,6 +227,7 @@ await shot('ai-help');
 await js(`document.getElementById('aiClose').click(); document.querySelector('[data-act=settings]').click(); 1`); await sleep(300);
 await js(`document.getElementById('settab-ai').click(); document.activeElement?.blur(); 1`); await sleep(500);
 await shot('ai-settings', '#settingsDlg', 0);
+await js(`document.getElementById('aiForget').click(); 1`); // off again, as most people see it
 await js(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); 1`); await sleep(300);
 
 // Bookmarks: markers from a Frazier script, then B at the playhead, named in the drawer.
