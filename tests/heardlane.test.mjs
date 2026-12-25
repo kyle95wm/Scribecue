@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  partsOf, linesFrom, keepIn, openaiCost, span, timeLeft, openaiRequest, openaiHeard,
-  PART_LOCAL, PART_ONLINE, OVERLAP, PAD, OPENAI_URL,
+  partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard,
+  PART_LOCAL, PART_ONLINE, OVERLAP, PAD, ONLINE_URL,
 } from '../app/js/heardlane.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -62,11 +62,11 @@ test('a line belongs to the part its middle is in, so overlaps are not doubled',
   assert.deepEqual(keepIn(lines, part).map((l) => l.text), ['b', 'c']);
 });
 
-test('the cost with OpenAI, and the time left, in words', () => {
-  assert.equal(openaiCost(60), 'less than a cent');
-  assert.equal(openaiCost(600), 'about 6 cents');
-  assert.equal(openaiCost(7200), 'about 72 cents');
-  assert.equal(openaiCost(36000), 'about $3.60');
+test('the cost with OpenRouter, and the time left, in words', () => {
+  assert.equal(onlineCost(60), 'less than a cent');
+  assert.equal(onlineCost(600), 'up to about 2 cents');
+  assert.equal(onlineCost(7200), 'up to about 22 cents');
+  assert.equal(onlineCost(36000), 'up to about $1.11');
   assert.equal(span(40), '40 s');
   assert.equal(span(720), '12 min');
   assert.equal(span(7500), '2 h 05 min');
@@ -74,18 +74,20 @@ test('the cost with OpenAI, and the time left, in words', () => {
   assert.equal(timeLeft(0, 0, 10), '');
 });
 
-test('OpenAI is asked for word and sentence timings, and its reply is read', () => {
-  const { url, init } = openaiRequest(new Uint8Array([1, 2, 3]), 'sk-test');
-  assert.equal(url, OPENAI_URL);
+test('OpenRouter is asked for word and sentence timings, and its reply is read', () => {
+  const { url, init } = onlineRequest(new Uint8Array([1, 2, 3]), 'sk-test');
+  assert.equal(url, ONLINE_URL);
   assert.equal(init.headers.Authorization, 'Bearer sk-test');
-  assert.equal(init.body.get('model'), 'whisper-1');
+  assert.equal(init.body.get('model'), 'openai/whisper-large-v3');
   assert.equal(init.body.get('response_format'), 'verbose_json');
   assert.deepEqual(init.body.getAll('timestamp_granularities[]'), ['word', 'segment']);
   assert.equal(init.body.get('file').type, 'audio/wav');
-  const heard = openaiHeard({ text: 'Hi there.', segments: [{ id: 0, start: 0.2, end: 1.4, text: ' Hi there.' }], words: [{ word: 'Hi', start: 0.3, end: 0.5 }, { word: 'there', start: 0.5, end: 0.9 }] });
+  const heard = onlineHeard({ text: 'Hi there.', segments: [{ id: 0, start: 0.2, end: 1.4, text: ' Hi there.' }], words: [{ word: 'Hi', start: 0.3, end: 0.5 }, { word: 'there', start: 0.5, end: 0.9 }] });
   assert.deepEqual(heard.words[1], { start: 0.5, end: 0.9, text: 'there' });
   assert.deepEqual(linesFrom(heard).map((l) => l.text), ['Hi there.']);
-  assert.deepEqual(openaiHeard({}), { segments: [], words: [] });
+  assert.deepEqual(onlineHeard({}), { segments: [], words: [] });
+  assert.deepEqual(onlineHeard({ text: ' [Music]' }), { segments: [], words: [] }, 'nothing said');
+  assert.throws(() => onlineHeard({ text: 'Hi there.' }), /didn’t say when/, 'words with no times aren’t taken for silence');
 });
 
 test('in the browser, a part and its overlap fit in one of Whisper’s 30-second windows', async () => {

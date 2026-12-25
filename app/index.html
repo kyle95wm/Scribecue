@@ -1128,9 +1128,12 @@ docker compose up -d --build</code></pre>
     <p>This video has no subtitles. Speech to text can listen to it and make a dialogue lane from what’s said, so you can see the gaps. AI drafts use it too.</p>
     <p class="updstatus"><span>Listen</span>
       <button id="heardLocal" aria-pressed="true" data-tip="Whisper, on this computer">On this computer</button>
-      <button id="heardOnline" aria-pressed="false" data-tip="OpenAI’s Whisper, with your OpenAI key">With OpenAI</button></p>
+      <button id="heardOnline" aria-pressed="false" data-tip="A bigger Whisper, on OpenRouter, with your own key">With OpenRouter</button></p>
     <p id="heardNote" class="small"></p>
-    <p class="updstatus"><button id="heardSetup" hidden></button></p>
+    <p id="heardKeyRow" class="updstatus" hidden><label for="heardKey" class="small">Your OpenRouter key</label>
+      <input id="heardKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…">
+      <a id="heardKeyGet" class="small" target="_blank" rel="noopener noreferrer">Get a key</a></p>
+    <p class="updstatus"><button id="heardSetup" hidden>Set up speech to text…</button></p>
     <p id="heardResume" class="small" hidden></p>
     <p class="dim small">Check the lane against the sound. Speech to text can miss speech under music, and sometimes hears words that aren’t there.</p>
     <div class="updbtns"><button id="heardGo" class="hl">Find dialogue</button><button id="heardAgain" hidden>Start again</button><button id="heardCancel">Cancel</button></div>
@@ -1810,6 +1813,7 @@ docker compose up -d --build</code></pre>
     <h3>Needs a connection</h3>
     <ul class="small">
       <li>AI help with Claude, OpenAI, Gemini or OpenRouter. Ollama, on this computer, works offline.</li>
+      <li>Finding dialogue with OpenRouter. On this computer, it works offline.</li>
       <li>Online and Google Cloud text to speech voices. Your computer's voices and Piper voices work offline, and so do lines a Google voice has already read.</li>
       <li class="hosted-only">New versions of Scribecue. Until you're back online, you keep the one you have.</li>
       <li class="hosted-only">Downloading Piper voices or Whisper, so get them before you go offline.</li>
