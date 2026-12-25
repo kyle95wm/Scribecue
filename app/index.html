@@ -1138,6 +1138,17 @@ docker compose up -d --build</code></pre>
     <p class="dim small">Check the lane against the sound. Speech to text can miss speech under music, and sometimes hears words that aren’t there.</p>
     <div class="updbtns"><button id="heardGo" class="hl">Find dialogue</button><button id="heardAgain" hidden>Start again</button><button id="heardCancel">Cancel</button></div>
   </dialog>
+  <dialog id="wholeDlg" class="updbox" aria-labelledby="wholeTitle">
+    <h2 id="wholeTitle">Transcribe the whole programme</h2>
+    <p>Scribecue takes the original sound out of the described mix. Where something’s left, the narrator is speaking, so it makes a block there and types it.</p>
+    <p class="updstatus"><label for="wholeMix" class="small">Described mix</label> <select id="wholeMix"></select></p>
+    <p class="updstatus"><label for="wholeOrig" class="small">Original sound</label> <select id="wholeOrig"></select>
+      <button id="wholeSwap">Swap</button></p>
+    <p id="wholeWarn" class="warnbox" role="status" hidden></p>
+    <p id="wholeNote" class="small"></p>
+    <p class="dim small">Check every block against the sound. Lines close together can come out as one: <kbd>X</kbd> splits them. Blocks you have already stay as they are.</p>
+    <div class="updbtns"><button id="wholeGo" class="hl">Transcribe</button><button id="wholeCancel">Cancel</button></div>
+  </dialog>
   <dialog id="osDlg" class="updbox" aria-labelledby="osTitle">
     <h2 id="osTitle">Subtitles from OpenSubtitles</h2>
     <p>Find subtitles for this video on OpenSubtitles. The one you pick becomes the dialogue lane, as a loaded subtitle file does.</p>
@@ -1887,6 +1898,10 @@ docker compose up -d --build</code></pre>
     <p class="dim small">When you let go of <kbd>H</kbd>, the block's text appears after a moment.
       If you start typing first, the block is left to you.</p>
     <p class="dim small">It spells as chosen under <button id="sttSpellingLink" class="link">Spelling</button>, in Editing.</p>
+    <h3>Transcribe the whole programme</h3>
+    <p class="small">For a file with the described mix on one track and the original sound on another. It finds the
+      narrator by comparing them, makes the blocks, and types what’s said.</p>
+    <p class="updstatus"><button id="sttWhole">Transcribe the whole programme…</button> <span id="sttWholeStatus" class="dim"></span></p>
     <h3>Transcribe empty blocks</h3>
     <p class="small">Fill in every block that has no text yet, such as blocks drawn on the timeline or
       marked with this off. <kbd><span class="mod"></span>Z</kbd> undoes it.</p>

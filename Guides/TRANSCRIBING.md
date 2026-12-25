@@ -20,6 +20,7 @@ speech to text can type it for you.
   - [Using OpenRouter instead](#using-openrouter-instead)
   - [Using it](#using-it)
   - [Transcribing again, and empty blocks](#transcribing-again-and-empty-blocks)
+  - [Transcribing the whole programme](#transcribing-the-whole-programme)
   - [What Whisper gets wrong](#what-whisper-gets-wrong)
   - [The web version and Docker compared](#the-web-version-and-docker-compared)
 - [Checking and fixing](#checking-and-fixing)
@@ -52,7 +53,9 @@ switch to the description track.
 
 The best track to work from is **narration only**, if your file has one: the waveform
 shows exactly where each line is, and speech to text hears only the narrator. Most files
-only have a **mix**, with the narration on top of the programme's sound, which works too.
+only have a **mix**, with the narration on top of the programme's sound, which works too. If
+the original sound is there as well, Scribecue can [find every line for
+you](#transcribing-the-whole-programme).
 
 ## The transcribing loop
 
@@ -91,7 +94,8 @@ of a second is ignored.
 
 ## Speech to text with Whisper
 
-Speech to text types each line you mark. You still time every block yourself. It uses
+Speech to text types each line you mark. You still time those blocks yourself, unless your
+file lets it [transcribe the whole programme](#transcribing-the-whole-programme). It uses
 [Whisper](https://github.com/openai/whisper), an open-source model that runs on your
 computer. For marked blocks, you can [use OpenRouter instead](#using-openrouter-instead).
 
@@ -150,6 +154,32 @@ moment later the text appears. Fix anything wrong, then press `Enter` or `Esc`.
 
 **A fast way to work:** turn speech to text off, mark the whole programme with `H` without
 stopping, then click **Transcribe empty blocks** and check them all in one pass.
+
+### Transcribing the whole programme
+
+If your file has the described mix on one track and the original sound on another, Scribecue
+can find every line for you. It compares the two tracks. Where the described mix has something
+extra, the narrator is speaking.
+
+1. Set up speech to text first, as above.
+2. In **Settings → Transcribing**, click **Transcribe the whole programme…**.
+3. Check the **Described mix** and **Original sound** are the right way round.
+4. Click **Transcribe**. Progress shows under the header, with **Stop**. You can keep working.
+5. Play through, and check every block.
+
+- **It checks the tracks match first.** If they don't, it says why and adds nothing. They need
+  the same cut of the programme.
+- **Stereo and 5.1** can be compared with each other. AAC, AC-3 and E-AC-3 work, but DTS and TrueHD
+  don't: convert those first.
+- **If they were mixed differently,** it warns you and offers **Try anyway**. Some blocks may be
+  wrong or missing.
+- **Blocks you have already** stay as they are.
+- **Lines close together,** less than about half a second apart, can come out as one block.
+  `X` splits them.
+- **`Ctrl/Cmd+Z`** takes out everything it added.
+- **If you stop while it's typing,** the blocks stay. **Transcribe empty blocks** does the rest.
+- **The comparing** always happens on your computer. With OpenRouter chosen, only the audio of
+  the blocks it makes is sent.
 
 ### What Whisper gets wrong
 

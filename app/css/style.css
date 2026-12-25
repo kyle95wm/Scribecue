@@ -1728,6 +1728,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 #aiNotesBtn.on { color: var(--accent); border-color: var(--accent); }
 #verBtn.on { color: var(--accent); border-color: var(--accent); }
 #newDlg [hidden], #closeDlg [hidden], #sttDlg [hidden] { display: none; }
+#wholeDlg select { max-width: 100%; }
 
 /* guided tour: the page dimmed except for the part being explained */
 .tour { position: fixed; inset: 0; z-index: 90; }
