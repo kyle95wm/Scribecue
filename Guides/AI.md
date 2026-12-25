@@ -33,7 +33,8 @@ starting point. You're still the describer.
 
 ## What it does
 
-Click the **AI help** icon at the right edge, or press `Alt+Shift+A`, and a drawer slides
+AI help is off, and its icon hidden, until you [connect a provider](#connecting-a-provider).
+Then click the **AI help** icon at the right edge, or press `Alt+Shift+A`, and a drawer slides
 out beside the video.
 
 ![The AI help drawer beside the video, with a draft for a block](../docs/screenshots/ai-help.png)
@@ -232,10 +233,13 @@ you're sure your contract allows sending frames to an AI provider.
 
 ## Connecting a provider
 
-1. Open **AI**, then **Settings**, and pick the provider.
+1. Open **Settings**, then **AI help**, and pick the provider.
 2. Connect it, as below.
 3. Click **Load models**, and pick a model. Only models that can look at frames are listed.
-4. Click **Save and connect**.
+4. Click **Save and connect**. The **AI help** icon appears at the right edge.
+
+To turn AI help off again, click **Forget this provider**. A project's notes and characters stay
+saved with it.
 
 Keys stay in your browser, and are only sent to their own provider. Tick **Remember the
 key on this computer** to keep it after you close the tab.

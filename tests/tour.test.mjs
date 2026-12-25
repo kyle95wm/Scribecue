@@ -38,7 +38,12 @@ test('the tour covers sharing, comments, exports and what sharing sends', () => 
   // The side panels: only those each mode has. Transcribe mode has no comments.
   const rail = STEPS.find((s) => s.target === '#rail');
   assert.equal(rail.title, 'Side panels');
-  assert.match(rail.text('write'), /^Comments, Bookmarks and AI help open/);
+  assert.match(rail.text('write'), /^Comments and Bookmarks open/);
+  assert.match(rail.text('transcribe'), /^Bookmarks opens from the icon at/);
+  // AI help is only mentioned once it's on.
+  assert.doesNotMatch(rail.text('write') + rail.text('transcribe'), /AI help/);
+  assert.match(rail.text('write', { ai: true }), /^Comments, Bookmarks and AI help open/);
+  assert.match(rail.text('transcribe', { ai: true }), /^Bookmarks and AI help open/);
   assert.match(rail.text('write'), /again to close it/);
   assert.match(rail.text('qc'), /^Comments opens/);
   assert.doesNotMatch(rail.text('qc'), /Bookmarks|AI help/);

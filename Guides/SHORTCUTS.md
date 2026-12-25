@@ -117,6 +117,8 @@ few differences.
 
 ## AI help
 
+These work once you [connect a provider](AI.md#connecting-a-provider).
+
 | Key | Action |
 | --- | --- |
 | `Alt+Shift+A` | Open or close [AI help](AI.md) |

@@ -52,6 +52,8 @@ export function loop(mode, key = keyFor) {
 // Each step: what to light up (a selector, or none for a card in the middle), and what to
 // say. text can depend on the mode, and on whether the setup comes next. only: shown in
 // that mode only.
+// ai: whether AI help is on, so its icon shows.
+const panels = (mode, ai) => (mode === 'write' ? (ai ? 'Comments, Bookmarks and AI help open' : 'Comments and Bookmarks open') : ai ? 'Bookmarks and AI help open' : 'Bookmarks opens');
 export const STEPS = [
   {
     title: 'Welcome to Scribecue',
@@ -96,9 +98,9 @@ export const STEPS = [
   {
     target: '#rail',
     title: 'Side panels',
-    text: (mode) => mode === 'qc'
+    text: (mode, { ai = false } = {}) => mode === 'qc'
       ? 'Comments opens from the icon at the right edge. Click it to open the drawer beside the video, and again to close it. Comments go on blocks and times, and are saved with the package.'
-      : `${mode === 'write' ? 'Comments, Bookmarks and AI help open' : 'Bookmarks and AI help open'} from the icons down the right edge. Point at one for its name. Click it to open its drawer beside the video, and again to close it. Opening another closes the one that’s open.${mode === 'write' ? ' Comments holds notes on blocks and times, saved with the project.' : ''}`,
+      : `${panels(mode, ai)} from the ${mode === 'write' || ai ? 'icons down the right edge. Point at one for its name. Click it to open its drawer beside the video, and again to close it. Opening another closes the one that’s open.' : 'icon at the right edge. Click it to open its drawer beside the video, and again to close it.'}${mode === 'write' ? ' Comments holds notes on blocks and times, saved with the project.' : ''}`,
   },
   {
     target: '#bookmarksBtn',
@@ -107,8 +109,8 @@ export const STEPS = [
   },
   {
     target: '#aiBtn',
-    title: 'AI help, if you want it',
-    text: () => 'Connect an AI provider in Settings to ask about a scene or the script, have it suggest changes, or draft a block from its frames. Draft the script fills every free gap with a draft, tagged until you check it. Review the script comments on blocks a reviewer might send back. For programmes you mustn’t share, Ollama runs on your own computer instead. It’s off until you connect one.',
+    title: 'AI help',
+    text: () => 'Ask about a scene or the script, have it suggest changes, or draft a block from its frames. Draft the script fills every free gap with a draft, tagged until you check it. Review the script comments on blocks a reviewer might send back. For programmes you mustn’t share, Ollama runs on your own computer instead. Change the provider in Settings, or forget it there to put AI help away.',
   },
   {
     target: 'nav [data-act="settings"]',
@@ -160,7 +162,7 @@ function place() {
   const s = steps[k];
   const hole = $('tourHole'), card = $('tourCard');
   $('tourTitle').textContent = typeof s.title === 'function' ? s.title(mode) : s.title;
-  $('tourText').textContent = s.text(mode, { setupNext: !!state.then });
+  $('tourText').textContent = s.text(mode, { setupNext: !!state.then, ai: document.body.classList.contains('ai-on') });
   $('tourText').scrollTop = 0;
   $('tourStep').textContent = state.single ? '' : `${k + 1} of ${steps.length}`;
   $('tourSkip').hidden = !!state.single;

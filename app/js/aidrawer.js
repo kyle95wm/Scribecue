@@ -54,6 +54,10 @@ export const openaiKey = () => keys().openai || '';
 
 const ready = () => !!ai.provider && !!ai.models[ai.provider] && (PROVIDERS[ai.provider]?.local || !!keys()[ai.provider]);
 
+// Whether they've chosen a provider, so want AI help: it isn't offered before then, or after
+// Forget. Someone whose key wasn't remembered still sees it, to connect again.
+const wanted = () => !!ai.provider;
+
 let hooks = {
   cues: () => [], selIndex: () => -1, playhead: () => 0, video: () => null, apply: () => {}, speaks: () => false, toast: () => {}, writing: () => true,
   notes: () => '', setNotes: () => {}, characters: () => [], setCharacters: () => {}, pause: () => {},
@@ -634,7 +638,7 @@ function renderScenes() {
 // only scene `only`, replacing it. Runs as a job under the header.
 async function summariseScenes(from = 0, to = Infinity, only = null) {
   if (!hooks.writing()) return hooks.toast('Drafting descriptions is part of Write mode');
-  if (!ready()) { toggleAi(true); openAiSettings(); return; }
+  if (!ready()) return notConnected();
   if (unreachable()) return hooks.toast(`You’re offline, so ${PROVIDERS[ai.provider].name} can’t be reached`);
   if (!hooks.video()) return hooks.toast('Open the video first');
   const project = hooks.identity();
@@ -724,7 +728,7 @@ function renderScriptDlg() {
 }
 export function openDraftScript() {
   if (!hooks.writing()) return hooks.toast('Drafting descriptions is part of Write mode');
-  if (!ready()) { toggleAi(true); openAiSettings(); return; }
+  if (!ready()) return notConnected();
   if (hooks.freeGaps() == null) return hooks.toast(hooks.noLane);
   if (hooks.jobBusy()) return hooks.toast('Another job is running. Wait for it to finish, or press Stop at the top');
   if (unreachable()) return hooks.toast(`You’re offline, so ${PROVIDERS[ai.provider].name} can’t be reached`);
@@ -818,7 +822,7 @@ function renderReviewDlg() {
 }
 export function openReviewScript() {
   if (!hooks.writing()) return hooks.toast('Reviewing the script with AI is part of Write mode');
-  if (!ready()) { toggleAi(true); openAiSettings(); return; }
+  if (!ready()) return notConnected();
   if (hooks.jobBusy()) return hooks.toast('Another job is running. Wait for it to finish, or press Stop at the top');
   if (unreachable()) return hooks.toast(`You’re offline, so ${PROVIDERS[ai.provider].name} can’t be reached`);
   if (!hooks.cues().some((c) => c.text.trim())) return hooks.toast('There’s nothing to review yet: write some blocks first');
@@ -860,8 +864,16 @@ function renderSetup() {
     : `When you send a message or draft a block, the nearby blocks and frames from the video go to ${P.name}, under its terms. Don't use an online provider for programmes you mustn't share; Ollama keeps everything on this computer.`;
   $('aiForget').hidden = !keys()[p] && !(P.local && ai.provider === p);
 }
+// Until it's wanted, AI help is only offered in Settings: its icon and shortcuts are hidden
+// (.ai-only), and its keys only say how to turn it on.
+function notConnected() {
+  if (wanted()) { toggleAi(true); openAiSettings(); return; }
+  hooks.toast('AI help is off. Click to connect a provider in Settings', openAiSettings);
+}
 function renderWho() {
   renderOffline();
+  document.body.classList.toggle('ai-on', wanted());
+  if (!wanted() && !$('aiDrawer').hidden) { $('aiDrawer').hidden = true; $('aiBtn').setAttribute('aria-pressed', 'false'); }
   $('aiWho').textContent = ready() ? `${PROVIDERS[ai.provider].name} · ${ai.models[ai.provider]}` : 'not connected';
 }
 // The provider's settings are in Settings, under AI help, with the TMDB key.
@@ -904,12 +916,14 @@ async function connect() {
   if (PROVIDERS[p].local) ai.base = $('aiBase').value.trim() || PROVIDERS.ollama.base;
   else setKey(p, $('aiKey').value.trim());
   if ($('aiModel').value) ai.models[p] = $('aiModel').value;
+  save();
+  if (!PROVIDERS[p].local && !keys()[p]) { renderWho(); $('aiSetupStatus').textContent = 'Paste a key first.'; return; }
   ai.provider = p;
   save();
-  if (!PROVIDERS[p].local && !keys()[p]) return ($('aiSetupStatus').textContent = 'Paste a key first.');
-  if (await loadModels(p)) {
-    renderWho();
-    $('aiSetupStatus').textContent = `Connected to ${PROVIDERS[p].name}, using ${ai.models[p]}.`;
+  const loaded = await loadModels(p);
+  renderWho();
+  if (loaded) {
+    $('aiSetupStatus').textContent = `Connected to ${PROVIDERS[p].name}, using ${ai.models[p]}.${$('aiBtn').getClientRects().length ? ' Open AI help from its icon at the right edge.' : ''}`;
     note(`Connected to ${PROVIDERS[p].name}, using ${ai.models[p]}.`);
   }
 }
@@ -947,8 +961,8 @@ async function finishSignIn() {
 
 // ---- questions from other parts of the app
 
-// Whether AI help can be asked, and who would be asked.
-export const aiStatus = () => ({ ready: ready(), offline: unreachable(), name: PROVIDERS[ai.provider]?.name || '', local: !!PROVIDERS[ai.provider]?.local });
+// Whether AI help is wanted, whether it can be asked, and who would be asked.
+export const aiStatus = () => ({ wanted: wanted(), ready: ready(), offline: unreachable(), name: PROVIDERS[ai.provider]?.name || '', local: !!PROVIDERS[ai.provider]?.local });
 // One question on its own, outside the chat. Returns the reply's text.
 export async function askAi(system, text, signal) {
   const provider = ai.provider;
@@ -1106,6 +1120,7 @@ async function pickPicture(who = '') {
   return r ? { data: r.data, at: r.at } : null;
 }
 export async function addCharacter() {
+  if (!wanted()) return notConnected();
   if (cleanCharacters(hooks.characters()).length >= MAX_CHARACTERS) return hooks.toast(`That's the most characters a project can have (${MAX_CHARACTERS}). Remove some first`);
   const p = await pickPicture();
   if (!p) return;
@@ -1131,6 +1146,7 @@ async function addPicture(id) {
 // ---- drawer
 
 export function toggleAi(open = $('aiDrawer').hidden, focus = true) {
+  if (open && !wanted()) return notConnected();
   if (open && !document.getElementById('commentsDrawer').hidden) document.getElementById('commentsClose').click();
   if (open && document.getElementById('bookmarksDrawer')?.hidden === false) document.getElementById('bookmarksClose').click();
   $('aiDrawer').hidden = !open;
@@ -1266,7 +1282,7 @@ export function initAi(h) {
     if (e.key !== `${KEY}.signedIn`) return;
     Object.assign(ai, load(localStorage, KEY));
     renderSetup(); renderWho();
-    loadModels('openrouter').then((ok) => ok && note(`Signed in to OpenRouter. Using ${ai.models.openrouter}; change it in Settings.`));
+    loadModels('openrouter').then((ok) => { renderWho(); if (ok) note(`Signed in to OpenRouter. Using ${ai.models.openrouter}; change it in Settings.`); });
   });
   renderWho();
   aiNotesChanged();

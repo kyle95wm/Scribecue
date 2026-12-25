@@ -880,8 +880,8 @@ If the video is slow to start or to jump, or stutters:
   the list back.
 - **Resize the timeline:** drag the bar above it. Double-click it for the usual height.
 - **Video on the left:** set **Video side** to **Left**, under **Appearance** in Settings.
-- **Side panels:** Comments, Bookmarks and AI help open from the icons at the right edge.
-  Click one again to close it.
+- **Side panels:** Comments and Bookmarks open from the icons at the right edge, and so does
+  [AI help](AI.md) once it's connected. Click one again to close it.
 - **Hide the text over the video:** press `Shift+C`, or click the last player control. Exports
   aren't affected.
 - **Window size:** Scribecue needs at least 720 × 500 px inside the browser. To make room, zoom

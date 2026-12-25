@@ -308,7 +308,7 @@
       <button data-act="bookmarks" id="bookmarksBtn" class="bm-mode" aria-label="Bookmarks" aria-pressed="false" aria-controls="bookmarksDrawer" data-tip="Bookmarks (⌥⇧B)">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3h9v14.5L10 14l-4.5 3.5z"/></svg>
       </button>
-      <button data-act="ai" id="aiBtn" aria-label="AI help" aria-pressed="false" aria-controls="aiDrawer" data-tip="AI help (⌥⇧A)">
+      <button data-act="ai" id="aiBtn" class="ai-only" aria-label="AI help" aria-pressed="false" aria-controls="aiDrawer" data-tip="AI help (⌥⇧A)">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z"/><path d="M15 12.5c.3 1.6.9 2.2 2.5 2.5-1.6.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5z"/></svg>
       </button>
     </div>
@@ -2243,12 +2243,12 @@ docker compose up -d --build</code></pre>
             <dt data-keys="soundsLike"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Sounds like: how words in this block are said</dd>
             <dt data-keys="findDialogue"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>L</kbd></dt><dd>Find the dialogue with speech to text</dd>
             <dt data-keys="openSubtitles"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>O</kbd></dt><dd>Subtitles from OpenSubtitles</dd>
-            <dt data-keys="aiHelp"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd></dt><dd>AI help: chat and draft descriptions</dd>
-            <dt data-keys="aiScript"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>I</kbd></dt><dd>Draft the script with AI</dd>
-            <dt data-keys="aiReview"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Q</kbd></dt><dd>Review the script with AI</dd>
-            <dt data-keys="aiCharacter"><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Add a character for AI help</dd>
-            <dt data-keys="aiBack aiNext"><kbd>⇧</kbd><kbd>I</kbd> <kbd>I</kbd></dt><dd>Previous / next AI draft to check</dd>
-            <dt data-keys="aiAccept"><kbd>Y</kbd></dt><dd>Accept the AI draft</dd>
+            <dt data-keys="aiHelp" class="ai-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd></dt><dd class="ai-only">AI help: chat and draft descriptions</dd>
+            <dt data-keys="aiScript" class="ai-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>I</kbd></dt><dd class="ai-only">Draft the script with AI</dd>
+            <dt data-keys="aiReview" class="ai-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Q</kbd></dt><dd class="ai-only">Review the script with AI</dd>
+            <dt data-keys="aiCharacter" class="ai-only"><kbd>⇧</kbd><kbd>P</kbd></dt><dd class="ai-only">Add a character for AI help</dd>
+            <dt data-keys="aiBack aiNext" class="ai-only"><kbd>⇧</kbd><kbd>I</kbd> <kbd>I</kbd></dt><dd class="ai-only">Previous / next AI draft to check</dd>
+            <dt data-keys="aiAccept" class="ai-only"><kbd>Y</kbd></dt><dd class="ai-only">Accept the AI draft</dd>
             <dt data-keys="comments" class="write-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>C</kbd></dt><dd class="write-only">Comments at the playhead</dd>
             <dt data-keys="ttsPanel"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>V</kbd></dt><dd>Settings: voice, speed, online voices, update all timings</dd>
           </dl>
