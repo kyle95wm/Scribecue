@@ -4,6 +4,7 @@
 // key. Everything here can be tested without a browser; the job itself is in app.js.
 import { heardSpeech } from './aiscript.js';
 import { cleanText } from './stt.js';
+import { ONLINE_URL, costOf, keyHeaders } from './sttonline.js';
 
 export const LABEL = 'Speech to text';
 // A part's length: on this computer, short enough for Stop and progress to keep up; online,
@@ -36,7 +37,6 @@ export const WORD_SAY = 0.6;
 // hour in December 2026. The dearest is the one quoted.
 export const ONLINE_CENTS_A_MINUTE = 11.1 / 60;
 export const ONLINE_MODEL = 'openai/whisper-large-v3';
-export const ONLINE_URL = 'https://openrouter.ai/api/v1/audio/transcriptions';
 
 // The parts from `from` to the end: { start, end } is what the part decides, and
 // { clipFrom, clipTo } the audio it hears.
@@ -133,12 +133,7 @@ export const keepIn = (lines, part) => lines.filter((l) => {
 });
 
 // The most OpenRouter should cost for `secs` of audio, in words.
-export function onlineCost(secs) {
-  const cents = (secs / 60) * ONLINE_CENTS_A_MINUTE;
-  if (cents < 1) return 'less than a cent';
-  if (cents < 100) return `up to about ${Math.round(cents)} cent${Math.round(cents) === 1 ? '' : 's'}`;
-  return `up to about $${(cents / 100).toFixed(2)}`;
-}
+export const onlineCost = (secs) => costOf(secs, ONLINE_CENTS_A_MINUTE);
 
 // Minutes and seconds as people read them: "1 h 05 min", "12 min", "40 s".
 export function span(secs) {
@@ -162,7 +157,7 @@ export function onlineRequest(wav, key) {
   body.append('response_format', 'verbose_json');
   body.append('timestamp_granularities[]', 'word');
   body.append('timestamp_granularities[]', 'segment');
-  return { url: ONLINE_URL, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'X-Title': 'Scribecue' }, body } };
+  return { url: ONLINE_URL, init: { method: 'POST', headers: keyHeaders(key), body } };
 }
 
 // Its reply as { segments, words }. Words with no times can't go in the lane, and leaving

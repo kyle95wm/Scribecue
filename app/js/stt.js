@@ -1,13 +1,16 @@
 // Speech to text, for Transcribe mode: Whisper listens to the audio of each block you mark
 // and fills in what the narrator says, ready to check. The timing stays yours.
 //
-// It runs on this computer either way: the web version downloads Whisper into the browser
+// It runs on this computer: the web version downloads Whisper into the browser
 // (whisper-worker.js), and the Docker version uses the optional Whisper container, under
-// /stt/ on Scribecue's own server. Nothing is sent anywhere else.
+// /stt/ on Scribecue's own server. Only marked blocks can go anywhere else, and only for
+// someone who chooses OpenRouter and gives their own key (sttonline.js). Everything else that
+// listens, such as checking takes, stays on this computer.
 import { HOSTED } from './config.js';
 import { browserName, knownIssues } from './browser.js';
 import { britishSpelling, britishFor } from './spelling.js';
 import { openSettings } from './settings.js';
+import { BLOCK_CENTS_A_MINUTE, askOnline, blockRequest, costOf } from './sttonline.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'scribecue.stt';
@@ -15,18 +18,23 @@ export const RATE = 16000; // what Whisper takes
 
 export const stt = {
   on: false, // fill in blocks as they're marked
+  source: 'local', // what types marked blocks: 'local', or 'online' for OpenRouter
   engine: null, // 'web' | 'server' | null when there's none
-  ready: false, // can transcribe now
+  ready: false, // Whisper on this computer can transcribe now
   offered: null, // web: { model, bytes } the site offers
   model: '', // server: the container's model
   downloading: null, // web: { loaded, total }
-  batch: null, // { done, total, stop } while transcribing every empty block
+  batch: null, // { done, total, stop, abort } while transcribing every empty block
 };
 try {
   const o = JSON.parse(localStorage.getItem(KEY)) || {};
   stt.on = !!o.on;
+  if (o.source === 'online') stt.source = 'online';
 } catch { /* ignore */ }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: stt.on })); } catch { /* ignore */ } };
+const online = () => stt.source === 'online';
+// Whether marked blocks can be typed now, wherever that's done.
+export const canFill = () => (online() ? !!hooks.key() : stt.ready);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: stt.on, ...(online() ? { source: 'online' } : {}) })); } catch { /* ignore */ } };
 // Whisper writes American spelling; this is what goes in the block, in the English chosen
 // in Settings, under Editing.
 const spelled = (text) => (britishFor(hooks.language()) ? britishSpelling(text) : text);
@@ -113,7 +121,16 @@ export function silent(samples) {
   return !samples.length || Math.sqrt(sum / samples.length) < 0.003;
 }
 
-// The text Whisper hears in some audio (16 kHz mono).
+// The text heard in a marked block's audio, on this computer or OpenRouter, as chosen.
+// names: how the project spells its names, which only OpenRouter's model can use.
+export async function transcribeMarked(samples, { names = [], signal } = {}) {
+  if (!online()) return transcribe(samples);
+  if (silent(samples)) return '';
+  const j = await askOnline(blockRequest(toWav(samples), hooks.key(), names), { signal, where: 'Settings, under Transcribing' });
+  return spelled(cleanText(j.text));
+}
+
+// The text Whisper hears in some audio (16 kHz mono), on this computer.
 export async function transcribe(samples) {
   if (silent(samples)) return '';
   if (stt.engine === 'web') return spelled(cleanText(await ask('transcribe', { audio: samples }, [samples.buffer])));
@@ -137,8 +154,10 @@ export { spelled };
 
 // Loads the model ahead of the first block, which would otherwise wait for it.
 export function warmStt() {
-  if (stt.engine === 'web' && stt.ready) ask('warm').catch(() => {});
+  if (!online() && stt.engine === 'web' && stt.ready) ask('warm').catch(() => {});
 }
+
+const warmIfOn = () => { if (stt.on && hooks.transcribing()) warmStt(); };
 
 async function download() {
   stt.downloading = { loaded: 0, total: stt.offered?.bytes || 0 };
@@ -146,9 +165,8 @@ async function download() {
   navigator.storage?.persist?.().catch(() => {}); // keep it when space runs low
   try {
     await ask('download');
-    stt.on = true;
-    save();
-    hooks.toast(hooks.recording() ? 'Whisper downloaded. Choose Check the words… under Takes' : 'Whisper downloaded. Blocks you mark with H now fill in by themselves');
+    if (!online()) { stt.on = true; save(); }
+    hooks.toast(online() ? 'Whisper downloaded' : hooks.recording() ? 'Whisper downloaded. Choose Check the words… under Takes' : 'Whisper downloaded. Blocks you mark with H now fill in by themselves');
   } catch (e) {
     hooks.toast(`Whisper didn’t download: ${e.message}`);
   }
@@ -170,36 +188,53 @@ async function transcribeAll() {
   if (stt.batch) return;
   const todo = emptyBlocks(hooks.cues());
   if (!todo.length) return hooks.toast('Every block has text already');
-  stt.batch = { done: 0, total: todo.length, filled: 0, stop: false };
+  stt.batch = { done: 0, total: todo.length, filled: 0, stop: false, abort: new AbortController() };
   render();
   hooks.beforeBatch();
   try {
     for (const c of todo) {
       if (stt.batch.stop) break;
-      if (await hooks.fill(c)) stt.batch.filled++;
+      if (await hooks.fill(c, stt.batch.abort.signal)) stt.batch.filled++;
       stt.batch.done++;
       render();
     }
-    const { filled, done, total } = stt.batch;
-    hooks.toast(`${stt.batch.stop ? `Stopped after ${done} of ${total}. ` : ''}Filled in ${filled} block${filled === 1 ? '' : 's'}. Check them as you go; ⌘Z undoes it`);
+    finished();
   } catch (e) {
-    hooks.toast(`Transcribing stopped: ${e.message}`);
+    if (e.name === 'AbortError') finished();
+    else hooks.toast(`Transcribing stopped: ${e.message}`);
   } finally {
     stt.batch = null;
     render();
   }
 }
+function finished() {
+  const { filled, done, total } = stt.batch;
+  hooks.toast(`${stt.batch.stop ? `Stopped after ${done} of ${total}. ` : ''}Filled in ${filled} block${filled === 1 ? '' : 's'}. Check them as you go; ⌘Z undoes it`);
+}
 
 // ---------------------------------------------------------------- the panel
 
 const mb = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+// What it costs to fill these in: each block's length, with the little either side.
+const costFor = (cues) => costOf(cues.reduce((n, c) => n + c.end - c.start + 0.4, 0), BLOCK_CENTS_A_MINUTE);
 function render() {
   if (!$('sttDlg')?.open) return;
-  const usable = !!stt.engine;
+  const away = online();
+  $('sttLocal').setAttribute('aria-pressed', String(!away));
+  $('sttOnline').setAttribute('aria-pressed', String(away));
+  for (const b of [$('sttLocal'), $('sttOnline')]) b.disabled = !!stt.batch;
+  $('sttSourceNote').textContent = away
+    ? `The audio of each block you mark goes to OpenRouter, and on to OpenAI, with the project’s names so they’re spelled right. An hour of narration costs about 27 cents.${hooks.key() ? '' : ' It needs your own OpenRouter key.'}`
+    : 'Whisper runs on your computer, so the audio never leaves it.';
+  $('sttKeyRow').hidden = !away;
+  $('sttElse').hidden = $('sttElseNote').hidden = !away;
+  // Setting up Whisper comes before filling in blocks, unless they don't need it for that.
+  const here = $('sttHere'), fill = $('sttFill');
+  if (away !== !!(fill.compareDocumentPosition(here) & Node.DOCUMENT_POSITION_FOLLOWING)) fill[away ? 'after' : 'before'](here);
   $('sttOn').checked = stt.on;
-  $('sttOn').disabled = !stt.ready;
+  $('sttOn').disabled = !canFill();
   const name = browserName(navigator.userAgent, navigator.userAgentData?.brands || []);
-  $('sttBrowser').hidden = !knownIssues(name).some((t) => t.startsWith('speech to text'));
+  $('sttBrowser').hidden = away || !knownIssues(name).some((t) => t.startsWith('speech to text'));
   $('sttBrowser').textContent = `In ${name}, the video’s sound can stutter or stop while blocks are transcribed. Speech to text works best in Chrome or Edge.`;
   $('sttWeb').hidden = !HOSTED;
   $('sttServer').hidden = HOSTED;
@@ -216,35 +251,46 @@ function render() {
     $('sttServerStatus').textContent = stt.ready
       ? `The Whisper container is running, with the ${stt.model} model.`
       : 'The Whisper container isn’t running. To add it, put whisper in COMPOSE_PROFILES in your .env file and run docker compose up -d --build (see INSTALL.md).';
-    $('sttServerStatus').classList.toggle('warnbox', !stt.ready);
+    $('sttServerStatus').classList.toggle('warnbox', !stt.ready && !away);
   }
   const b = stt.batch;
-  $('sttAll').disabled = !stt.ready || !!b;
+  $('sttAll').disabled = !canFill() || !!b;
   $('sttAllStop').hidden = !b;
   $('sttAllBar').hidden = !b;
   if (b) $('sttAllBar').value = b.total ? b.done / b.total : 0;
-  $('sttAllStatus').textContent = b ? `${b.done} of ${b.total}` : usable && stt.ready ? `${emptyBlocks(hooks.cues()).length} empty` : '';
+  const empty = b || !canFill() ? [] : emptyBlocks(hooks.cues());
+  $('sttAllStatus').textContent = b ? `${b.done} of ${b.total}` : canFill() ? `${empty.length} empty${away && empty.length ? `, ${costFor(empty)}` : ''}` : '';
 }
 
 export function openStt() {
   // Always, even when it's open: search results may be showing instead.
   $('sttDlg').showModal();
+  $('sttKey').value = hooks.key();
   render();
   checkStt();
 }
 
-let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, recording: () => false, language: () => 'en-us' };
+let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, recording: () => false, language: () => 'en-us', key: () => '', setKey: () => {}, keyUrl: '' };
 export function initStt(h) {
   hooks = { ...hooks, ...h };
   const d = $('sttDlg');
   $('sttClose').addEventListener('click', () => d.close());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.addEventListener('keydown', (e) => { if (d.open) e.stopPropagation(); }, true); // keep the editor's keys from firing behind it
-  $('sttOn').addEventListener('change', () => { stt.on = $('sttOn').checked; save(); hooks.changed(); if (stt.on) warmStt(); });
+  $('sttOn').addEventListener('change', () => { stt.on = $('sttOn').checked; save(); hooks.changed(); warmIfOn(); });
+  const pick = (source) => {
+    stt.source = source;
+    save(); render(); hooks.changed(); warmIfOn();
+    if (online() && !hooks.key()) $('sttKey').focus();
+  };
+  $('sttLocal').addEventListener('click', () => pick('local'));
+  $('sttOnline').addEventListener('click', () => pick('online'));
+  $('sttKeyGet').href = hooks.keyUrl;
+  $('sttKey').addEventListener('input', () => { hooks.setKey($('sttKey').value.trim()); render(); hooks.changed(); });
   $('sttSpellingLink').addEventListener('click', () => { openSettings('editing'); $('setCheckLang').focus(); });
   $('sttGet').addEventListener('click', download);
   $('sttRemove').addEventListener('click', remove);
   $('sttAll').addEventListener('click', transcribeAll);
-  $('sttAllStop').addEventListener('click', () => { if (stt.batch) stt.batch.stop = true; });
-  checkStt().then((ok) => { if (ok && stt.on && hooks.transcribing()) warmStt(); hooks.changed(); });
+  $('sttAllStop').addEventListener('click', () => { if (stt.batch) { stt.batch.stop = true; stt.batch.abort.abort(); } });
+  checkStt().then(() => { warmIfOn(); hooks.changed(); });
 }

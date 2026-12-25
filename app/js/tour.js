@@ -117,7 +117,7 @@ export const STEPS = [
     title: 'Settings',
     text: (mode) => mode === 'qc' ? 'Click QC under the video to check voice availability and choose what you hear. Packaged readings need no key. Piper blocks are read on your computer. A substitute TTS preview is approximate and must be chosen explicitly.' : `Everything you set up is in Settings (${keyFor('settings')}). ${mode === 'write'
       ? 'Start with Text to speech: turn it on to hear your blocks read aloud, and check each one fits before the next line of dialogue. With a Piper voice, lengths are exact and you can export a description track.'
-      : `Start with Transcribing: Whisper can type each line for you. When you let go of ${keyFor('hold')}, it listens to the block and fills in what the narrator said, ready to check. It runs on your computer.`} AI help, your shortcuts, storage and how Scribecue looks are there too, and so are setup and this tour. Search at the top finds any setting.`,
+      : `Start with Transcribing: Whisper can type each line for you. When you let go of ${keyFor('hold')}, it listens to the block and fills in what the narrator said, ready to check. It runs on your computer, unless you choose OpenRouter there.`} AI help, your shortcuts, storage and how Scribecue looks are there too, and so are setup and this tour. Search at the top finds any setting.`,
   },
   {
     target: '#takesBtn',
@@ -135,7 +135,7 @@ export const STEPS = [
   },
   {
     title: 'Your work stays yours',
-    text: () => `Your video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first. Takes you record go to your own Google Drive only if you turn that on. Your work is kept in this browser and in the project files you save. ${HOSTED ? 'Only the app itself is downloaded, from Scribecue’s site. ' : ''}Scribecue only contacts anything else when you turn it on: online voices, AI help, sharing${HOSTED ? '' : ' or update checks'}. A shared project is encrypted on your computer first, so the sharing service can’t read it.`,
+    text: () => `Your video and audio are opened straight from your computer, and only uploaded if you send one with a shared project or a recording file, encrypted first. Takes you record go to your own Google Drive only if you turn that on. Your work is kept in this browser and in the project files you save. ${HOSTED ? 'Only the app itself is downloaded, from Scribecue’s site. ' : ''}Scribecue only contacts anything else when you turn it on: online voices, AI help, speech to text with OpenRouter, sharing${HOSTED ? '' : ' or update checks'}. A shared project is encrypted on your computer first, so the sharing service can’t read it.`,
   },
   {
     target: 'nav [data-act="help"]',

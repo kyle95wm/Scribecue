@@ -18,7 +18,8 @@ import { CHOICES, DEFAULTS, shownAppearance, loadAppearance, saveAppearance, app
 import { initFloat, loadKind, saveKind, canOwnWindow } from './floatvideo.js';
 import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDraftScript, openReviewScript, storedKey, storeKey, generalNotes, aiConnected, writeRecap } from './aidrawer.js';
 import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard } from './heardlane.js';
-import { failure, PROVIDERS } from './ai.js';
+import { PROVIDERS } from './ai.js';
+import { askOnline, namesFor } from './sttonline.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
 import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialog.js';
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
@@ -84,7 +85,7 @@ import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrows
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
 import { waveKey, loadWave, saveWave, loadSound, saveSound } from './wavestore.js';
 import { buildDialogue, spansOf, gapsOf, gapFrom, freeGaps, placeInGap, speechIn, MIN_CLASH, bestTrack, drawDialogue, dialogueKey, loadDialogue, saveDialogue, cleanLaneEdits, editLines, retimeLine, lineAt, MIN_LINE, MAX_TEXT } from './dialogue.js';
-import { stt, initStt, openStt, transcribe, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
+import { stt, initStt, openStt, canFill, transcribe, transcribeMarked, transcribeTimed, checkStt, toWav, spelled, warmStt, RATE as STT_RATE } from './stt.js';
 import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { everyWords, changeEvery, editEvery, cleanEvery, everyIn, blockSay, usedSay, initEvery } from './saywords.js';
 import { startTips } from './tooltip.js';
@@ -4374,7 +4375,8 @@ const IND_TIPS = {
   qc: 'QC review: choose original readings, programme sound or an approximate TTS preview, or compare a returned review',
   zoneMark: 'Making a no-go zone: it ends at the playhead. Click or press ⌥↵ to end it there; Esc drops it',
   recNewer: 'A new version of the recording file is ready, with its pickups. Click to update. Takes carry over',
-  stt: 'Speech to text is on: Whisper types what the narrator says in each block you mark. Click for its settings, or to transcribe empty blocks (⌥⇧H)',
+  stt: 'Speech to text is on: it types what the narrator says in each block you mark. Click for its settings, or to transcribe empty blocks (⌥⇧H)',
+  sttOnline: 'Speech to text is on, with OpenRouter: the audio of each block you mark is sent there to be typed. Click for its settings, or to transcribe empty blocks (⌥⇧H)',
 };
 function updateInd() {
   const items = [
@@ -4389,7 +4391,7 @@ function updateInd() {
     ...(zoneMark ? [['zoneMark', `NO-GO FROM ${tc(zoneMark.t0)}`, true]] : []),
     ...(S.lead && S.mode !== 'record' ? [['lead', `LEAD ${S.lead} s`, true]] : []),
     ...(returning() ? [['returnToStart', 'RETURN', true]] : []),
-    ...(S.mode === 'transcribe' && stt.on && stt.ready ? [['stt', 'STT', true]] : []),
+    ...(S.mode === 'transcribe' && stt.on && canFill() ? [stt.source === 'online' ? ['sttOnline', 'STT ONLINE', true] : ['stt', 'STT', true]] : []),
     ...(S.mode === 'record' ? [['takes', 'TAKES', !!recorder?.hearing], ['cues', 'CUES', !!recorder?.cues]] : []),
     ...(S.mode === 'record' && recNewer ? [['recNewer', 'NEW VERSION', true]] : []),
     // On in this browser: a toggle for this project, like FOLLOW. Settings turn it on or off
@@ -4651,7 +4653,7 @@ ind.addEventListener('click', (e) => {
   if (k === 'speed') setRate(1);
   // The settings' labels open their section of Settings.
   else if (k === 'zoneMark') { if (zoneMark) endZoneMark(); }
-  else if (k === 'offset' || k === 'stt') showMarking();
+  else if (k === 'offset' || k === 'stt' || k === 'sttOnline') showMarking();
   else if (k === 'tts') toggleProjectTts();
   else if (k === 'qc') openQcPlayback();
   else if (k === 'extended') { if (qc()) openQcPlayback(); else openTts(); }
@@ -6280,7 +6282,8 @@ function holdEnd() {
   select(c.id, { seek: false });
   S.resumeAfterEdit = true;
   editText();
-  if (stt.on && stt.ready) liveTranscribe(c);
+  if (stt.on && canFill()) liveTranscribe(c);
+  else if (stt.on && stt.source === 'online') toast(`Block #${idx(c.id) + 1} marked — type it. Speech to text needs your OpenRouter key, in Settings (⌥⇧H)`);
   else toast(`Block #${idx(c.id) + 1} marked — type it, then ↵ or Esc to carry on`);
 }
 
@@ -6347,9 +6350,9 @@ function blockAudio(c) {
 
 // Transcribes a block and fills in its text. Unless `replace`, a block that has been given
 // text meanwhile is left alone. `undo`: make it an undo step of its own.
-async function transcribeBlock(c, { replace = false, undo = true } = {}) {
+async function transcribeBlock(c, { replace = false, undo = true, signal } = {}) {
   if (qc()) return toast('The script and timings are fixed in QC mode');
-  const text = await transcribe(await blockAudio(c));
+  const text = await transcribeMarked(await blockAudio(c), { names: namesFor(S.characters, S.words), signal });
   const cur = S.cues[idx(c.id)];
   if (qc() || !text || !cur || (!replace && plain(cur.text).trim())) return false;
   if (edit?.id === cur.id && document.activeElement === edText) {
@@ -6373,7 +6376,7 @@ function liveTranscribe(c) {
   edText.placeholder = 'Transcribing… or type it yourself';
   toast(`Block #${n} marked — transcribing it`);
   transcribeBlock(c).then(
-    (ok) => toast(ok ? `Block #${n} transcribed — check it, then ↵ or Esc to carry on` : `Block #${n}: Whisper didn’t hear any words`),
+    (ok) => toast(ok ? `Block #${n} transcribed — check it, then ↵ or Esc to carry on` : `Block #${n}: no words heard`),
     (e) => toast(`Couldn’t transcribe block #${n}: ${e.message}`),
   ).finally(() => { if (!--transcribing) edText.placeholder = editorHint; });
 }
@@ -6382,11 +6385,11 @@ function liveTranscribe(c) {
 async function transcribeSelected() {
   if (writing()) return modeOnly('Speech to text', 'transcribe');
   const c = needSel(); if (!c) return;
-  if (!stt.ready) { openStt(); return toast('Set up speech to text first'); }
+  if (!canFill()) { openStt(); return toast('Set up speech to text first'); }
   const n = selIdx() + 1;
   toast(`Transcribing block #${n}…`);
   try {
-    toast(await transcribeBlock(c, { replace: true }) ? `Block #${n} transcribed` : `Block #${n}: Whisper didn’t hear any words`);
+    toast(await transcribeBlock(c, { replace: true }) ? `Block #${n} transcribed` : `Block #${n}: no words heard`);
   } catch (e) { toast(`Couldn’t transcribe block #${n}: ${e.message}`); }
 }
 
@@ -6398,9 +6401,12 @@ initStt({
   transcribing: () => S.mode === 'transcribe',
   recording: () => S.mode === 'record',
   beforeBatch: () => pushUndo(),
-  fill: (c) => {
+  key: () => storedKey('openrouter'),
+  setKey: (k) => storeKey('openrouter', k),
+  keyUrl: PROVIDERS.openrouter.keyUrl,
+  fill: (c, signal) => {
     if (!S.videoFile) throw new Error('open the video or audio first');
-    return transcribeBlock(c, { undo: false });
+    return transcribeBlock(c, { undo: false, signal });
   },
 });
 
@@ -10411,21 +10417,8 @@ function setHeardEngine(e) {
   renderHeardDlg();
 }
 
-// Whisper on OpenRouter, for one part: tries again a few times when it's busy.
-async function heardOnline(samples, key, signal) {
-  const { url, init } = onlineRequest(toWav(samples), key);
-  for (let tries = 0; ; tries++) {
-    const r = await fetch(url, { ...init, signal });
-    if (r.ok) return onlineHeard(await r.json());
-    if ((r.status === 429 || r.status >= 500) && tries < 3) {
-      await new Promise((ok) => setTimeout(ok, 2000 * 2 ** tries));
-      if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
-      continue;
-    }
-    if (r.status === 401) throw new Error('OpenRouter didn’t accept the key. Check it in Find dialogue');
-    throw new Error((await failure('openrouter', r)).replace(/\.$/, ''));
-  }
-}
+// Whisper on OpenRouter, for one part.
+const heardOnline = async (samples, key, signal) => onlineHeard(await askOnline(onlineRequest(toWav(samples), key), { signal, where: 'Find dialogue' }));
 
 function findDialogue(again = false) {
   const file = S.videoFile, dur = duration(), engine = heardEngine, key = heardKey();
@@ -12181,8 +12174,8 @@ function projectOutline() {
     comments: S.comments.length + S.cues.reduce((n, c) => n + (c.comments?.length || 0), 0), bookmarks: S.bookmarks.length,
     voices,
     kokoro: HOSTED ? kokoroReport() : null,
-    stt: stt.engine === 'web' ? `Whisper in the browser${stt.ready ? '' : ', not ready'}`
-      : stt.engine === 'server' ? `Whisper in Docker${stt.model ? `, ${stt.model}` : ''}${stt.ready ? '' : ', not ready'}` : 'not set up',
+    stt: (stt.source === 'online' ? `OpenRouter for marked blocks${canFill() ? '' : ', no key'}; ` : '') + (stt.engine === 'web' ? `Whisper in the browser${stt.ready ? '' : ', not ready'}`
+      : stt.engine === 'server' ? `Whisper in Docker${stt.model ? `, ${stt.model}` : ''}${stt.ready ? '' : ', not ready'}` : 'not set up'),
     drive: !canDrive() ? 'not available here' : !driveOn() ? 'not connected' : inDrive() ? 'connected, this project is in Drive' : 'connected',
     sharing: !shared ? 'off' : `live link, ${{ owner: 'owner', edit: 'editor', review: 'reviewer', comment: 'comments only' }[role] || 'starting'}`,
   };

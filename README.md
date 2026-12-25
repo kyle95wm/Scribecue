@@ -85,7 +85,8 @@ The guides also open inside Scribecue: press `?` and click **Guides**.
   - the [sharing service](Guides/SHARING.md), once you share a project or open a shared one.
     It can't read what it passes on.
 - **Piper, Kokoro and speech to text run on your computer,** in your browser or in
-  containers with no internet access. Your audio stays on your computer, unless you choose OpenRouter to find dialogue.
+  containers with no internet access. Your audio stays on your computer, unless you choose OpenRouter
+  for transcribing or finding dialogue.
 - **The web version** is downloaded from GitHub Pages the first time and when it updates.
   To keep even that on your computer, [run it yourself](Guides/INSTALL.md).
 

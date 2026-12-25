@@ -1813,7 +1813,7 @@ docker compose up -d --build</code></pre>
     <h3>Needs a connection</h3>
     <ul class="small">
       <li>AI help with Claude, OpenAI, Gemini or OpenRouter. Ollama, on this computer, works offline.</li>
-      <li>Finding dialogue with OpenRouter. On this computer, it works offline.</li>
+      <li>Finding dialogue, or transcribing, with OpenRouter. On this computer, they work offline.</li>
       <li>Online and Google Cloud text to speech voices. Your computer's voices and Piper voices work offline, and so do lines a Google voice has already read.</li>
       <li class="hosted-only">New versions of Scribecue. Until you're back online, you keep the one you have.</li>
       <li class="hosted-only">Downloading Piper voices or Whisper, so get them before you go offline.</li>
@@ -1853,10 +1853,21 @@ docker compose up -d --build</code></pre>
 
   <dialog id="sttDlg" class="updbox" aria-labelledby="sttTitle">
     <h2 id="sttTitle">Speech to text</h2>
-    <p class="not-record">Whisper listens to each block you mark with <kbd>H</kbd> and types what the narrator says,
-      ready for you to check. You still time every line yourself. It runs on your computer, so the
-      audio never leaves it.</p>
+    <p class="not-record">Speech to text listens to each block you mark with <kbd>H</kbd> and types what the narrator says,
+      ready for you to check. You still time every line yourself.</p>
+    <div class="not-record">
+    <p class="updstatus"><span>Listen</span>
+      <button id="sttLocal" aria-pressed="true" data-tip="Whisper, on this computer">On this computer</button>
+      <button id="sttOnline" aria-pressed="false" data-tip="A bigger model that’s told your project’s names, on OpenRouter, with your own key">With OpenRouter</button></p>
+    <p id="sttSourceNote" class="small"></p>
+    <p id="sttKeyRow" class="updstatus" hidden><label for="sttKey" class="small">Your OpenRouter key</label>
+      <input id="sttKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…">
+      <a id="sttKeyGet" class="small" target="_blank" rel="noopener noreferrer">Get a key</a></p>
+    </div>
     <p class="record-only">Whisper turns speech into text. It runs on your computer, so the audio never leaves it.</p>
+    <div id="sttHere">
+    <h3 id="sttElse" hidden>Whisper on this computer</h3>
+    <p id="sttElseNote" class="small" hidden>Checking takes and listening for AI drafts still use it.</p>
     <p id="sttBrowser" class="warnbox" hidden></p>
     <section id="sttWeb" hidden>
       <p class="small">Whisper is a one-time download into your browser, and then it works offline
@@ -1869,19 +1880,20 @@ docker compose up -d --build</code></pre>
     <section id="sttServer" hidden>
       <p id="sttServerStatus" class="small"></p>
     </section>
+    </div>
     <p class="record-only">Whisper also checks the words in your takes: choose <strong>Check the words…</strong> under <strong>Takes</strong>.</p>
-    <div class="not-record">
+    <div id="sttFill" class="not-record">
     <label class="updopt"><input type="checkbox" id="sttOn"> Fill in blocks as I mark them</label>
     <p class="dim small">When you let go of <kbd>H</kbd>, the block's text appears after a moment.
-      If you start typing first, Whisper leaves the block to you.</p>
-    <p class="dim small">Whisper spells as chosen under <button id="sttSpellingLink" class="link">Spelling</button>, in Editing.</p>
+      If you start typing first, the block is left to you.</p>
+    <p class="dim small">It spells as chosen under <button id="sttSpellingLink" class="link">Spelling</button>, in Editing.</p>
     <h3>Transcribe empty blocks</h3>
     <p class="small">Fill in every block that has no text yet, such as blocks drawn on the timeline or
       marked with this off. <kbd><span class="mod"></span>Z</kbd> undoes it.</p>
     <p class="updstatus"><button id="sttAll">Transcribe empty blocks</button>
       <progress id="sttAllBar" class="jobbar" max="1" value="0" hidden aria-label="Transcribing blocks"></progress>
       <button id="sttAllStop" hidden>Stop</button> <span id="sttAllStatus" class="dim"></span></p>
-    <p class="dim small">Whisper understands English. It hears everything in a block, so dialogue or
+    <p class="dim small">It understands English. It hears everything in a block, so dialogue or
       lyrics under the narration can come out too: if your file has a description track on its own,
       choose it with <kbd>T</kbd>. Names are often misspelled, so check them.
       <a href="https://github.com/kyle95wm/Scribecue/blob/main/Guides/TRANSCRIBING.md" target="_blank" rel="noopener noreferrer">The transcribing guide</a>
@@ -2285,7 +2297,7 @@ docker compose up -d --build</code></pre>
             <dt data-keys="hold" class="write-only">Hold <kbd>H</kbd></dt><dd class="write-only">Time your own read of the selected block: let go to set its end. Hold again to carry on after a breath; <kbd>G</kbd> first to start over</dd>
             <dt data-keys="offset"><kbd>⇧</kbd><kbd>H</kbd></dt><dd>Change the reaction offset</dd>
             <dt data-keys="replayToggle"><kbd>⇧</kbd><kbd>L</kbd></dt><dd>Replay: back to a block's start after editing it, on / off</dd>
-            <dt data-keys="transcribeBlock" class="transcribe-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>T</kbd></dt><dd class="transcribe-only">Transcribe the selected block with Whisper</dd>
+            <dt data-keys="transcribeBlock" class="transcribe-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>T</kbd></dt><dd class="transcribe-only">Transcribe the selected block</dd>
             <dt data-keys="sttPanel" class="transcribe-only"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>H</kbd></dt><dd class="transcribe-only">Speech to text settings</dd>
             <dt data-keys="loopBlock"><kbd>L</kbd></dt><dd>Loop this block and play. ↵ to type, Esc when done ends the loop</dd>
             <dt data-keys="loopToggle followToggle"><kbd>O</kbd> <kbd>F</kbd></dt><dd>Loop (stays on) · follow playhead</dd>

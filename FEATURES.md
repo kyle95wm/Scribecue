@@ -55,6 +55,7 @@ See [Voices](Guides/VOICES.md).
 |---|---|---|
 | **Whisper** | ✓ `base.en`, a 166 MB download into the browser | `whisper` container, `small.en`, more accurate |
 | **Other Whisper models** | No | ✓ With `WHISPER_MODEL` |
+| **Typing marked blocks with OpenRouter**, told the project's names | ✓ With your own key | ✓ With your own key |
 
 See [The web version and Docker compared](Guides/TRANSCRIBING.md#the-web-version-and-docker-compared).
 

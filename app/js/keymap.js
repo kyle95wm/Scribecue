@@ -80,7 +80,7 @@ export const GROUPS = [
     ['replayToggle', 'Replay: back to a block’s start after editing it, on / off', ['Shift+KeyL']],
     ['trackNext', 'Next audio track', ['KeyT']],
     ['trackPrev', 'Previous audio track', ['Shift+KeyT']],
-    ['transcribeBlock', 'Transcribe the selected block with Whisper', ['Alt+Shift+KeyT']],
+    ['transcribeBlock', 'Transcribe the selected block', ['Alt+Shift+KeyT']],
     ['sttPanel', 'Speech to text settings', ['Alt+Shift+KeyH']],
   ]],
   ['Writing', [
