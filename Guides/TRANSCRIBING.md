@@ -164,8 +164,9 @@ extra, the narrator is speaking.
 1. Set up speech to text first, as above.
 2. In **Settings → Transcribing**, click **Transcribe the whole programme…**.
 3. Check the **Described mix** and **Original sound** are the right way round.
-4. Click **Transcribe**. Progress shows under the header, with **Stop**. You can keep working.
-5. Play through, and check every block.
+4. Choose **All of it**, or **From the playhead** to carry on from where you left off.
+5. Click **Transcribe**. Progress shows under the header, with **Stop**. You can keep working.
+6. Play through, and check every block.
 
 - **It checks the tracks match first.** If they don't, it says why and adds nothing. They need
   the same cut of the programme.

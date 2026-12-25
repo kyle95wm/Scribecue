@@ -202,9 +202,10 @@ export function linesOf(powers) {
 
 export const PART = 60; // s compared at a time
 export const EDGE = 2; // s heard either side of a part, so levels are right at its ends
-export const partsOf = (duration) => {
+// from: where to begin. It starts a little before, so a line under way there is found whole.
+export const partsOf = (duration, from = 0) => {
   const out = [];
-  for (let t = 0; t < duration - 0.05; t += PART) out.push({ start: t, end: Math.min(duration, t + PART), from: Math.max(0, t - EDGE), to: Math.min(duration, t + PART + EDGE) });
+  for (let t = Math.max(0, from - LONG); t < duration - 0.05; t += PART) out.push({ start: t, end: Math.min(duration, t + PART), from: Math.max(0, t - EDGE), to: Math.min(duration, t + PART + EDGE) });
   return out;
 };
 // The frames of a part that are its own, from what was compared.
@@ -237,6 +238,10 @@ export function verdict(tries) {
   if (clean < ENOUGH) return { ok: false, why: 'loose', lag, clean };
   return { ok: true, lag, clean };
 }
+
+// The lines found in parts that began at `start`, in the programme's time, without those over
+// by `from`.
+export const linesFrom = (lines, start, from = 0) => lines.map((l) => ({ start: l.start + start, end: l.end + start })).filter((l) => l.end > from + 0.1);
 
 // The blocks to add for these lines: a little room at each end, without touching each other
 // or the blocks already there.

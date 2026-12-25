@@ -1,6 +1,6 @@
 // Transcribing the whole programme, in headless, muted Chrome at a CPU slowdown, with a
 // stand-in for OpenRouter: tracks the wrong way round, the blocks it makes, one undo, Stop,
-// blocks that are there already, and a sound with no words.
+// blocks that are there already, a sound with no words, and from the playhead.
 // Usage: node scripts/whole-programme-smoke.mjs <devtools port> <site url> <film> <lines> [screenshot.png] [slowdown]
 //   film:  its first audio track the original, its second the described mix
 //   lines: how many lines the narrator has in it
@@ -105,7 +105,21 @@ try {
     await open(); await click('#wholeGo'); await sleep(300); await click('#jobStop');
     await wait(`/Stopped. Nothing was added/.test(document.getElementById('toast').textContent)`, 'stopping early');
     assert.equal((await rows()).length, 0);
+    // From the playhead: only what's after it.
+    const half = await js(`document.querySelector('video').duration/2`);
+    await js(`document.querySelector('video').currentTime=${half};true`); await sleep(800);
+    await open();
+    assert.match(await text('wholeFrom'), /^From the playhead, \d\d:/);
+    await click('#wholeFrom'); await shoot('from');
+    assert.equal(await js(`document.getElementById('wholeFrom').getAttribute('aria-pressed')`), 'true');
+    await click('#wholeGo');
+    await wait(`/Added \\d+ block/.test(document.getElementById('toast').textContent)`, 'the blocks after the playhead');
+    const secs2 = (r) => r.match(/(\d\d):(\d\d):(\d\d):(\d\d) – (\d\d):(\d\d):(\d\d):(\d\d)/).slice(5).reduce((n, v, i) => n + v * [3600, 60, 1, 0.04][i], 0);
+    const after = await rows();
+    assert.ok(after.length && after.length < lines && after.every((r) => secs2(r) > half), `${after.length} blocks after ${half} s`);
+    await undo(); assert.equal((await rows()).length, 0);
     // Playing while it compares.
+
     await open();
     await js(`{const v=document.querySelector('video');v.currentTime=60;v.play();}true`); await sleep(1500);
     const at = `(()=>{const v=document.querySelector('video'),q=v.getVideoPlaybackQuality();return[performance.now()/1000,v.currentTime,q.totalVideoFrames,q.droppedVideoFrames]})()`;
