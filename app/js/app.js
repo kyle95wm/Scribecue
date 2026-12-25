@@ -20,6 +20,7 @@ import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDra
 import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard } from './heardlane.js';
 import { PROVIDERS } from './ai.js';
 import { askOnline, namesFor } from './sttonline.js';
+import { partsOf as comparedParts, triesOf, verdict, linesOf, blocksFor } from './trackdiff.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
 import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialog.js';
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
@@ -4869,6 +4870,7 @@ let measuring = false;
 // wherever they were started, and in the text to speech settings too.
 const jobBox = $('jobBox'), jobBar = $('jobBar'), jobText = $('jobText');
 let jobActive = false;
+let wholeRun = null; // and of transcribing the whole programme
 let aiRun = null; // AbortController of the AI drafting the script, while it runs
 async function asJob(fn, name = 'A job') {
   if (jobActive) return toast('Another job is running. Wait for it to finish, or press Stop at the top');
@@ -4889,6 +4891,7 @@ async function stopJob() {
   videoRun?.abort();
   aiRun?.abort();
   heardRun?.abort();
+  wholeRun?.abort();
   stopSpeech();
   while (jobActive) await new Promise((r) => setTimeout(r, 50));
 }
@@ -4897,6 +4900,7 @@ $('jobStop').addEventListener('click', () => {
   videoRun?.abort();
   aiRun?.abort();
   heardRun?.abort();
+  wholeRun?.abort();
   stopSpeech();
   // An extended video from a narration runs here too.
   if (narrWorker || mixWorker || ffJob) {
@@ -6304,7 +6308,7 @@ function cycleOffset() {
 // ---------------------------------------------------------------- speech to text
 
 // The audio between two times on the chosen track, as 16 kHz mono for Whisper.
-function clipAudio(from, to) {
+function clipAudio(from, to, track = S.track, fold = false) {
   const file = S.videoFile;
   if (!file) return Promise.reject(new Error('open the video or audio first'));
   return new Promise((resolve, reject) => {
@@ -6314,11 +6318,11 @@ function clipAudio(from, to) {
       if (m.type === 'peaks' || m.type === 'progress') return;
       w.terminate();
       if (m.type === 'clip') resolve(m.audio);
-      else if (m.type === 'unsupported' && file.size <= LEGACY_LIMIT && !S.track) wholeFileClip(file, from, to).then(resolve, reject);
+      else if (m.type === 'unsupported' && file.size <= LEGACY_LIMIT && !track) wholeFileClip(file, from, to).then(resolve, reject);
       else reject(new Error(m.message || 'the audio couldn’t be read'));
     };
     w.onerror = (e) => { e.preventDefault(); w.terminate(); reject(new Error('the audio reader crashed')); };
-    w.postMessage({ cmd: 'clip', file, track: S.track, from, to });
+    w.postMessage({ cmd: 'clip', file, track, from, to, fold });
   });
 }
 
@@ -6341,18 +6345,18 @@ async function wholeFileClip(file, from, to) {
 // A block's audio, with a little either side (Whisper misses words cut off at the edges),
 // but not into the blocks next to it.
 const CLIP_PAD = 0.2;
-function blockAudio(c) {
+function blockAudio(c, track = S.track) {
   const i = idx(c.id), prev = S.cues[i - 1], next = S.cues[i + 1];
   const from = Math.max(0, c.start - CLIP_PAD, prev ? Math.min(c.start, prev.end) : 0);
   const to = Math.min(c.end + CLIP_PAD, next ? Math.max(c.end, next.start) : Infinity);
-  return clipAudio(from, to);
+  return clipAudio(from, to, track);
 }
 
 // Transcribes a block and fills in its text. Unless `replace`, a block that has been given
 // text meanwhile is left alone. `undo`: make it an undo step of its own.
-async function transcribeBlock(c, { replace = false, undo = true, signal } = {}) {
+async function transcribeBlock(c, { replace = false, undo = true, signal, track } = {}) {
   if (qc()) return toast('The script and timings are fixed in QC mode');
-  const text = await transcribeMarked(await blockAudio(c), { names: namesFor(S.characters, S.words), signal });
+  const text = await transcribeMarked(await blockAudio(c, track), { names: namesFor(S.characters, S.words), signal });
   const cur = S.cues[idx(c.id)];
   if (qc() || !text || !cur || (!replace && plain(cur.text).trim())) return false;
   if (edit?.id === cur.id && document.activeElement === edText) {
@@ -6401,6 +6405,9 @@ initStt({
   transcribing: () => S.mode === 'transcribe',
   recording: () => S.mode === 'record',
   beforeBatch: () => pushUndo(),
+  busy: () => jobActive,
+  cantWhole: () => cantWhole(),
+  whole: () => openWhole(),
   key: () => storedKey('openrouter'),
   setKey: (k) => storeKey('openrouter', k),
   keyUrl: PROVIDERS.openrouter.keyUrl,
@@ -6409,6 +6416,143 @@ initStt({
     return transcribeBlock(c, { undo: false, signal });
   },
 });
+
+// ---------------------------------------------------------------- the whole programme
+//
+// For a file with a described mix and the original sound: the two are compared, on this
+// computer, to find the narrator (trackdiff.js). Each line becomes a block, typed as a marked
+// one is. A few stretches are tried first, so tracks that don't match add nothing.
+
+const cantWhole = () => (!S.videoFile ? 'Open the video first' : S.tracks.length < 2 ? 'This file has only one audio track' : '');
+let wholeLoose = null; // { file, mix, orig }: tracks that match loosely, which can be tried anyway
+
+function openWhole(warn = '', pick = null) {
+  if (qc()) return toast('The script and timings are fixed in QC mode');
+  if (cantWhole()) return toast(cantWhole());
+  if (jobActive || stt.batch) return toast('Another job is running. Wait for it to finish, or press Stop at the top');
+  if (!canFill()) { openStt(); return toast('Set up speech to text first'); }
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  // The described mix: as the file says, or as chosen under the video, or the second.
+  const ad = S.tracks.findIndex((t) => t.ad || /descri|narrat|\bAD\b|\bDVS?\b/i.test(t.name || ''));
+  const mix = pick ? pick.mix : ad >= 0 ? ad : S.track || 1;
+  const orig = pick ? pick.orig : mix === 0 ? 1 : 0;
+  for (const [id, at] of [['wholeMix', mix], ['wholeOrig', orig]]) {
+    $(id).replaceChildren(...S.tracks.map((t, i) => new Option(trackLabel(i), i)));
+    $(id).value = at;
+  }
+  if (!warn) wholeLoose = null;
+  renderWhole(warn);
+  $('wholeDlg').showModal();
+  $('wholeGo').focus();
+}
+function renderWhole(warn = '') {
+  const mix = +$('wholeMix').value, orig = +$('wholeOrig').value;
+  if (mix === orig) warn = 'Choose two different tracks.';
+  $('wholeWarn').hidden = !warn;
+  $('wholeWarn').textContent = warn;
+  $('wholeNote').textContent = stt.source === 'online'
+    ? 'The tracks are compared on this computer. Then the audio of each block goes to OpenRouter to be typed, and on to OpenAI, with the project’s names. An hour of narration costs about 27 cents.'
+    : 'It all happens on this computer. It keeps going while you work.';
+  $('wholeGo').disabled = mix === orig;
+  $('wholeGo').textContent = wholeLoose?.mix === mix && wholeLoose.orig === orig ? 'Try anyway' : 'Transcribe';
+}
+for (const id of ['wholeMix', 'wholeOrig']) $(id).addEventListener('change', () => { wholeLoose = null; renderWhole(); });
+$('wholeSwap').addEventListener('click', () => {
+  [$('wholeMix').value, $('wholeOrig').value] = [$('wholeOrig').value, $('wholeMix').value];
+  wholeLoose = null;
+  renderWhole();
+});
+$('wholeCancel').addEventListener('click', () => $('wholeDlg').close());
+$('wholeDlg').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+$('wholeGo').addEventListener('click', async () => {
+  const pick = { mix: +$('wholeMix').value, orig: +$('wholeOrig').value }, anyway = wholeLoose?.file === S.videoFile;
+  $('wholeDlg').close();
+  // What's wrong with the tracks is said in the window, where they can be changed.
+  const warn = await transcribeWhole(pick, anyway);
+  if (warn && !document.querySelector('dialog[open]') && !qc()) openWhole(warn, pick);
+  else if (warn) toast(warn);
+});
+
+function transcribeWhole({ mix, orig }, anyway) {
+  const file = S.videoFile, dur = duration();
+  if (!file || !(dur > 0)) return;
+  return asJob(async () => {
+    wholeRun = new AbortController();
+    const { signal } = wholeRun, gone = () => signal.aborted || S.videoFile !== file;
+    const worker = new Worker(new URL('./trackdiff-worker.js', import.meta.url), { type: 'module' }), asks = new Map();
+    let ask = 0, added = [], typed = 0, stage = 'compare';
+    const fail = (e) => { for (const a of asks.values()) a.reject(e); asks.clear(); };
+    worker.onmessage = ({ data: m }) => { const a = asks.get(m.id); asks.delete(m.id); if (m.error) a?.reject(new Error(m.error)); else a?.resolve(m); };
+    worker.onerror = (e) => { e.preventDefault(); fail(new Error('the comparison didn’t start')); };
+    signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')));
+    const both = async (cmd, { from, to }, more = {}) => {
+      const read = (i) => clipAudio(from, to, i, true).catch(() => { throw Object.assign(new Error(`track ${i + 1}’s ${S.tracks[i]?.codec || ''} sound can’t be read here`), { unread: true }); });
+      const [a, b] = await Promise.all([read(mix), read(orig)]);
+      if (gone()) throw new DOMException('Stopped', 'AbortError');
+      const id = ++ask;
+      return new Promise((resolve, reject) => { asks.set(id, { resolve, reject }); worker.postMessage({ id, cmd, mix: a, original: b, ...more }, [a.buffer, b.buffer]); });
+    };
+    const show = (frac, text) => { jobBar.value = frac; jobText.textContent = text; jobBox.hidden = false; };
+    try {
+      show(0, 'Checking the tracks match');
+      const tries = [];
+      for (const t of triesOf(dur)) tries.push(await both('try', t));
+      const v = verdict(tries);
+      if (!v.ok && !(v.why === 'loose' && anyway)) {
+        if (v.why === 'loose') wholeLoose = { file, mix, orig };
+        return {
+          silent: 'One of these tracks has no sound in the places checked. Choose others.',
+          different: 'These tracks don’t match. They need the same cut of the programme, so nothing was added.',
+          swapped: 'These tracks look the wrong way round. Swap them and try again.',
+          loose: 'These tracks were mixed differently, so some blocks may be wrong or missing. You can try anyway: one undo takes them all out.',
+        }[v.why];
+      }
+      const parts = comparedParts(dur), left = [], kept = [], t0 = performance.now();
+      for (const [i, part] of parts.entries()) {
+        show(i / parts.length, `Finding the narrator: ${span(part.start)} of ${span(dur)}${i ? `, ${timeLeft((performance.now() - t0) / 1000, i, parts.length - i)}` : ''}`);
+        const got = await both('compare', part, { lag: v.lag, part });
+        left.push(got.left); kept.push(got.kept);
+      }
+      const join = (list) => { const out = new Float32Array(list.reduce((n, a) => n + a.length, 0)); let o = 0; for (const a of list) { out.set(a, o); o += a.length; } return out; };
+      const spots = blocksFor(linesOf({ left: join(left), kept: join(kept) }), S.cues, dur);
+      if (gone() || qc()) return;
+      if (!spots.length) return void toast(S.cues.length ? 'No narration was found outside the blocks you have' : 'No narrator was found: these two tracks sound the same');
+      closeEditor();
+      pushUndo();
+      added = spots.map((s) => mk(s.start, s.end));
+      S.cues.push(...added);
+      changed();
+      // So playing it back, and transcribing a block again, use the track with the narrator.
+      if (S.track !== mix) selectTrack(mix, true);
+      stage = 'type';
+      const t1 = performance.now();
+      let empty = 0, done = 0;
+      for (const c of added) {
+        show(done / added.length, `Typing block ${done + 1} of ${added.length}${done ? `, ${timeLeft((performance.now() - t1) / 1000, done, added.length - done)}` : ''}`);
+        if (idx(c.id) >= 0 && !plain(c.text).trim()) {
+          if (await transcribeBlock(c, { undo: false, signal, track: mix })) typed++;
+          else if (!gone() && !qc() && idx(c.id) >= 0 && edit?.id !== c.id && !plain(S.cues[idx(c.id)].text).trim()) {
+            // Something was there, but no words: a sound, not the narrator.
+            if (S.sel === c.id) select(null, { seek: false });
+            S.cues.splice(idx(c.id), 1);
+            changed();
+            empty++;
+          }
+        }
+        done++;
+        if (gone()) throw new DOMException('Stopped', 'AbortError');
+      }
+      const n = added.length - empty;
+      toast(n ? `Added ${n.toLocaleString('en')} block${n === 1 ? '' : 's'}. Check them as you play; ⌘Z takes them all out` : 'Sounds were found, but no words, so nothing was added');
+    } catch (e) {
+      if (S.videoFile !== file) return;
+      if (e.unread && !added.length && !signal.aborted) return `${e.message[0].toUpperCase()}${e.message.slice(1)}, so nothing was added. Choose another, or convert it to AAC or AC-3.`;
+      const kept = stage === 'type' ? ` ${typed} of ${added.length} blocks are typed. Transcribe empty blocks does the rest` : ' Nothing was added';
+      if (e.name === 'AbortError') toast(`Stopped.${kept}`);
+      else toast(`Couldn’t transcribe the programme: ${e.message}.${kept}`);
+    } finally { wholeRun = null; worker.terminate(); }
+  }, 'Transcribe the programme');
+}
 
 let holdKey = 'KeyH';
 document.addEventListener('keyup', (e) => {
@@ -9898,7 +10042,8 @@ const needsCopy = (i) => copiesSound(S.tracks[i]?.codec, (t) => video.canPlayTyp
 // Safari can switch tracks itself; everywhere else we copy the track out.
 const nativeSwitching = () => video.audioTracks && video.audioTracks.length === S.tracks.length;
 
-function selectTrack(i) {
+// quiet: for a job that has its own news, which this would cover.
+function selectTrack(i, quiet = false) {
   const file = S.videoFile;
   if (!file || !S.tracks[i]) return;
   S.track = i;
@@ -9919,10 +10064,10 @@ function selectTrack(i) {
         toast(`Can't play track ${i + 1} on its own: ${cached.reason}`);
       }
     }
-    if (multi) toast(`Audio: ${trackLabel(i)}`);
+    if (multi && !quiet) toast(`Audio: ${trackLabel(i)}`);
     return;
   }
-  buildWaveform(file, i, copied);
+  buildWaveform(file, i, copied, quiet);
 }
 
 function stepTrack(d) {
@@ -10727,7 +10872,7 @@ function soundProgress(done) {
 }
 
 let waveGen = 0;
-async function buildWaveform(file, track, mux) {
+async function buildWaveform(file, track, mux, quiet = false) {
   resetWaveform();
   const gen = ++waveGen;
   const multi = S.tracks.length > 1;
@@ -10759,7 +10904,7 @@ async function buildWaveform(file, track, mux) {
     }
     S.waveStatus = `${prefix}${silent ? 'Getting the sound ready' : 'Copying the track'}`;
   }
-  if (silent) toast(`Getting the ${S.tracks[track].codec} sound ready. It’ll play when this is done`);
+  if (silent && !quiet) toast(`Getting the ${S.tracks[track].codec} sound ready. It’ll play when this is done`);
   let worker;
   try {
     worker = new Worker('js/wave-worker.js');
@@ -10808,7 +10953,7 @@ async function buildWaveform(file, track, mux) {
       if (waveBuild?.t0) waveBuild = { ms: performance.now() - waveBuild.t0 };
       if (!kept && S.peakMax) saveWave(key, S.peaks, S.peakLen, S.peakMax);
       if (!S.peakMax) toast('No waveform: the audio track is silent');
-      else toast(multi ? `Audio: ${trackLabel(track)}. T switches tracks` : making && entry.audio ? 'Sound and waveform ready' : 'Waveform ready');
+      else if (!quiet) toast(multi ? `Audio: ${trackLabel(track)}. T switches tracks` : making && entry.audio ? 'Sound and waveform ready' : 'Waveform ready');
     } else stop(m.message);
   };
   worker.onerror = (e) => { e.preventDefault(); stop('the waveform worker crashed'); };
@@ -11640,6 +11785,7 @@ const RUN = {
   transcribeBlock: () => transcribeSelected(),
   findReplace: () => openFind(),
   checkSpelling: () => openCheck(),
+  transcribeWhole: () => openWhole(),
   sttPanel: () => showMarking(),
   read: () => speakBlock(false),
   fitToReading: () => speakBlock(true),

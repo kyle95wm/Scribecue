@@ -186,6 +186,7 @@ async function remove() {
 // Fills in every block with no text, one at a time. hooks.batch does the work for each.
 async function transcribeAll() {
   if (stt.batch) return;
+  if (hooks.busy()) return hooks.toast('Another job is running. Wait for it to finish, or press Stop at the top');
   const todo = emptyBlocks(hooks.cues());
   if (!todo.length) return hooks.toast('Every block has text already');
   stt.batch = { done: 0, total: todo.length, filled: 0, stop: false, abort: new AbortController() };
@@ -255,6 +256,9 @@ function render() {
   }
   const b = stt.batch;
   $('sttAll').disabled = !canFill() || !!b;
+  const cant = hooks.cantWhole();
+  $('sttWhole').disabled = !canFill() || !!b || !!cant;
+  $('sttWholeStatus').textContent = canFill() ? cant : '';
   $('sttAllStop').hidden = !b;
   $('sttAllBar').hidden = !b;
   if (b) $('sttAllBar').value = b.total ? b.done / b.total : 0;
@@ -270,7 +274,7 @@ export function openStt() {
   checkStt();
 }
 
-let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, recording: () => false, language: () => 'en-us', key: () => '', setKey: () => {}, keyUrl: '' };
+let hooks = { toast: () => {}, cues: () => [], fill: async () => false, beforeBatch: () => {}, changed: () => {}, transcribing: () => true, recording: () => false, language: () => 'en-us', busy: () => false, cantWhole: () => '', whole: () => {}, key: () => '', setKey: () => {}, keyUrl: '' };
 export function initStt(h) {
   hooks = { ...hooks, ...h };
   const d = $('sttDlg');
@@ -290,6 +294,7 @@ export function initStt(h) {
   $('sttSpellingLink').addEventListener('click', () => { openSettings('editing'); $('setCheckLang').focus(); });
   $('sttGet').addEventListener('click', download);
   $('sttRemove').addEventListener('click', remove);
+  $('sttWhole').addEventListener('click', () => hooks.whole());
   $('sttAll').addEventListener('click', transcribeAll);
   $('sttAllStop').addEventListener('click', () => { if (stt.batch) { stt.batch.stop = true; stt.batch.abort.abort(); } });
   checkStt().then(() => { warmIfOn(); hooks.changed(); });

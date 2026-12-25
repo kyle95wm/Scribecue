@@ -434,3 +434,20 @@ for (const [name, codec, speakers] of [['tones-5.0.eac3', 'A_EAC3', 'L R C Ls Rs
     }
   });
 }
+
+test('a clip folds surround down as stereo has it when asked, and evenly otherwise', async () => {
+  // A tone in one channel of six, in WAV's order: L R C LFE Ls Rs.
+  const only = (at) => {
+    const rate = 16000, channels = 6, dv = new DataView(new ArrayBuffer(44 + rate * channels * 2));
+    new Uint8Array(dv.buffer).set(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32]));
+    dv.setUint32(4, dv.byteLength - 8, true); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, channels, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * channels * 2, true); dv.setUint16(32, channels * 2, true); dv.setUint16(34, 16, true);
+    new Uint8Array(dv.buffer).set([100, 97, 116, 97], 36); dv.setUint32(40, rate * channels * 2, true);
+    for (let i = 0; i < rate; i++) dv.setInt16(44 + (i * channels + at) * 2, 16000, true);
+    return new File([dv.buffer], 'surround.wav');
+  };
+  const level = async (at, fold) => { const { end } = await run({ cmd: 'clip', file: only(at), from: 0, to: 0.5, fold }); assert.equal(end.type, 'clip', end.message); return end.audio[4000] / (16000 / 32768); };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} ${b}`);
+  for (const [at, share] of [[0, 0.5], [2, Math.SQRT1_2], [3, 0], [4, Math.SQRT1_2 / 2]]) near(await level(at, true), share);
+  for (const at of [0, 2, 3, 4]) near(await level(at, false), 1 / 6);
+});

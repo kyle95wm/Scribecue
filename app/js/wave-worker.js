@@ -14,7 +14,8 @@
 //                                                   { type: 'progress', done: 0..1 } ...
 //                                                   { type: 'audio', blob, mime, start } or { type: 'audio', reason } (with mux)
 //                                                   { type: 'done' }
-//      { cmd: 'clip', file, track, from, to }    -> { type: 'clip', audio } (Float32Array, 16 kHz mono)
+//      { cmd: 'clip', file, track, from, to, fold } -> { type: 'clip', audio } (Float32Array, 16 kHz mono;
+//                                                   fold: surround as its stereo version has it, to compare with one)
 //      { cmd: 'detail', file, track, from, to, rate } -> { type: 'detail', from, rate, data } (peaks from `from`)
 //      { cmd: 'subs', file, track }              -> { type: 'progress', done: 0..1 } ...
 //                                                   { type: 'subs', cues } ([{ start, end, text }]; end: null if unknown)
@@ -65,7 +66,7 @@ self.onmessage = async ({ data: job }) => {
   const prints = job.cmd === 'prints' ? new Prints() : null;
   const detail = job.cmd === 'detail', clip = job.cmd === 'clip' || detail;
   const subs = job.cmd === 'subs';
-  const peaks = prints || (subs ? new SubCues() : detail ? new Detail(job.from, job.to, job.rate) : job.cmd === 'clip' ? new Clip(job.from, job.to) : new Peaks(job.rate || 200));
+  const peaks = prints || (subs ? new SubCues() : detail ? new Detail(job.from, job.to, job.rate) : job.cmd === 'clip' ? new Clip(job.from, job.to, job.fold) : new Peaks(job.rate || 200));
   const ticker = job.cmd === 'build' || subs || prints ? setInterval(() => peaks.post(), 250) : 0;
   try {
     let out;
@@ -181,9 +182,10 @@ class Peaks {
 // parsers ask skip() before reading audio, so a clip far into a file reads little else.
 const CLIP_RATE = 16000;
 class Clip {
-  constructor(from, to) {
+  constructor(from, to, fold = false) {
     this.from = from;
     this.to = to;
+    this.fold = fold;
     this.out = new Float32Array(Math.max(1, Math.ceil((to - from) * CLIP_RATE)));
     this.cursor = null;
     this.shift = 0;
@@ -197,21 +199,24 @@ class Clip {
   // Stops reading once the audio is past the clip.
   past(t) { if (t + this.shift > this.to + 1) throw new Enough(); }
 
-  add(t, planes, frames, sampleRate) {
+  add(t, planes, frames, sampleRate, speakers) {
     t += this.shift;
     if (this.cursor !== null && (t < this.cursor || t - this.cursor < 0.25)) t = this.cursor; // as in Peaks
     this.cursor = t + frames / sampleRate;
     const n = this.out.length;
+    // Each channel's share: the same for all, or as much as it has in stereo.
+    const g = this.fold && planes.length > 2 ? stereoGains(planes.length, speakers) : null;
+    const share = planes.map((_, j) => (g ? (g[2 * j] + g[2 * j + 1]) / 2 : 1 / planes.length));
     const i0 = Math.max(0, Math.ceil((t - this.from) * CLIP_RATE));
     const i1 = Math.min(n, Math.ceil((this.cursor - this.from) * CLIP_RATE));
     // Each output sample averages the input around it, which keeps out most aliasing.
-    const half = Math.max(1, Math.round(sampleRate / CLIP_RATE / 2)), ch = planes.length;
+    const half = Math.max(1, Math.round(sampleRate / CLIP_RATE / 2));
     for (let i = i0; i < i1; i++) {
       const k = Math.round((this.from + i / CLIP_RATE - t) * sampleRate);
       const a = Math.max(0, k - half + 1), b = Math.min(frames, k + half);
       let sum = 0;
-      for (const p of planes) for (let j = a; j < b; j++) sum += p[j];
-      if (b > a) this.out[i] = sum / ((b - a) * ch);
+      planes.forEach((p, c) => { if (share[c]) { let s = 0; for (let j = a; j < b; j++) s += p[j]; sum += s * share[c]; } });
+      if (b > a) this.out[i] = sum / (b - a);
     }
     if (t > this.to + 0.5) throw new Enough();
   }
