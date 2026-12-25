@@ -63,7 +63,7 @@ try {
   assert.equal(await js(`document.getElementById('heardOnline').getAttribute('aria-pressed')`), 'true', 'the saved choice carries over');
   assert.equal(await js(`document.activeElement.id`), 'heardKey');
   assert.equal(await js(`document.getElementById('heardGo').disabled`), true);
-  assert.match(await text('heardNote'), /OpenRouter, and the company it picks.*up to about 1 cent\..*needs your own/);
+  assert.match(await text('heardNote'), /OpenRouter, and the company it picks.*(less than a cent|up to about 1 cent)\..*needs your own/);
   await shoot('window');
   await setKey('sk-or-wrong');
   assert.equal(await js(`document.getElementById('heardGo').disabled`), false);

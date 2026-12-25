@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard,
-  PART_LOCAL, PART_ONLINE, OVERLAP, PAD, ONLINE_URL,
+  PART_LOCAL, PART_ONLINE, OVERLAP, PAD,
 } from '../app/js/heardlane.js';
+import { ONLINE_URL } from '../app/js/sttonline.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 

@@ -17,6 +17,7 @@ speech to text can type it for you.
   - [Gaps and overlaps](#gaps-and-overlaps)
 - [Speech to text with Whisper](#speech-to-text-with-whisper)
   - [Setting it up](#setting-it-up)
+  - [Using OpenRouter instead](#using-openrouter-instead)
   - [Using it](#using-it)
   - [Transcribing again, and empty blocks](#transcribing-again-and-empty-blocks)
   - [What Whisper gets wrong](#what-whisper-gets-wrong)
@@ -90,9 +91,9 @@ of a second is ignored.
 
 ## Speech to text with Whisper
 
-Speech to text uses [Whisper](https://github.com/openai/whisper), an open-source model
-that runs on your computer, to type each line you mark. You still time every block
-yourself.
+Speech to text types each line you mark. You still time every block yourself. It uses
+[Whisper](https://github.com/openai/whisper), an open-source model that runs on your
+computer. For marked blocks, you can [use OpenRouter instead](#using-openrouter-instead).
 
 It's used in Write mode too:
 
@@ -112,6 +113,24 @@ Open **Settings → Transcribing**, or press `Alt+Shift+H`.
 
 Then tick **Fill in blocks as I mark them**. `STT` shows under the video while it's on.
 It spells as chosen under **Spelling**, in Settings under Editing.
+
+### Using OpenRouter instead
+
+A bigger model, online, can type your marked blocks. It's told how your project spells its
+names, and it suits a slower computer.
+
+1. In **Settings → Transcribing**, choose **With OpenRouter**.
+2. Paste an [OpenRouter key](https://openrouter.ai/settings/keys). If you use OpenRouter for AI
+   help or finding dialogue, it's there already.
+3. Tick **Fill in blocks as I mark them**. `STT ONLINE` shows under the video while it's on.
+
+- **What's sent:** the audio of each block you mark, and the project's names. They go to
+  OpenRouter, then to OpenAI. Don't use it for a programme you mustn't share.
+- **What it costs:** about 27 cents for an hour of narration. **Transcribe empty blocks** shows
+  the cost before you start.
+- **Names** come from the project's [characters](AI.md#characters) and the words its spelling check
+  accepts. Add them first.
+- **Checking takes, and listening for AI drafts,** still use Whisper on your computer.
 
 ### Using it
 
@@ -137,6 +156,7 @@ stopping, then click **Transcribe empty blocks** and check them all in one pass.
 It's good with clear narration, but check every line. Watch for:
 
 - **Names,** spelled the way they sound. Search for each one with `/` when you're done.
+  [OpenRouter](#using-openrouter-instead) can be told them.
 - **Other voices.** On a mix track, a character speaking under the narration can end up
   in the text. Delete the extra words, or tighten the block and press `Alt+Shift+T`.
 - **Spelling.** Whisper writes American spelling. Choose British or Canadian **Spelling**,
@@ -219,7 +239,7 @@ Once the whole programme is marked:
 | `L` | Loop this block while you type |
 | `Shift+L` | Replay: back to a block's start after editing it, on / off |
 | `Shift+Space` | Play the selected block |
-| `Alt+Shift+T` | Transcribe the selected block again with Whisper |
+| `Alt+Shift+T` | Transcribe the selected block again |
 | `Alt+Shift+H` | Speech to text settings |
 | `A` / `S` | Set start / end to the playhead |
 | `Q` `W` / `E` `R` | Move the start / end by 100 ms (`Shift`: 10 ms) |
@@ -233,8 +253,9 @@ To change them, see [Changing shortcuts](SHORTCUTS.md#changing-shortcuts).
 
 ## Privacy
 
-Your video, audio and script never leave your computer. Whisper runs in your browser, or
-in a container with no internet access.
+Your video, audio and script stay on your computer. Whisper runs in your browser, or in a
+container with no internet access. If you choose OpenRouter, the audio of each block you mark
+and the project's names are sent to it.
 
 ## If something goes wrong
 
@@ -252,10 +273,13 @@ in a container with no internet access.
   download it in Settings, under Transcribing; with Docker, check that `COMPOSE_PROFILES` in `.env`
   includes `whisper`, then run `docker compose up -d --build`. The container takes a few
   seconds to start.
-- **"Whisper didn't hear any words":** the block is silent or very quiet on the chosen
+- **"No words heard":** the block is silent or very quiet on the chosen
   track. Check you're on the description track, and that the block covers the narration.
 - **Transcribing is slow in the web version:** the browser can't use a graphics chip, so
-  Whisper runs on the processor. Try Chrome or Edge, or use the Docker version.
+  Whisper runs on the processor. Try Chrome or Edge, use the Docker version, or choose
+  [OpenRouter](#using-openrouter-instead).
+- **"OpenRouter didn't accept the key":** paste it again in **Settings → Transcribing**. If you
+  chose not to have keys remembered, it's needed in each new tab.
 - **The sound stutters or stops while transcribing, in Firefox:** use Chrome or Edge.
   Reopening the tab brings the sound back.
 
