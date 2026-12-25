@@ -76,6 +76,8 @@ The guides also open inside Scribecue: press `?` and click **Guides**.
   - the [update check](#updating) in the Docker version, if you agree to it;
   - an [AI provider](Guides/AI.md), once you connect one, when you send a message or ask for a
     draft;
+  - OpenRouter, if you choose it to [find dialogue](Guides/GETTING-STARTED.md#no-subtitles),
+    which sends it the programme's audio;
   - TMDB, when you click **Look up the cast** in AI help;
   - OpenSubtitles, when you search it for a video's subtitles;
   - [online, Google Cloud and Amazon Polly voices](Guides/VOICES.md), which send each line's text
@@ -83,7 +85,7 @@ The guides also open inside Scribecue: press `?` and click **Guides**.
   - the [sharing service](Guides/SHARING.md), once you share a project or open a shared one.
     It can't read what it passes on.
 - **Piper, Kokoro and speech to text run on your computer,** in your browser or in
-  containers with no internet access. Your audio never leaves your computer.
+  containers with no internet access. Your audio stays on your computer, unless you choose OpenRouter to find dialogue.
 - **The web version** is downloaded from GitHub Pages the first time and when it updates.
   To keep even that on your computer, [run it yourself](Guides/INSTALL.md).
 

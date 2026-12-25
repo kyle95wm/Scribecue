@@ -29,7 +29,7 @@ What Scribecue does, and where each part works: the web version at
 | Spelling and grammar check | ✓ | ✓ |
 | Dialogue lane from the video's subtitles | ✓ | ✓ |
 | Dialogue lane from OpenSubtitles, with your own key | ✓ | ✓ |
-| Dialogue lane from speech to text, for a video with no subtitles | ✓ Whisper in the browser, or OpenAI | ✓ `whisper` container, or OpenAI |
+| Dialogue lane from speech to text, for a video with no subtitles | ✓ Whisper in the browser, or OpenRouter | ✓ `whisper` container, or OpenRouter |
 | Fix the dialogue lane: take lines out, trim their ends, correct their words | ✓ | ✓ |
 | Floating the video | ✓ | ✓ |
 | Comments and bookmarks | ✓ | ✓ |

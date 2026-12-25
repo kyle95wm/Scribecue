@@ -1,15 +1,16 @@
 // A dialogue lane from the programme's own audio, for a video with no subtitles: speech to
 // text listens to it a part at a time, and what it hears, with its timings, becomes the
-// lines of the lane. It runs on this computer (stt.js), or on OpenAI with the key from AI
-// help. Everything here can be tested without a browser; the job itself is in app.js.
+// lines of the lane. It runs on this computer (stt.js), or on OpenRouter with the person's own
+// key. Everything here can be tested without a browser; the job itself is in app.js.
 import { heardSpeech } from './aiscript.js';
 import { cleanText } from './stt.js';
 
 export const LABEL = 'Speech to text';
 // A part's length: on this computer, short enough for Stop and progress to keep up; online,
-// longer, as each request has its own wait. Five minutes of 16 kHz WAV is about 9.6 MB.
+// longer, as each request has its own wait, but well inside the minute OpenRouter allows for
+// an answer. Two minutes of 16 kHz WAV is about 3.8 MB.
 export const PART_LOCAL = 60;
-export const PART_ONLINE = 300;
+export const PART_ONLINE = 120;
 // Whisper in the browser gives each sentence's times only, and they go wrong where it
 // joins its own 30-second windows. So its parts, with their overlap, fit in one window.
 export const PART_WEB = 19;
@@ -30,9 +31,12 @@ export const LINE_MAX = 10;
 // sometimes do at the edge of one. It's pulled back to the word it's said with.
 export const WORD_MAX = 1.5;
 export const WORD_SAY = 0.6;
-// OpenAI's whisper-1: $0.006 a minute.
-export const OPENAI_CENTS_A_MINUTE = 0.6;
-export const OPENAI_URL = 'https://api.openai.com/v1/audio/transcriptions';
+// Whisper large-v3 on OpenRouter. The model has to give words' times: OpenAI's own newer
+// ones don't. OpenRouter picks who runs it, usually the cheapest: from $0.027 to $0.111 an
+// hour in December 2026. The dearest is the one quoted.
+export const ONLINE_CENTS_A_MINUTE = 11.1 / 60;
+export const ONLINE_MODEL = 'openai/whisper-large-v3';
+export const ONLINE_URL = 'https://openrouter.ai/api/v1/audio/transcriptions';
 
 // The parts from `from` to the end: { start, end } is what the part decides, and
 // { clipFrom, clipTo } the audio it hears.
@@ -128,12 +132,12 @@ export const keepIn = (lines, part) => lines.filter((l) => {
   return mid >= part.start && mid < part.end;
 });
 
-// What OpenAI would cost for `secs` of audio, in words.
-export function openaiCost(secs) {
-  const cents = (secs / 60) * OPENAI_CENTS_A_MINUTE;
+// The most OpenRouter should cost for `secs` of audio, in words.
+export function onlineCost(secs) {
+  const cents = (secs / 60) * ONLINE_CENTS_A_MINUTE;
   if (cents < 1) return 'less than a cent';
-  if (cents < 100) return `about ${Math.round(cents)} cents`;
-  return `about $${(cents / 100).toFixed(2)}`;
+  if (cents < 100) return `up to about ${Math.round(cents)} cent${Math.round(cents) === 1 ? '' : 's'}`;
+  return `up to about $${(cents / 100).toFixed(2)}`;
 }
 
 // Minutes and seconds as people read them: "1 h 05 min", "12 min", "40 s".
@@ -150,19 +154,22 @@ export function timeLeft(elapsed, done, left) {
   return `about ${span((elapsed / done) * left)} left`;
 }
 
-// A request for OpenAI to hear a WAV, with the timings of its sentences and words.
-export function openaiRequest(wav, key) {
+// A request for OpenRouter to hear a WAV, with the timings of its sentences and words.
+export function onlineRequest(wav, key) {
   const body = new FormData();
   body.append('file', new Blob([wav], { type: 'audio/wav' }), 'part.wav');
-  body.append('model', 'whisper-1');
+  body.append('model', ONLINE_MODEL);
   body.append('response_format', 'verbose_json');
   body.append('timestamp_granularities[]', 'word');
   body.append('timestamp_granularities[]', 'segment');
-  return { url: OPENAI_URL, init: { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body } };
+  return { url: ONLINE_URL, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'X-Title': 'Scribecue' }, body } };
 }
 
-// OpenAI's reply as { segments, words }.
-export const openaiHeard = (json) => ({
-  segments: (json?.segments || []).map((s) => ({ start: s.start, end: s.end, text: s.text })),
-  words: (json?.words || []).map((w) => ({ start: w.start, end: w.end, text: w.word })),
-});
+// Its reply as { segments, words }. Words with no times can't go in the lane, and leaving
+// them out would look like silence, so that's an error.
+export function onlineHeard(json) {
+  const segments = (json?.segments || []).map((s) => ({ start: s.start, end: s.end, text: s.text }));
+  const words = (json?.words || []).map((w) => ({ start: w.start, end: w.end, text: w.word }));
+  if (!segments.length && !words.length && heardSpeech(cleanText(json?.text))) throw new Error('OpenRouter’s answer didn’t say when the words were said');
+  return { segments, words };
+}

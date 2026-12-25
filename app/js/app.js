@@ -16,9 +16,9 @@ import { initUpdates, openUpdates, updateChoice, renderUpdates, updateState } fr
 import { HOSTED, BRANCH } from './config.js';
 import { CHOICES, DEFAULTS, shownAppearance, loadAppearance, saveAppearance, applyAppearance, fillChoices, markChoices } from './appearance.js';
 import { initFloat, loadKind, saveKind, canOwnWindow } from './floatvideo.js';
-import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDraftScript, openReviewScript, openaiKey, generalNotes, aiConnected, writeRecap } from './aidrawer.js';
-import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, openaiCost, span, timeLeft, openaiRequest, openaiHeard } from './heardlane.js';
-import { failure } from './ai.js';
+import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDraftScript, openReviewScript, storedKey, storeKey, generalNotes, aiConnected, writeRecap } from './aidrawer.js';
+import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard } from './heardlane.js';
+import { failure, PROVIDERS } from './ai.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
 import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialog.js';
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
@@ -10362,12 +10362,12 @@ dialEdit.addEventListener('pointerdown', (e) => e.stopPropagation());
 // ---------------------------------------------------------------- dialogue from speech to text
 //
 // For a video with no subtitles: speech to text listens to the programme a part at a time,
-// on this computer or on OpenAI, and what it hears becomes the dialogue lane (heardlane.js).
+// on this computer or on OpenRouter, and what it hears becomes the dialogue lane (heardlane.js).
 // Each part is saved as it's done, so Stop keeps them, and running it again carries on.
 
 let heardRun = null;
 const HEARD_KEY = 'scribecue.heard';
-let heardEngine = (() => { try { return JSON.parse(localStorage.getItem(HEARD_KEY))?.engine === 'openai' ? 'openai' : 'local'; } catch { return 'local'; } })();
+let heardEngine = (() => { try { return (JSON.parse(localStorage.getItem(HEARD_KEY))?.engine || 'local') === 'local' ? 'local' : 'online'; } catch { return 'local'; } })();
 const heardFull = (d) => d.heardTo >= duration() - 0.5;
 const heardLabel = (d) => (heardFull(d) ? HEARD : `${HEARD}, first ${span(d.heardTo)}`);
 const heardDlg = () => $('heardDlg');
@@ -10377,24 +10377,24 @@ async function openFindDialogue() {
   if (S.subTracks.some((t) => t.text)) return toast('This video has subtitles. Pick them next to Dialogue, under the video');
   if (jobActive) return toast('Another job is running. Wait for it to finish, or press Stop at the top');
   if (!stt.ready) await checkStt();
+  $('heardKey').value = heardKey();
   renderHeardDlg();
   heardDlg().showModal();
-  $('heardGo').hidden ? $('heardAgain').focus() : $('heardGo').focus();
+  (heardEngine === 'online' && !heardKey() ? $('heardKey') : $('heardGo').hidden ? $('heardAgain') : $('heardGo')).focus();
 }
 
+const heardKey = () => storedKey('openrouter');
 function renderHeardDlg() {
   const dur = duration(), kept = S.heardKept, from = kept ? Math.min(dur, kept.heardTo) : 0, left = dur - from;
-  const local = heardEngine === 'local', key = openaiKey();
+  const local = heardEngine === 'local', key = heardKey();
   $('heardLocal').setAttribute('aria-pressed', String(local));
   $('heardOnline').setAttribute('aria-pressed', String(!local));
   $('heardNote').textContent = local
     ? (stt.ready ? `Whisper listens on this computer, so nothing leaves it. A film can take from a few minutes to over an hour, depending on the computer. It keeps going while you work.`
       : 'Speech to text isn’t set up on this computer yet.')
-    : (key ? `The programme’s audio goes to OpenAI, ${span(PART_ONLINE)} at a time. For the ${span(left)} to do, that’s ${openaiCost(left)}. It’s quicker, and its timings are a little tighter.`
-      : 'It needs an OpenAI key, as in AI help.');
-  const setup = $('heardSetup');
-  setup.hidden = local ? stt.ready : !!key;
-  setup.textContent = local ? 'Set up speech to text…' : 'Add an OpenAI key…';
+    : `The programme’s audio goes to OpenRouter, and the company it picks to run Whisper, ${span(PART_ONLINE)} at a time. For the ${span(left)} to do, that’s ${onlineCost(left)}. It uses a bigger Whisper model, and keeps the work off this computer.${key ? '' : ' It needs your own OpenRouter key.'}`;
+  $('heardSetup').hidden = !local || stt.ready;
+  $('heardKeyRow').hidden = local;
   const resume = $('heardResume');
   resume.hidden = !kept;
   resume.textContent = !kept ? '' : heardFull(kept) ? `This video has a dialogue lane from speech to text already, with ${kept.lines.length.toLocaleString('en')} lines. Start again to replace it.`
@@ -10411,27 +10411,28 @@ function setHeardEngine(e) {
   renderHeardDlg();
 }
 
-// OpenAI's Whisper, for one part: tries again a few times when it's busy.
+// Whisper on OpenRouter, for one part: tries again a few times when it's busy.
 async function heardOnline(samples, key, signal) {
-  const { url, init } = openaiRequest(toWav(samples), key);
+  const { url, init } = onlineRequest(toWav(samples), key);
   for (let tries = 0; ; tries++) {
     const r = await fetch(url, { ...init, signal });
-    if (r.ok) return openaiHeard(await r.json());
+    if (r.ok) return onlineHeard(await r.json());
     if ((r.status === 429 || r.status >= 500) && tries < 3) {
       await new Promise((ok) => setTimeout(ok, 2000 * 2 ** tries));
       if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
       continue;
     }
-    throw new Error(await failure('openai', r));
+    if (r.status === 401) throw new Error('OpenRouter didn’t accept the key. Check it in Find dialogue');
+    throw new Error((await failure('openrouter', r)).replace(/\.$/, ''));
   }
 }
 
 function findDialogue(again = false) {
-  const file = S.videoFile, dur = duration(), engine = heardEngine, key = openaiKey();
+  const file = S.videoFile, dur = duration(), engine = heardEngine, key = heardKey();
   if (!file || !(dur > 0)) return;
   const kept = again ? null : S.heardKept;
   let lines = kept ? kept.lines.map(({ start, end, text }) => ({ start, end, text })) : [];
-  const size = engine === 'openai' ? PART_ONLINE : stt.engine === 'web' ? PART_WEB : PART_LOCAL;
+  const size = engine === 'online' ? PART_ONLINE : stt.engine === 'web' ? PART_WEB : PART_LOCAL;
   const parts = partsOf(dur, size, kept ? kept.heardTo : 0);
   if (!parts.length) return;
   dialGen++;
@@ -10453,7 +10454,7 @@ function findDialogue(again = false) {
       for (const part of parts) {
         const samples = await clipAudio(part.clipFrom, part.clipTo);
         if (signal.aborted || S.videoFile !== file) break;
-        const heard = engine === 'openai' ? await heardOnline(samples, key, signal) : await transcribeTimed(samples);
+        const heard = engine === 'online' ? await heardOnline(samples, key, signal) : await transcribeTimed(samples);
         if (signal.aborted || S.videoFile !== file) break;
         const got = keepIn(linesFrom(heard, part.clipFrom), part).map((l) => ({ ...l, text: spelled(l.text) }));
         lines = lines.filter((l) => (l.start + l.end) / 2 < part.start).concat(got);
@@ -10473,8 +10474,11 @@ function findDialogue(again = false) {
 }
 
 $('heardLocal').addEventListener('click', () => setHeardEngine('local'));
-$('heardOnline').addEventListener('click', () => setHeardEngine('openai'));
-$('heardSetup').addEventListener('click', () => { heardDlg().close(); if (heardEngine === 'local') openStt(); else openAiSettings(); });
+$('heardOnline').addEventListener('click', () => { setHeardEngine('online'); if (!heardKey()) $('heardKey').focus(); });
+$('heardSetup').addEventListener('click', () => { heardDlg().close(); openStt(); });
+$('heardKeyGet').href = PROVIDERS.openrouter.keyUrl;
+$('heardKey').addEventListener('input', (e) => { storeKey('openrouter', e.target.value.trim()); renderHeardDlg(); });
+$('heardKey').addEventListener('keydown', (e) => { if (e.key === 'Enter' && heardKey()) { e.preventDefault(); ($('heardGo').hidden ? $('heardAgain') : $('heardGo')).click(); } });
 $('heardGo').addEventListener('click', () => { heardDlg().close(); findDialogue(); });
 $('heardAgain').addEventListener('click', () => { heardDlg().close(); findDialogue(true); });
 $('heardCancel').addEventListener('click', () => heardDlg().close());

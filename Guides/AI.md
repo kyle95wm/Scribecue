@@ -244,9 +244,8 @@ saved with it.
 Keys stay in your browser, and are only sent to their own provider. Tick **Remember the
 key on this computer** to keep it after you close the tab.
 
-Each provider's key is kept when you switch to another. To
-[find dialogue](GETTING-STARTED.md#no-subtitles) with OpenAI while you write with Claude,
-connect OpenAI first, then pick Claude and click **Save and connect** again.
+Each provider's key is kept when you switch to another. An OpenRouter key can also
+[find dialogue](GETTING-STARTED.md#no-subtitles), whichever provider you write with.
 
 ![AI help in Settings, connected to Ollama on this computer with the gemma3 model](../docs/screenshots/ai-settings.png)
 
@@ -463,7 +462,8 @@ A picture of each main character helps the AI keep track of who's who.
   from a stretch of the video. The drawer says each time what was sent.
 - **Summarise scenes** sends 8 stills from each scene, its subtitles and the summaries
   before it. Drafts and chat then send their scene's summary too.
-- **Find dialogue with OpenAI** sends the programme's audio to OpenAI.
+- **Find dialogue with OpenRouter** sends the programme's audio to OpenRouter, and the company
+  it picks to run Whisper.
 - **Check with AI** sends the whole script and your notes, in parts.
 - **Review the script** sends each block with a still or two from it, the blocks around it,
   its subtitles, its scene's summary and your notes.
@@ -499,8 +499,8 @@ provider's dashboard shows the real figures.
   lines of text.
 - **Check with AI** sends the whole script, so a long script costs more than a draft.
 - **Review the script** sends up to 8 blocks a request, so a film is a few dozen requests.
-- **Find dialogue with OpenAI** costs about 36 cents an hour of programme. Its window shows
-  the price before you start.
+- **Find dialogue with OpenRouter** costs about 3 to 11 cents an hour of programme. Its window
+  shows the most it should cost before you start.
 - **Ollama** costs nothing to use.
 
 ## If something goes wrong
