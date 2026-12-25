@@ -2,7 +2,7 @@
 // noise that swells and fades, and the narrator is a buzz at speech's pitches.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, FRAME, fft, lagOf, compare, matchOf, linesOf, partsOf, ownFrames, triesOf, verdict, blocksFor } from '../app/js/trackdiff.js';
+import { RATE, FRAME, fft, lagOf, compare, matchOf, linesOf, partsOf, ownFrames, linesFrom, triesOf, verdict, blocksFor } from '../app/js/trackdiff.js';
 
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
@@ -84,10 +84,20 @@ test('tracks that match are taken, and others say why not', () => {
 
 test('the parts and the tries cover the programme', () => {
   assert.deepEqual(partsOf(130).map((p) => [p.start, p.end, p.from, p.to]), [[0, 60, 0, 62], [60, 120, 58, 122], [120, 130, 118, 130]]);
+  const p = partsOf(200, 100);
+  assert.deepEqual([p[0].start, p[0].from, p.at(-1).end], [90, 88, 200], 'a little before the playhead');
+  assert.equal(partsOf(200, 4)[0].start, 0);
   assert.deepEqual(triesOf(100), [{ from: 0, to: 100 }]);
   const tries = triesOf(7200);
   assert.equal(tries.length, 5);
   assert.ok(tries.every((t) => t.from > 0 && t.to < 7200 && t.to - t.from === 34));
+});
+
+test('from the playhead, a line under way there is kept whole, and earlier ones are left out', () => {
+  const lines = [{ start: 1, end: 3 }, { start: 8, end: 12 }, { start: 15, end: 16 }];
+  assert.deepEqual(linesFrom(lines, 90, 100), [{ start: 98, end: 102 }, { start: 105, end: 106 }]);
+  assert.deepEqual(linesFrom(lines, 90, 102)[0], { start: 105, end: 106 }, 'one that ends there is over');
+  assert.equal(linesFrom(lines, 0).length, 3);
 });
 
 test('blocks get a little room, and leave the ones already there alone', () => {

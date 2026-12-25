@@ -20,7 +20,7 @@ import { initAi, toggleAi, aiNotesChanged, addCharacter, openAiSettings, openDra
 import { LABEL as HEARD, PART_LOCAL, PART_ONLINE, PART_WEB, partsOf, linesFrom, keepIn, onlineCost, span, timeLeft, onlineRequest, onlineHeard } from './heardlane.js';
 import { PROVIDERS } from './ai.js';
 import { askOnline, namesFor } from './sttonline.js';
-import { partsOf as comparedParts, triesOf, verdict, linesOf, blocksFor } from './trackdiff.js';
+import { partsOf as comparedParts, linesFrom as comparedLines, triesOf, verdict, linesOf, blocksFor } from './trackdiff.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
 import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialog.js';
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
@@ -6424,6 +6424,7 @@ initStt({
 // one is. A few stretches are tried first, so tracks that don't match add nothing.
 
 const cantWhole = () => (!S.videoFile ? 'Open the video first' : S.tracks.length < 2 ? 'This file has only one audio track' : '');
+let wholeAt = 0, wholeFrom = false; // the playhead as the window opened, and whether to begin there
 let wholeLoose = null; // { file, mix, orig }: tracks that match loosely, which can be tried anyway
 
 function openWhole(warn = '', pick = null) {
@@ -6440,7 +6441,7 @@ function openWhole(warn = '', pick = null) {
     $(id).replaceChildren(...S.tracks.map((t, i) => new Option(trackLabel(i), i)));
     $(id).value = at;
   }
-  if (!warn) wholeLoose = null;
+  if (!warn) { wholeLoose = null; wholeFrom = false; wholeAt = now(); }
   renderWhole(warn);
   $('wholeDlg').showModal();
   $('wholeGo').focus();
@@ -6453,6 +6454,11 @@ function renderWhole(warn = '') {
   $('wholeNote').textContent = stt.source === 'online'
     ? 'The tracks are compared on this computer. Then the audio of each block goes to OpenRouter to be typed, and on to OpenAI, with the project’s names. An hour of narration costs about 27 cents.'
     : 'It all happens on this computer. It keeps going while you work.';
+  const can = wholeAt > 0.5 && wholeAt < duration() - 1;
+  $('wholeAll').setAttribute('aria-pressed', String(!wholeFrom));
+  $('wholeFrom').setAttribute('aria-pressed', String(wholeFrom));
+  $('wholeFrom').disabled = !can;
+  $('wholeFrom').textContent = `From the playhead${can ? `, ${tc(wholeAt)}` : ''}`;
   $('wholeGo').disabled = mix === orig;
   $('wholeGo').textContent = wholeLoose?.mix === mix && wholeLoose.orig === orig ? 'Try anyway' : 'Transcribe';
 }
@@ -6462,18 +6468,19 @@ $('wholeSwap').addEventListener('click', () => {
   wholeLoose = null;
   renderWhole();
 });
+for (const id of ['wholeAll', 'wholeFrom']) $(id).addEventListener('click', () => { wholeFrom = id === 'wholeFrom'; renderWhole($('wholeWarn').textContent); });
 $('wholeCancel').addEventListener('click', () => $('wholeDlg').close());
 $('wholeDlg').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
 $('wholeGo').addEventListener('click', async () => {
   const pick = { mix: +$('wholeMix').value, orig: +$('wholeOrig').value }, anyway = wholeLoose?.file === S.videoFile;
   $('wholeDlg').close();
   // What's wrong with the tracks is said in the window, where they can be changed.
-  const warn = await transcribeWhole(pick, anyway);
+  const warn = await transcribeWhole(pick, anyway, wholeFrom ? wholeAt : 0);
   if (warn && !document.querySelector('dialog[open]') && !qc()) openWhole(warn, pick);
   else if (warn) toast(warn);
 });
 
-function transcribeWhole({ mix, orig }, anyway) {
+function transcribeWhole({ mix, orig }, anyway, from = 0) {
   const file = S.videoFile, dur = duration();
   if (!file || !(dur > 0)) return;
   return asJob(async () => {
@@ -6507,16 +6514,16 @@ function transcribeWhole({ mix, orig }, anyway) {
           loose: 'These tracks were mixed differently, so some blocks may be wrong or missing. You can try anyway: one undo takes them all out.',
         }[v.why];
       }
-      const parts = comparedParts(dur), left = [], kept = [], t0 = performance.now();
+      const parts = comparedParts(dur, from), left = [], kept = [], t0 = performance.now();
       for (const [i, part] of parts.entries()) {
         show(i / parts.length, `Finding the narrator: ${span(part.start)} of ${span(dur)}${i ? `, ${timeLeft((performance.now() - t0) / 1000, i, parts.length - i)}` : ''}`);
         const got = await both('compare', part, { lag: v.lag, part });
         left.push(got.left); kept.push(got.kept);
       }
       const join = (list) => { const out = new Float32Array(list.reduce((n, a) => n + a.length, 0)); let o = 0; for (const a of list) { out.set(a, o); o += a.length; } return out; };
-      const spots = blocksFor(linesOf({ left: join(left), kept: join(kept) }), S.cues, dur);
+      const spots = blocksFor(comparedLines(linesOf({ left: join(left), kept: join(kept) }), parts[0].start, from), S.cues, dur);
       if (gone() || qc()) return;
-      if (!spots.length) return void toast(S.cues.length ? 'No narration was found outside the blocks you have' : 'No narrator was found: these two tracks sound the same');
+      if (!spots.length) return void toast(from ? 'No more narration was found after the playhead' : S.cues.length ? 'No narration was found outside the blocks you have' : 'No narrator was found: these two tracks sound the same');
       closeEditor();
       pushUndo();
       added = spots.map((s) => mk(s.start, s.end));

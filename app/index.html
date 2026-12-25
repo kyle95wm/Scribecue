@@ -1144,6 +1144,9 @@ docker compose up -d --build</code></pre>
     <p class="updstatus"><label for="wholeMix" class="small">Described mix</label> <select id="wholeMix"></select></p>
     <p class="updstatus"><label for="wholeOrig" class="small">Original sound</label> <select id="wholeOrig"></select>
       <button id="wholeSwap">Swap</button></p>
+    <p class="updstatus"><span>Transcribe</span>
+      <button id="wholeAll" aria-pressed="true">All of it</button>
+      <button id="wholeFrom" aria-pressed="false" data-tip="Leaves everything before the playhead as it is">From the playhead</button></p>
     <p id="wholeWarn" class="warnbox" role="status" hidden></p>
     <p id="wholeNote" class="small"></p>
     <p class="dim small">Check every block against the sound. Lines close together can come out as one: <kbd>X</kbd> splits them. Blocks you have already stay as they are.</p>
