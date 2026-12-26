@@ -21,6 +21,18 @@ Handle pickups, work with text to speech, or transcribe existing description.
 
 ![Scribecue with a video, its audio description track and five text blocks on the timeline](docs/screenshots/main.png)
 
+## Why I built this
+
+I used to write and transcribe all my audio description in CADET, but I found it clunky. A
+friend got me into a paid platform, and I used that for about a year.
+
+It cost a lot every month. When people asked me which tool to use, it was hard to recommend,
+because not everyone can afford another subscription. It also lacked a good way to
+transcribe existing description, so I was still typing every line by ear.
+
+So I set out to build Scribecue. It's free and open source, because cost shouldn't keep
+anyone out of description work. My friend uses it now too, and we're not looking back.
+
 ## Get started
 
 ### Use it in your browser
