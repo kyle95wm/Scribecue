@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.162.2",
+    "date": "2026-12-25",
+    "notes": "## Why I built this\n\n- You can now read how Scribecue came about, and why it's free and open source. Press `?`, click **Guides** and choose **Scribecue**. It's in the README on GitHub too.\n- Nothing else has changed in this release."
+  },
+  {
     "version": "0.162.1",
     "date": "2026-12-25",
     "notes": "## Transcribe from the playhead\n\n- **Transcribe the whole programme** can now carry on with a film you've already started. Put the playhead where you left off, then choose **From the playhead** in its window.\n- Everything before the playhead stays as it is.\n- If the narrator is mid-line at the playhead, that line gets a whole block, unless you already have one there.\n- To do the whole film, leave it on **All of it**."
