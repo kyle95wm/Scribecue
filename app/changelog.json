@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.163.0",
+    "date": "2026-12-27",
+    "notes": "## Split a block where you mean to\n\n- `X` now splits the words where the playhead is, as well as the time. Before, it always cut them in the middle of the text. If a sentence or line ends close by, it splits there.\n- It's a close guess, since narrators pause. To choose the exact spot, click between two words while typing and press `Ctrl/Cmd+Enter`. You carry on typing in the second half.\n- A message says which word it split after. If that's wrong, `Ctrl/Cmd+Z` joins the block again.\n- `Ctrl/Cmd+Enter` used to close the block. `Enter` and `Esc` still do."
+  },
+  {
     "version": "0.162.2",
     "date": "2026-12-25",
     "notes": "## Why I built this\n\n- You can now read how Scribecue came about, and why it's free and open source. Press `?`, click **Guides** and choose **Scribecue**. It's in the README on GitHub too.\n- Nothing else has changed in this release."
