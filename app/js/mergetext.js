@@ -3,7 +3,7 @@
 
 // A sentence already ends here: a full stop, question mark, exclamation mark or ellipsis,
 // maybe inside closing quotes or brackets.
-const ENDED = /[.?!…]["'”’)\]]*$/;
+export const ENDED = /[.?!…]["'”’)\]]*$/;
 
 // A comma, semicolon or colon left at the end gives way to the full stop.
 const OPEN = /[,;:]+$/;

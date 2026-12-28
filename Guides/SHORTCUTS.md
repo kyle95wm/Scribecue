@@ -87,6 +87,7 @@ few differences.
 | `Tab` `Shift+Tab` | Next / previous field (text → start → end → notes) |
 | `Esc` or `Enter` | Close the block. It stays selected |
 | `Shift+Enter` | New line |
+| `Ctrl/Cmd+Enter` | [Split the block](TRANSCRIBING.md#splitting-merging-and-deleting) at the text cursor |
 | `↑` `↓` | Previous / next block, from the start or end time. In the text, they move the caret |
 | `Alt+Shift+←` `Alt+Shift+→` | Move the block one frame back / forward |
 | `Alt+Space` | Play / pause while typing |
