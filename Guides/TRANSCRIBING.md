@@ -235,7 +235,11 @@ It's good with clear narration, but check every line. Watch for:
 
 ### Splitting, merging and deleting
 
-- **`X`** splits the block at the playhead, for two lines you marked as one.
+- **`X`** splits the block at the playhead, for two lines you marked as one. The words
+  split about where the narrator has got to, or at the end of a sentence close by.
+- **`Ctrl/Cmd+Enter`**, while typing, splits the words exactly at the text cursor. The time
+  splits at the playhead, or is worked out from the words if the playhead isn't in the block.
+- A message says which word it split after. If that's wrong, `Ctrl/Cmd+Z` undoes it.
 - **`M`** merges the selected block with the next, for one line you marked as two. The
   next block's words follow on as another sentence.
 - **`Delete`**, or the **×** at the end of its row in the list, deletes a block, and
@@ -275,6 +279,7 @@ Once the whole programme is marked:
 | `A` / `S` | Set start / end to the playhead |
 | `Q` `W` / `E` `R` | Move the start / end by 100 ms (`Shift`: 10 ms) |
 | `X` / `M` | Split at the playhead / merge with the next block |
+| `Ctrl/Cmd+Enter` | Split at the text cursor, while typing |
 | `←` `→` | One frame back / forward |
 | `Alt+Shift+←` `Alt+Shift+→` | Start of this block, then the previous / the next block |
 | `/` | Search the blocks |

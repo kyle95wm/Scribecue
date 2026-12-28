@@ -71,6 +71,7 @@ import { matcher, count as countMatches, replaceIn, nextMatch } from './findrepl
 import { rangeIds, moveLimit, moveTicked, dragTicked, crossLimit, jumpZone, parseAmount, blockList } from './bulk.js';
 import { zonesAllowed, zonesShown, cleanZones, zoneAt, inZone, zoneLimits, parseSegments, zonesFromSegments, blocksInZones, newZoneId, zoneEdgeTo, markedZone, MIN_ZONE, LABEL_MAX } from './nogo.js';
 import { joinSentences } from './mergetext.js';
+import { splitAtShare, splitAtCursor, shareOf, lastWord } from './splittext.js';
 import { ADDABLE, readScript, pickBlocks, asProjectName, span as scriptSpan, endsAt, shiftScript, mergeScenes, mergeWords, countOverlaps, leftOutNote } from './addscript.js';
 import { autosaveState, AUTOSAVE_LABEL, AUTOSAVE_TIP, nextSave, canAutosave } from './autosave.js';
 import { comboOf, lookup, REC_LOCKED, bindings, comboText } from './keymap.js';
@@ -2191,30 +2192,37 @@ function addBlock(start, end) {
   return c;
 }
 
-function splitText(s) {
-  const lines = s.split('\n');
-  if (lines.length > 1) {
-    const h = Math.ceil(lines.length / 2);
-    return [lines.slice(0, h).join('\n'), lines.slice(h).join('\n')];
-  }
-  const words = s.split(' ');
-  if (words.length < 2) return [s, ''];
-  let best = 1, bestD = Infinity, acc = 0;
-  for (let i = 1; i < words.length; i++) {
-    acc += words[i - 1].length + 1;
-    const d = Math.abs(acc - s.length / 2);
-    if (d < bestD) { bestD = d; best = i; }
-  }
-  return [words.slice(0, best).join(' '), words.slice(best).join(' ')];
-}
+const lettersRead = (s) => spoken(s).length;
+const splitsAt = (c, t) => t > c.start + MIN_DUR && t < c.end - MIN_DUR;
 
+// X: the words split about where they've got to at the playhead (see splittext.js).
 function split() {
   if (qcLocked()) return toast('The script and timings are fixed in QC mode');
   const c = needSel(); if (!c) return;
   const t = now();
-  if (t <= c.start + MIN_DUR || t >= c.end - MIN_DUR) return toast('Move the playhead inside the selected cue to split');
+  if (!splitsAt(c, t)) return toast('Move the playhead inside the selected block to split it');
+  splitInto(c, t, splitAtShare(c.text, (t - c.start) / (c.end - c.start), lettersRead));
+}
+
+// Ctrl/Cmd+Enter while typing: the words split at the text cursor, and typing carries on in
+// the second half. The time splits at the playhead, or if that's outside the block, about
+// where those words are said.
+function splitHere() {
+  if (qcLocked()) return toast('The script and timings are fixed in QC mode');
+  const c = needSel(); if (!c) return;
+  const halves = splitAtCursor(edText.value, edText.selectionStart);
+  if (!halves) return toast('Put the text cursor between two words to split the block there');
+  const t = splitsAt(c, now()) ? now() : c.start + (c.end - c.start) * shareOf(halves, lettersRead);
+  if (!splitsAt(c, t)) return toast('This block is too short to split there');
+  edText.blur();
+  splitInto(c, t, halves);
+  editText();
+  edText.setSelectionRange(0, 0);
+  edit.split = true;
+}
+
+function splitInto(c, t, [a, b]) {
   pushUndo();
-  const [a, b] = splitText(c.text);
   // The second half reads as the first did: same voice, volume, dip and chosen speed.
   const c2 = Object.assign(mk(t, c.end, b, c.speed), c.voice ? { voice: c.voice } : {}, blockDipOf(c),
     isVol(c.vol) ? { vol: c.vol } : {}, c.pinned ? { pinned: true } : {});
@@ -2228,7 +2236,7 @@ function split() {
   for (const x of [c, c2]) { adapt(x); fitAuto(x); }
   changed();
   select(c2.id, { seek: false });
-  toast('Split');
+  toast(b ? `Split after “${lastWord(a)}”` : 'Split');
 }
 
 function merge() {
@@ -2622,7 +2630,10 @@ edText.addEventListener('keydown', (e) => {
   if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyP') { e.preventDefault(); openSay(); return; }
   if (editorKeys(e, edText)) return;
   const mod = e.metaKey || e.ctrlKey;
+  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) { e.preventDefault(); if (!e.repeat) splitHere(); return; }
   if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); closeEditor(true); return; }
+  // Straight after a split at the text cursor there's no typing to undo, so undo joins the block again.
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && edit?.split && !edit.pushed) { e.preventDefault(); edText.blur(); doUndo(); editText(); return; }
   if (mod && !e.shiftKey && !e.altKey && ['KeyB', 'KeyI', 'KeyU'].includes(e.code)) {
     e.preventDefault();
     toggleTag(e.code[3].toLowerCase());
