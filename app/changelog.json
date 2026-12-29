@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.165.0",
+    "date": "2026-12-29",
+    "notes": "## Your own sharing relay, set in one place\n\nThis is for people who run Scribecue in Docker with their own sharing relay. If you use the usual relay, there's nothing to do.\n\n- Your relay's address now goes in `.env`, so updates no longer clash with your settings. You don't need to edit Scribecue's files or use the browser's console any more.\n- A mistyped address stops the build, and says which setting to fix.\n- Google Drive stays off with your own relay until you add your own Google settings, also in `.env`.\n- **Already running a relay?** It keeps working as it is. To stop later updates clashing with your edits, move them over once: see [If you set up your relay before .env](https://github.com/kyle95wm/Scribecue/blob/main/Guides/SHARING.md#if-you-set-up-your-relay-before-env)."
+  },
+  {
     "version": "0.164.0",
     "date": "2026-12-28",
     "notes": "## Exports get their own windows\n\n- **Full mix**, **Description track** and **Extended video** now open in windows of their own, with just the choices for that export. They're no longer in the text to speech settings.\n- You can close the window and keep working. Progress shows under the header, and the result is there when you open the window again.\n- **Stop** now works the whole way through. Before, **Stop** under the header couldn't cancel a full mix, and a description track couldn't be stopped at all.\n- **Extended video** shows the loudness it uses, so you can change it there. It's the same setting as the full mix's.\n- These exports take turns with other long jobs, such as updating timings. Opening another script stops an export that's still running.\n\n## Fixed\n\n- In some windows, such as **Share** and the one for deleting blocks, `Enter` and `Space` acted on the script behind, and could add a block. They now press the button you're on.\n- Other keys, such as `Ctrl/Cmd+Z`, no longer reach the script while a window is open."
