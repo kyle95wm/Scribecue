@@ -1647,7 +1647,7 @@ docker compose up -d --build</code></pre>
           <button id="ttsPauseList" data-tip="Save a list of the pauses, with their times and lengths, to place them in another editor">Export pause list</button>
           <span id="ttsPauseStatus" class="dim"></span></p>
       </section>
-      <h3>Export description track</h3>
+      <h3 id="ttsExportHead">Export description track</h3>
       <p class="small">Save every block's reading as one audio file, each starting at its block's start
         time, ready to mix with the programme. Readings peak at −8 dBFS, leaving headroom for
         processing and mastering. An MP3 is much smaller than a WAV, and fine for sharing or
@@ -1665,7 +1665,7 @@ docker compose up -d --build</code></pre>
         <progress id="ttsExportBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the description track"></progress>
         <span id="ttsExportStatus" class="dim"></span></p>
       <p id="ttsExportNote" class="dim small"></p>
-      <h3>Export full mix</h3>
+      <h3 id="ttsMixExportHead">Export full mix</h3>
       <p class="small">Save the programme's sound and the readings together in one stereo file, as you
         hear them when you play: the programme is lowered under each reading as set above, or as the block
         says, and the levels follow the mix slider under the video. It uses the audio track that's
@@ -1722,7 +1722,7 @@ docker compose up -d --build</code></pre>
           the mix is AAC (Opus in a WebM).</p>
       </div>
       <section id="ttsExtVideo" hidden>
-        <h3>Export extended video</h3>
+        <h3 id="ttsExtVideoExportHead">Export extended video</h3>
         <p class="small">Save a new video that stops for each extended block: the picture holds while the
           block is read, then carries on. To mix it yourself, turn off Include the narration. You get the
           programme's sound at its own level, silent during each pause.</p>

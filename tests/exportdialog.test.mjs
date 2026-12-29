@@ -15,3 +15,13 @@ test('the Export window scrolls down, not sideways, in a short window', () => {
   assert.match(rule('.expscroll'), /max-height/);
   assert.match(rule('.expscroll'), /overflow: hidden auto/);
 });
+
+// They used to start at once with the last settings, before anyone could change them.
+test('exports with settings open at them and wait', () => {
+  const app = readFileSync(new URL('../app/js/app.js', import.meta.url), 'utf8');
+  for (const [action, button] of [['exportTrack', 'ttsExport'], ['exportMix', 'ttsMixExport'], ['exportExtended', 'ttsExtVideoExport']]) {
+    assert.match(app, new RegExp(`^  ${action}: .*showExport\\(${button}\\)`, 'm'));
+    assert.doesNotMatch(app, new RegExp(`\\b${button}\\.click\\(`));
+    assert.match(html, new RegExp(`<h3 id="${button}Head">`));
+  }
+});

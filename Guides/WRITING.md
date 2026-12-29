@@ -163,19 +163,22 @@ For other editors, **Export → Pause list** saves a CSV of where the video stop
 ### Extended video
 
 **Export → Extended video** saves a new video that stops for each extended block. The
-picture holds while the block is read, then carries on.
+picture holds while the block is read, then carries on. Its settings open first. Click
+**Export extended video** there to start.
 
-- **To mix it yourself:** turn off **Include the narration** first. You get the programme's sound at its own level, silent during each pause.
+- **To mix it yourself:** turn off **Include the narration** before you start. You get the programme's sound at its own level, silent during each pause.
 - **It takes time:** the whole picture is made again, so a film can take as long as it runs.
 - **It needs ffmpeg:** in Docker, it's made for you. Without it, you get the audio, a filter file and a command to [run yourself](GETTING-STARTED.md#running-ffmpeg-yourself).
 - **Once the narrator has recorded:** make it from their narration WAV instead, so it stops for their reads. See [An extended video for the narration](RECORDING.md#an-extended-video-for-the-narration).
 
 ## Exporting the full mix
 
-**Export → Full mix** saves the video's sound and the readings together in one file. It
-sounds just as it does when you play. It needs a Piper, Kokoro, Google or Amazon Polly voice.
+The full mix saves the video's sound and the readings together in one file. It sounds just
+as it does when you play. It needs a Piper, Kokoro, Google or Amazon Polly voice.
 
-Choose how under **Export full mix**, in the text to speech settings:
+1. Choose **Export → Full mix**. The text to speech settings open at **Export full mix**.
+2. Choose how to save it, from the table below.
+3. Click **Export full mix**, or press `Enter`.
 
 | Setting | Choices |
 |---------|---------|
