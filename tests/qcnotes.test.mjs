@@ -37,7 +37,8 @@ test('a smaller video is never made bigger', () => {
 });
 
 test('an ffmpeg from before reviewers’ videos says so', () => {
-  assert.equal(reviewVideoFrom({ burn: true, review: true }), true);
+  assert.equal(reviewVideoFrom({ burn: true, review: true, original: true }), true);
+  assert.equal(reviewVideoFrom({ burn: true, review: true }), 'old', 'it can’t add the original sound');
   assert.equal(reviewVideoFrom({ burn: true }), 'old');
   assert.equal(reviewVideoFrom({ burn: false }), false);
   assert.equal(reviewVideoFrom(null), false);

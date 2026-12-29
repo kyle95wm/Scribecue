@@ -227,7 +227,7 @@ test('heads-up: block text keeps italics and line breaks, and can’t be read as
   assert.equal(assText('{\\pos(0,0)} a\\Nb'), '(\\\u2060pos(0,0)) a\\\u2060Nb');
 });
 
-import { reviewJob, reviewCommand } from '../app/js/ffcmd.js';
+import { reviewJob, reviewCommand, REVIEW_TRACKS } from '../app/js/ffcmd.js';
 const review = (o = {}) => reviewJob({ height: 720, mix: true, fps: 30000 / 1001, ...o });
 
 test('a reviewer’s video counts its timecode at the script’s rate', () => {
@@ -244,6 +244,20 @@ test('a reviewer’s video has the mix in place of the video’s sound', () => {
   assert.match(command, /-map 0:v:0 -map 1:a:0 /);
   assert.ok(!command.includes('-shortest'));
   assert.equal(filter, '');
+});
+
+test('the original sound is a second track, off until it’s chosen', () => {
+  assert.ok(!('original' in review()), 'an older ffmpeg takes the rest');
+  assert.equal(review({ original: true }).original, true);
+  for (const pauses of [[], [{ at: 5, secs: 2 }]]) {
+    const { command } = reviewCommand({ video: 'Film.mov', mix: 'm.wav', original: 'o.wav', filter: 'f.txt', out: 'v.mp4', opts: review({ original: true }), pauses });
+    assert.match(command, /-i 'm.wav' -i 'o.wav' /);
+    assert.match(command, /-map 1:a:0 -map 2:a:0 /);
+    assert.match(command, /-disposition:a:0 default .*-disposition:a:1 0 /);
+    for (const [i, t] of REVIEW_TRACKS.entries()) assert.ok(command.includes(`-metadata:s:a:${i} handler_name="${t}"`));
+  }
+  const server = readFileSync(new URL('../ffmpeg/server.py', import.meta.url), 'utf8');
+  assert.ok(server.includes(`REVIEW_TRACKS = (${REVIEW_TRACKS.map((t) => `"${t}"`).join(', ')})`), 'Docker names them the same');
 });
 
 test('without the readings it keeps the video’s own sound', () => {

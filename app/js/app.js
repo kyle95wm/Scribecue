@@ -81,7 +81,7 @@ import { VERSION } from './update.js';
 import { initOpenSubs, openOpenSubs } from './osdialog.js';
 import { FIT_MIN, MAX_SPEED, RUN_OVER, runsPast, writeWav, pcmToWav, readingStarting, missingVoiceAdvice, hasGoogleKey, hasPollyKey, isPersonalGoogleKey, checkGoogleKey, setProjectGoogleKey, usingProjectGoogleKey, useProjectVoice, useProjectReading, restoreReading, VOICE_LOCKED } from './tts.js';
 import { trackFormat, mixFormat, encodeMp3 } from './mp3.js';
-import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, ffExact, plainName, narratorJob, narratorCopyFrom, reviewJob, reviewCommand } from './ffcmd.js';
+import { ffmpegCommands, holdFilter, extendedCommand, burnCommand, burnASS, needsASS, needsSubs, AHEADS, BURN_HEIGHTS, burnHeights, burnHeight, ffRate, ffExact, plainName, narratorJob, narratorCopyFrom, reviewJob, reviewCommand, REVIEW_TRACKS } from './ffcmd.js';
 import { buildDawMarkers, DAW_KINDS } from './dawmarkers.js';
 import { videoName, missing, silentSound, copiesSound, ownTrack, advice, noBrowserOpens, copyKind, TESTS } from './codecs.js';
 import { createLog, watchErrors, pictureWatch, track, voiceKind, checkServices, report as diagReport, exposeReport } from './diagnostics.js';
@@ -9576,10 +9576,10 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
   // Each row also keeps the block's own times, to find its place when the sheet comes back.
   let handle = null, writing = false;
   // The zip: the spreadsheet, how to fill it in, and the video if there's one.
-  // timecode: the video they watch has the time on it.
-  const save = async (rows, stops, { video = null, timecode = !!video, progress = () => {} } = {}) => {
+  // timecode: the video they watch has the time on it. original: and the programme's own sound.
+  const save = async (rows, stops, { video = null, timecode = !!video, original = false, progress = () => {} } = {}) => {
     const sent = rows.map((r, i) => ({ ...r, sent: { start: cues[i].start, end: cues[i].end, held: stops && isExtended(cues[i], all) && !!spoken(cues[i].text) } }));
-    const how = howTo({ kind: 'notes', main: sheet, video: video ? `${out}.mp4` : '', timecode });
+    const how = howTo({ kind: 'notes', main: sheet, video: video ? `${out}.mp4` : '', timecode, original });
     writing = true;
     return saveZip([{ name: HOW_TO, blob: new Blob([how]) }, { name: sheet, blob: await toQcXlsx(sent, { fps }) }, ...(video ? [{ name: `${out}.mp4`, blob: video }] : [])], { name: zip, handle, progress });
   };
@@ -9605,8 +9605,8 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
   try {
     const ext = file.name.split('.').pop().toLowerCase();
     if (ffmpeg && !FF_VIDEOS.includes(ext)) throw new Error(`ffmpeg can make it from an MP4, MOV, MKV or WebM video, not a .${ext} file`);
-    let rows = plainRows, pauses = [], mix = null;
-    const job = reviewJob({ height, mix: readings, fps });
+    let rows = plainRows, pauses = [], mix = null, original = null;
+    const job = reviewJob({ height, mix: readings, original: readings, fps });
     if (readings) {
       const reads = mixBlocks(pausing).map((b) => ({ ...b, voice: b.voice || qcVoice(b) }));
       const ids = cues.filter((c) => spoken(c.text)).map((c) => c.id);
@@ -9620,9 +9620,10 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
       const done = await mixProgramme({
         readings: made.map(({ w }, k) => ({ start: line.starts[k], samples: w.samples, rate: w.rate, dip: reads[k].dip, gain: reads[k].gain })),
         pauses, fade: tts.dipFade, video: levels.video, reading: levels.reading, kbps: 0, wavMix: true,
-        target: loud.lufs ?? null, ceiling: loud.ceiling, stems: false,
+        target: loud.lufs ?? null, ceiling: loud.ceiling, stems: false, original: true,
       }, file, status, (f) => step(0.1 + 0.2 * f, `Mixing: ${Math.round(f * 100)}%`));
       mix = done.files[0].blob;
+      original = done.files.find((f) => f.part === 'original').blob;
     } else if (browser && (await browserReview()).sound) {
       // The programme's own sound, in stereo.
       const done = await mixProgramme({ readings: [], pauses: [], fade: 0, video: 1, reading: 1, kbps: 0, wavMix: true, target: null, ceiling: LOUDNESS[''].ceiling, stems: false },
@@ -9631,22 +9632,22 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
     }
     // The video is made first, then goes in the zip: the last tenth of the bar.
     const pack = async () => {
-      const name = await save(rows, pausing, { video: await temp.file(), progress: (f) => step(0.9 + 0.1 * f, `Packing: ${Math.round(f * 100)}%`) });
+      const name = await save(rows, pausing, { video: await temp.file(), original: !!original, progress: (f) => step(0.9 + 0.1 * f, `Packing: ${Math.round(f * 100)}%`) });
       report(status, `Saved ${name}. Send it to the reviewer.`);
     };
     if (browser || ffmpeg) temp = await tempFile();
     if (browser) {
       const from = mix ? 0.3 : 0;
       step(from, 'Making the video: 0%');
-      await browserVideo('js/review-worker.js', { cmd: 'make', video: file, mix, handle: temp.handle, fps: ffExact(fps), height, pauses }, (f) => step(from + (0.9 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
+      await browserVideo('js/review-worker.js', { cmd: 'make', video: file, mixes: original ? [mix, original].map((blob, i) => ({ blob, name: REVIEW_TRACKS[i] })) : mix ? [{ blob: mix }] : [], handle: temp.handle, fps: ffExact(fps), height, pauses }, (f) => step(from + (0.9 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
       return void await pack();
     }
     if (!ffmpeg) {
       // What ffmpeg of one's own needs. A filter can't have just any letter in a file's name.
-      const names = { mix: `${base} QC mix.wav`, filter: `${base} QC filter.txt` };
-      const { command, filter } = reviewCommand({ video: file.name, mix: mix && names.mix, filter: names.filter, out: `${out}.mp4`, opts: job, pauses, track });
-      const parts = [[mix, names.mix], [filter && new Blob([filter], { type: 'text/plain' }), names.filter]].filter(([b]) => b);
-      const name = await save(rows, pausing, { timecode: true });
+      const names = { mix: `${base} QC mix.wav`, original: `${base} QC original sound.wav`, filter: `${base} QC filter.txt` };
+      const { command, filter } = reviewCommand({ video: file.name, mix: mix && names.mix, original: original && names.original, filter: names.filter, out: `${out}.mp4`, opts: job, pauses, track });
+      const parts = [[mix, names.mix], [original, names.original], [filter && new Blob([filter], { type: 'text/plain' }), names.filter]].filter(([b]) => b);
+      const name = await save(rows, pausing, { timecode: true, original: !!original });
       for (const [b, name] of parts) { saveBlob(b, name); await new Promise((ok) => setTimeout(ok, 300)); }
       report(status, `Saved ${andList([name, ...parts.map(([, n]) => n)])}. Once you’ve made the video, send it with the zip.`);
       return command;
@@ -9654,10 +9655,11 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
     if (ffJob) throw new Error('ffmpeg is making another file. Wait for it, then try again');
     const { id } = await ffCall('POST', 'jobs', { burn: job, video: ext, track, name: out, ...(pauses.length ? { pauses: pauses.map((p) => [p.at, p.secs]) } : {}) });
     ffJob = id;
-    const total = file.size + (mix?.size || 0), from = mix ? 0.3 : 0;
+    const wavs = (mix?.size || 0) + (original?.size || 0), total = file.size + wavs, from = mix ? 0.3 : 0;
     const sending = (n) => step(from + 0.1 * n / total, `Sending to ffmpeg: ${sv.sizeText(n)} of ${sv.sizeText(total)}`);
     if (mix) await ffPut(`jobs/${id}/mix`, mix, (f) => sending(f * mix.size));
-    await ffPut(`jobs/${id}/video`, file, (f) => sending((mix?.size || 0) + f * file.size));
+    if (original) await ffPut(`jobs/${id}/original`, original, (f) => sending(mix.size + f * original.size));
+    await ffPut(`jobs/${id}/video`, file, (f) => sending(wavs + f * file.size));
     await ffRun(id, (f) => step(from + 0.1 + (0.75 - from) * f, `Making the video: ${Math.round(f * 100)}%`));
     // ffmpeg deletes it once it has gone.
     ffFetch = new AbortController();

@@ -16,9 +16,10 @@
 //        mix slider; kbps: MP3s at this bitrate, or 0 for WAVs; wavMix: the mix as a WAV
 //        whatever kbps is, for ffmpeg to make into something else; target: the loudness to
 //        meet in LUFS, or null to leave it; ceiling: the highest peak, in dBFS; stems:
-//        also the lowered programme and the readings, each on its own.
+//        also the lowered programme and the readings, each on its own; original: also the
+//        programme as it was, never lowered, stopping at the same pauses so it's as long.
 // out: { type: 'progress', done: 0..1 } ... then
-//      { type: 'mix', files: [{ part: 'mix' | 'programme' | 'readings', blob }], loudness, was }
+//      { type: 'mix', files: [{ part: 'mix' | 'programme' | 'readings' | 'original', blob }], loudness, was }
 //      (loudness: the mix's, in LUFS; was: before meeting the target)
 //      or { type: 'unsupported' | 'error', message }
 
@@ -239,6 +240,8 @@ class Mixer {
     else {
       this.parts = [new Part('mix', rate, 2, job)];
       if (job.stems) this.parts.push(new Part('programme', rate, 2, job), new Part('readings', rate, 1, job));
+      // At the mix's level when nothing is read, so switching between them doesn't jump.
+      if (job.original) this.parts.push(this.original = new Part('original', rate, 2, job));
     }
     this.speed = job.fade > 0 ? 1 / (job.fade * rate) : Infinity;
     // Each reading's first and last frame here, and its samples per frame.
@@ -293,7 +296,7 @@ class Mixer {
 
   // One frame of the programme, lowered under the readings, with them added.
   put(l, r) {
-    const [mix, prog, said] = this.parts || [];
+    const [mix, prog, said] = this.job.stems ? this.parts || [] : [this.parts?.[0]];
     const i = this.n++;
     // Down while a reading plays and back up after, at the same pace as playback
     // (stepDip in tts.js): going all the way down, or back up, takes the fade.
@@ -311,6 +314,7 @@ class Mixer {
     else {
       mix.push(pl + d, pr + d);
       if (prog) { prog.push(pl, pr); said.push(d, d); }
+      this.original?.push(l * this.gainAll, r * this.gainAll);
     }
   }
 

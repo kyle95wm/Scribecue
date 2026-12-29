@@ -73,6 +73,25 @@ const unpack = async (as = {}) => {
   return files.map((f) => f.name);
 };
 const NOTES = ['How to review.txt', 'Film QC notes.xlsx'], BOTH = [...NOTES, 'Film QC video.mp4'];
+// The sound tracks in a video, as a player lists them: [name, on]. Read from its track headers.
+const tracks = async (name) => {
+  const d = await readFile(join(out, name)), found = [];
+  const walk = (from, to, t) => {
+    for (let p = from; p + 8 <= to;) {
+      const n = d.readUInt32BE(p), type = d.toString('latin1', p + 4, p + 8), big = n === 1, size = big ? Number(d.readBigUInt64BE(p + 8)) : n || to - p, body = p + (big ? 16 : 8);
+      if (size < 8) break;
+      if (type === 'trak') { const one = {}; walk(body, p + size, one); if (one.kind === 'soun') found.push([one.name, one.on]); }
+      else if (['moov', 'mdia', 'udta'].includes(type)) walk(body, p + size, t);
+      else if (t && type === 'tkhd') t.on = !!(d[body + 3] & 1);
+      else if (t && type === 'hdlr') t.kind = d.toString('latin1', body + 8, body + 12);
+      else if (t && type === 'name') t.name = d.toString('utf8', body, p + size).replace(/\0/g, '');
+      p += size;
+    }
+  };
+  walk(0, d.length, null);
+  return found;
+};
+const TWO = [['With description', true], ['Original sound', false]];
 const temps = () => js(`(async () => { const names = []; for await (const n of (await navigator.storage.getDirectory()).keys()) if (n.startsWith('qc-package-')) names.push(n); return names.length; })()`);
 const sheet = async (name) => {
   const files = await readZip(new Blob([await readFile(join(out, name))]));
@@ -139,6 +158,8 @@ try {
   console.log(await status());
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   assert.deepEqual(saved, [ZIP]); assert.deepEqual(await unpack(), BOTH);
+  assert.deepEqual(await tracks('Film QC video.mp4'), TWO, 'ffmpeg adds the original sound');
+  assert.match(await readFile(join(out, 'How to review.txt'), 'utf8'), /two sound tracks/);
   const rows = await sheet('Film QC notes.xlsx');
   console.log(rows.slice(1, 4).map((r) => r.join(' | ')).join('\n'));
   assert.deepEqual(rows.slice(1, 4).map((r) => r.at(-1).split('|')[0]), blocks.map((b) => b.uid));
@@ -184,6 +205,7 @@ try {
   console.log(`In the browser, 6×: ${((Date.now() - t) / 1000).toFixed(1)} s; long tasks: ${JSON.stringify((await js('__long')).sort((a, b) => b - a).slice(0, 5))} ms`);
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await js('__keep()'); assert.deepEqual(await unpack({ 'Film QC video.mp4': 'Browser QC video.mp4' }), BOTH);
+  assert.deepEqual(await tracks('Browser QC video.mp4'), TWO, 'and so does the browser');
   await sleep(500); assert.equal(await temps(), kept, 'nothing is left in the browser’s storage');
   // Stopped: no half-made zip or video is left.
   await click('qcExportStart'); await until(`document.getElementById('qcExportProgress').value > 0.45`, 120, 'it again'); await click('qcExportStop'); await sleep(2500);
@@ -192,7 +214,7 @@ try {
   // Without the readings: the programme's own sound, at 480p.
   await click('qcVideoReadings'); await js(`document.querySelector('#qcVideoHeight [data-height="480"]').click(); true`);
   await click('qcExportStart'); await until(`/^Saved .* Send it to/.test(document.getElementById('qcExportStatus').textContent)`, 240, 'the video without readings');
-  await js(`__keep()`); await unpack({ 'Film QC video.mp4': 'Browser plain.mp4' }); await js(`document.querySelector('#qcVideoHeight [data-height="720"]').click(); true`);
+  await js(`__keep()`); await unpack({ 'Film QC video.mp4': 'Browser plain.mp4' }); assert.equal((await tracks('Browser plain.mp4')).length, 1); assert.doesNotMatch(await readFile(join(out, 'How to review.txt'), 'utf8'), /two sound tracks/); await js(`document.querySelector('#qcVideoHeight [data-height="720"]').click(); true`);
   // Not choosing where to save makes nothing.
   saved.length = 0;
   await js(`window.showSaveFilePicker = async () => { throw new DOMException('x', 'AbortError'); }; true`);
@@ -209,7 +231,7 @@ try {
     await click('qcExportStart');
     await until(`!document.getElementById('qcNotesCmds').hidden`, 120, 'the command');
     await sleep(500);
-    assert.deepEqual(saved, [ZIP, 'Film QC mix.wav', 'Film QC filter.txt']);
+    assert.deepEqual(saved, [ZIP, 'Film QC mix.wav', 'Film QC original sound.wav', 'Film QC filter.txt']);
     await writeFile(join(out, 'command.txt'), await js(`document.getElementById('qcNotesCmd').textContent`));
     for (const [w, hh] of [[1440, 900], [900, 500], [720, 600]]) {
       await size(w, hh); await js(`document.getElementById('qcExportClose').scrollIntoView({ block: 'end' }); true`); await sleep(200); await shoot(`5-command-${w}`);
