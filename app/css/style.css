@@ -1403,6 +1403,8 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 }
 .ttsgrid select:disabled, .updbox select:disabled, .favs .fav:disabled { color: var(--dim); cursor: default; }
 .updopt + .updopt { margin-top: 6px; }
+/* An export's choices, fixed while it runs. */
+.expopts[inert] { opacity: 0.5; }
 .warnbox { padding: 8px 10px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-size: 13px; }
 .warnbox[hidden] { display: none; }
 #edStats .tts { white-space: nowrap; }
@@ -1471,7 +1473,7 @@ button.danger:disabled { color: var(--dim); border-color: var(--line); font-weig
 .ffonly[hidden], #ttsWeb[hidden], #ttsWebGet[hidden], #ttsAllStop[hidden], #ttsAllExactRow[hidden], #ttsAll[hidden], #ttsExport[hidden], #ttsFitAll[hidden], #ttsFitStop[hidden], .jobbar[hidden] { display: none; }
 .nocopy .ffonly { display: none; }
 .jobbar { width: 220px; height: 10px; vertical-align: middle; accent-color: var(--accent); }
-#ttsPiperNote:empty, #ttsExportNote:empty { display: none; }
+#ttsPiperNote:empty, #ttsExportNote:empty, #ttsMixNote:empty, #ttsExtNote:empty, #trackDlg [role="status"]:empty, #mixDlg [role="status"]:empty, #extDlg [role="status"]:empty { display: none; }
 .edspeed { display: inline-flex; align-items: center; gap: 4px; }
 /* Pops up under a selection in the block text, to set how it sounds. */
 #selSay { position: fixed; z-index: 40; padding: 2px 8px; font: 12px var(--mono); color: var(--accent); background: var(--panel2); border: 1px solid var(--accent); border-radius: 5px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }

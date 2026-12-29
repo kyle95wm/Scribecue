@@ -987,6 +987,112 @@ docker compose up -d --build</code></pre>
     <div class="updbtns"><button id="burnGo" class="hl">Make video</button><button id="burnStop" hidden>Stop</button><button id="burnClose">Close</button></div>
   </dialog>
 
+  <dialog id="trackDlg" class="updbox" aria-labelledby="trackTitle">
+    <h2 id="trackTitle">Description track</h2>
+    <p>Every block's reading in one audio file, each at its block's start time, ready to mix with the programme.</p>
+    <div class="expopts">
+      <div class="ttsgrid">
+        <label for="ttsTrackAs">Save as</label>
+        <select id="ttsTrackAs">
+          <option value="wav">WAV: full quality, about 160 MB an hour</option>
+          <option value="mp3-160">MP3, 160 kbps: about 72 MB an hour</option>
+          <option value="mp3-96">MP3, 96 kbps: about 43 MB an hour</option>
+          <option value="mp3-64">MP3, 64 kbps: about 29 MB an hour</option>
+        </select>
+      </div>
+    </div>
+    <p class="dim small">For the final mix, choose WAV. Readings peak at −8 dBFS, leaving room for processing.</p>
+    <p class="dim small exppauses" hidden>The pauses for extended blocks are kept, so it runs longer than the video. You can turn them off in the text to speech settings.</p>
+    <p id="ttsExportNote" class="dim small"></p>
+    <p id="ttsExportStatus" class="dim small" role="status"></p>
+    <progress id="ttsExportBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the description track"></progress>
+    <div class="updbtns"><button id="ttsExport" class="hl">Export</button><button id="ttsExportStop" hidden>Stop</button><button class="expsettings">Text to speech settings</button><button id="trackClose">Close</button></div>
+  </dialog>
+  <dialog id="mixDlg" class="updbox" aria-labelledby="mixTitle">
+    <h2 id="mixTitle">Full mix</h2>
+    <p>The programme and the readings in one stereo file, as you hear them when you play. It uses the audio track that's playing.</p>
+    <div class="expopts">
+      <div class="ttsgrid">
+        <label for="ttsMixAs">Save as</label>
+        <select id="ttsMixAs">
+          <option value="wav">WAV: full quality, about 690 MB an hour</option>
+          <option value="mp3-320">MP3, 320 kbps: about 144 MB an hour</option>
+          <option value="mp3-192">MP3, 192 kbps: about 86 MB an hour</option>
+          <option value="mp3-128">MP3, 128 kbps: about 58 MB an hour</option>
+          <option value="aac" class="ffonly" hidden>AAC (.m4a), 256 kbps: about 115 MB an hour</option>
+          <option value="ac3" class="ffonly" hidden>AC-3 (Dolby Digital), 384 kbps: about 173 MB an hour</option>
+          <option value="eac3" class="ffonly" hidden>E-AC-3 (Dolby Digital Plus), 256 kbps: about 115 MB an hour</option>
+        </select>
+        <label for="ttsMixInto">In the video</label>
+        <select id="ttsMixInto">
+          <option value="">No, just the audio</option>
+          <option value="add">Yes, as an extra audio description track</option>
+          <option value="replace">Yes, in place of its sound</option>
+        </select>
+        <label for="ttsLoudness">Loudness</label>
+        <select id="ttsLoudness">
+          <option value="">As it comes</option>
+          <option value="ebu">−23 LUFS: broadcast in Europe (EBU R 128)</option>
+          <option value="atsc">−24 LUFS: broadcast in North America (ATSC A/85)</option>
+          <option value="online">−16 LUFS: podcasts and the web</option>
+          <option value="streaming">−14 LUFS: streaming services</option>
+        </select>
+      </div>
+      <label class="updopt"><input type="checkbox" id="ttsStems"> Also save the programme and the readings
+        as separate files (stems), to mix again in an editor</label>
+    </div>
+    <p class="dim small ffonly">In the video, the mix is AAC, or AC-3 or E-AC-3 if chosen above (Opus in a WebM).
+      ffmpeg on this computer makes the copy, so Docker needs room for one while it works.</p>
+    <p class="dim small" id="ttsMixBrowser">In the video, your browser makes the copy: it asks where to save
+      it first. The mix is AAC (Opus in a WebM). Subtitle tracks aren't copied.</p>
+    <p class="dim small exppauses" id="ttsMixLonger" hidden>The pauses for extended blocks make the mix longer than the video, so it
+      can't go in it. Use Extended video, or turn the pauses off in the text to speech settings.</p>
+    <p id="ttsMixNote" class="dim small"></p>
+    <p id="ttsMixStatus" class="dim small" role="status"></p>
+    <progress id="ttsMixBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the full mix"></progress>
+    <div id="ttsMixCmds" class="ffcmds" hidden>
+      <p>To put the mix in the video with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a>
+        on your computer, run one of these in a folder with the video and the mix:</p>
+      <p class="ffcmdhead">As an extra audio description track <button id="ttsCmdAddCopy">Copy</button></p>
+      <pre id="ttsCmdAdd"></pre>
+      <p class="ffcmdhead">In place of its sound <button id="ttsCmdReplaceCopy">Copy</button></p>
+      <pre id="ttsCmdReplace"></pre>
+      <p class="dim small">The picture and other tracks are copied as they are, so it's quick. In the video,
+        the mix is AAC (Opus in a WebM).</p>
+    </div>
+    <div class="updbtns"><button id="ttsMixExport" class="hl">Export</button><button id="ttsMixStop" hidden>Stop</button><button class="expsettings">Text to speech settings</button><button id="mixClose">Close</button></div>
+  </dialog>
+  <dialog id="extDlg" class="updbox" aria-labelledby="extTitle">
+    <h2 id="extTitle">Extended video</h2>
+    <p>A new video that stops for each extended block: the picture holds while the block is read, then carries on.</p>
+    <div class="expopts">
+      <p class="updstatus"><button id="ttsExtNarration" aria-pressed="true" data-tip="Turn this off for the programme's sound alone, to add the narration in an editor">Include the narration</button></p>
+      <div class="ttsgrid">
+        <label for="ttsExtLoudness">Loudness</label>
+        <select id="ttsExtLoudness">
+          <option value="">As it comes</option>
+          <option value="ebu">−23 LUFS: broadcast in Europe (EBU R 128)</option>
+          <option value="atsc">−24 LUFS: broadcast in North America (ATSC A/85)</option>
+          <option value="online">−16 LUFS: podcasts and the web</option>
+          <option value="streaming">−14 LUFS: streaming services</option>
+        </select>
+      </div>
+    </div>
+    <p class="dim small">To mix it yourself, turn off Include the narration. You get the programme's sound at its own level, silent during each pause.</p>
+    <p class="dim small">The whole picture is made again, so a film can take as long as it runs. This
+      needs ffmpeg. Without it, you get the audio and a command to run ffmpeg yourself.</p>
+    <p id="ttsExtNote" class="dim small"></p>
+    <p id="ttsExtStatus" class="dim small" role="status"></p>
+    <progress id="ttsExtBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the extended video"></progress>
+    <div id="ttsExtCmds" class="ffcmds" hidden>
+      <p>To make the video with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a> on
+        your computer, run this in a folder with the video and both files you just saved:</p>
+      <p class="ffcmdhead">Extended video <button id="ttsExtCmdCopy">Copy</button></p>
+      <pre id="ttsExtCmd"></pre>
+    </div>
+    <div class="updbtns"><button id="ttsExtVideoExport" class="hl">Export</button><button id="ttsExtStop" hidden>Stop</button><button class="expsettings">Text to speech settings</button><button id="extClose">Close</button></div>
+  </dialog>
+
   <dialog id="shareDlg" class="updbox" aria-labelledby="shareTitle">
     <h2 id="shareTitle">Share this project</h2>
     <p id="shareIntro"></p>
@@ -1646,98 +1752,6 @@ docker compose up -d --build</code></pre>
         <p class="updstatus"><button id="ttsKeepPauses" aria-pressed="true" data-tip="Exports stop the programme while extended blocks are read. Turn this off to keep the video's timing">Keep the pauses</button>
           <button id="ttsPauseList" data-tip="Save a list of the pauses, with their times and lengths, to place them in another editor">Export pause list</button>
           <span id="ttsPauseStatus" class="dim"></span></p>
-      </section>
-      <h3 id="ttsExportHead">Export description track</h3>
-      <p class="small">Save every block's reading as one audio file, each starting at its block's start
-        time, ready to mix with the programme. Readings peak at −8 dBFS, leaving headroom for
-        processing and mastering. An MP3 is much smaller than a WAV, and fine for sharing or
-        checking; for the final mix, a WAV keeps everything.</p>
-      <div class="ttsgrid">
-        <label for="ttsTrackAs">Save as</label>
-        <select id="ttsTrackAs">
-          <option value="wav">WAV: full quality, about 160 MB an hour</option>
-          <option value="mp3-160">MP3, 160 kbps: about 72 MB an hour</option>
-          <option value="mp3-96">MP3, 96 kbps: about 43 MB an hour</option>
-          <option value="mp3-64">MP3, 64 kbps: about 29 MB an hour</option>
-        </select>
-      </div>
-      <p class="updstatus"><button id="ttsExport">Export description track</button>
-        <progress id="ttsExportBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the description track"></progress>
-        <span id="ttsExportStatus" class="dim"></span></p>
-      <p id="ttsExportNote" class="dim small"></p>
-      <h3 id="ttsMixExportHead">Export full mix</h3>
-      <p class="small">Save the programme's sound and the readings together in one stereo file, as you
-        hear them when you play: the programme is lowered under each reading as set above, or as the block
-        says, and the levels follow the mix slider under the video. It uses the audio track that's
-        playing. A loudness target brings the whole mix to that level; either way, peaks stay under
-        −1 dBFS (−2 for ATSC).</p>
-      <div class="ttsgrid">
-        <label for="ttsMixAs">Save as</label>
-        <select id="ttsMixAs">
-          <option value="wav">WAV: full quality, about 690 MB an hour</option>
-          <option value="mp3-320">MP3, 320 kbps: about 144 MB an hour</option>
-          <option value="mp3-192">MP3, 192 kbps: about 86 MB an hour</option>
-          <option value="mp3-128">MP3, 128 kbps: about 58 MB an hour</option>
-          <option value="aac" class="ffonly" hidden>AAC (.m4a), 256 kbps: about 115 MB an hour</option>
-          <option value="ac3" class="ffonly" hidden>AC-3 (Dolby Digital), 384 kbps: about 173 MB an hour</option>
-          <option value="eac3" class="ffonly" hidden>E-AC-3 (Dolby Digital Plus), 256 kbps: about 115 MB an hour</option>
-        </select>
-        <label for="ttsMixInto">In the video</label>
-        <select id="ttsMixInto">
-          <option value="">No, just the audio</option>
-          <option value="add">Yes, as an extra audio description track</option>
-          <option value="replace">Yes, in place of its sound</option>
-        </select>
-        <label for="ttsLoudness">Loudness</label>
-        <select id="ttsLoudness">
-          <option value="">As it comes</option>
-          <option value="ebu">−23 LUFS: broadcast in Europe (EBU R 128)</option>
-          <option value="atsc">−24 LUFS: broadcast in North America (ATSC A/85)</option>
-          <option value="online">−16 LUFS: podcasts and the web</option>
-          <option value="streaming">−14 LUFS: streaming services</option>
-        </select>
-      </div>
-      <p class="dim small ffonly">With ffmpeg: in the video, the mix is AAC, or AC-3 or E-AC-3 if chosen
-        above (Opus in a WebM). The picture and other tracks are copied as they are. The video is sent to
-        ffmpeg on this computer, so Docker needs room for a copy while it works.</p>
-      <p class="dim small" id="ttsMixBrowser">In the video, your browser makes the copy: it asks where to save
-        it first. The mix is AAC (Opus in a WebM). The picture and sound tracks are copied as they are,
-        but not subtitle tracks.</p>
-      <label class="updopt"><input type="checkbox" id="ttsStems"> Also save the programme and the readings
-        as separate files (stems), to mix again in an editor</label>
-      <p class="updstatus"><button id="ttsMixExport">Export full mix</button>
-        <progress id="ttsMixBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the full mix"></progress>
-        <button id="ttsMixStop" hidden>Stop</button> <span id="ttsMixStatus" class="dim"></span></p>
-      <p id="ttsMixNote" class="dim small"></p>
-      <p id="ttsMixLonger" class="dim small" hidden>With the pauses, the mix is longer than the video, so it
-        can't go in it. Use Export extended video.</p>
-      <div id="ttsMixCmds" class="ffcmds" hidden>
-        <p>To put the mix in the video with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a>
-          on your computer, run one of these in a folder with the video and the mix:</p>
-        <p class="ffcmdhead">As an extra audio description track <button id="ttsCmdAddCopy">Copy</button></p>
-        <pre id="ttsCmdAdd"></pre>
-        <p class="ffcmdhead">In place of its sound <button id="ttsCmdReplaceCopy">Copy</button></p>
-        <pre id="ttsCmdReplace"></pre>
-        <p class="dim small">The picture and other tracks are copied as they are, so it's quick. In the video,
-          the mix is AAC (Opus in a WebM).</p>
-      </div>
-      <section id="ttsExtVideo" hidden>
-        <h3 id="ttsExtVideoExportHead">Export extended video</h3>
-        <p class="small">Save a new video that stops for each extended block: the picture holds while the
-          block is read, then carries on. To mix it yourself, turn off Include the narration. You get the
-          programme's sound at its own level, silent during each pause.</p>
-        <p class="dim small">The whole picture is made again, so a film can take as long as it runs. This
-          needs ffmpeg. Without it, you get the audio and a command to run ffmpeg yourself.</p>
-        <p class="updstatus"><button id="ttsExtNarration" aria-pressed="true" data-tip="Turn this off for the programme's sound alone, to add the narration in an editor">Include the narration</button>
-          <button id="ttsExtVideoExport">Export extended video</button>
-          <progress id="ttsExtBar" class="jobbar" max="1" value="0" hidden aria-label="Exporting the extended video"></progress>
-          <button id="ttsExtStop" hidden>Stop</button> <span id="ttsExtStatus" class="dim"></span></p>
-        <div id="ttsExtCmds" class="ffcmds" hidden>
-          <p>To make the video with <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg</a> on
-            your computer, run this in a folder with the video and both files you just saved:</p>
-          <p class="ffcmdhead">Extended video <button id="ttsExtCmdCopy">Copy</button></p>
-          <pre id="ttsExtCmd"></pre>
-        </div>
       </section>
       </div>
       <div id="ttsOnlineVoices">

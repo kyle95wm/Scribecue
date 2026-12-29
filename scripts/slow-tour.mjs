@@ -473,8 +473,13 @@ try {
 
   if (section('exports')) {
     const saved = () => js('window.__m.saved.length');
+    const PICKS = { '#ttsExport': 'exportTrack', '#ttsMixExport': 'exportMix', '#ttsExtVideoExport': 'exportExtended' };
+    const openExport = async (button) => {
+      await js(`document.querySelector('[data-act=exportDialog]').click(); document.querySelector('input[name=expPick][value=${PICKS[button]}]').click(); document.getElementById('exportGo').click(); 1`);
+      await sleep(500);
+    };
     const exporting = (name, button, statusEl, secs) => step(name, async () => {
-      await press('V', 'KeyV', { mods: MODS.alt | MODS.shift, text: 'V' }); await sleep(500);
+      await openExport(button);
       const n = await saved();
       const status = `document.getElementById('${statusEl}').textContent`;
       await js(`${status} = ''; 1`);
@@ -499,7 +504,7 @@ try {
     await step('Export the full mix in the video', async () => {
       // The last export may still be finishing: wait for its button, then for this one's message.
       await until(`!document.getElementById('ttsMixExport').hidden`, 600, 500);
-      await press('V', 'KeyV', { mods: MODS.alt | MODS.shift, text: 'V' }); await sleep(500);
+      await openExport('#ttsMixExport');
       await js(`document.getElementById('ttsMixStatus').textContent = ''; 1`);
       await click('#ttsMixExport');
       await until(`/^Saved .*\\.mp4|^Couldn|Couldn’t put/.test(document.getElementById('ttsMixStatus').textContent)`, 2400, 500);

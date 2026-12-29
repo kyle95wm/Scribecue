@@ -576,7 +576,7 @@ export function useProjectReading({ base = null, skipNotes = null } = {}) {
   if (!Object.keys(next).some((k) => tts[k] !== next[k])) return;
   Object.assign(tts, next);
   save();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   hooks.changed();
 }
 // A shared project's voice, from its owner: it reads with that, here too. Kept in the
@@ -587,7 +587,7 @@ export function useProjectVoice(uri) {
   tts.voice = uri;
   save();
   warmUp();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   hooks.changed();
   checkVoice();
 }
@@ -859,7 +859,7 @@ export const webPiper = { offered: null, engine: 0, engineReady: false, download
 function startWorker() {
   const p = { w: new Worker(new URL('./piper-worker.js', import.meta.url), { type: 'module' }), asks: new Map(), queue: [], sent: 0, idle: null };
   p.w.addEventListener('message', ({ data: m }) => {
-    if (m.op === 'progress') { webPiper.downloading = m; if ($('ttsDlg').open) renderWeb(); return; }
+    if (m.op === 'progress') { webPiper.downloading = m; if (showing()) renderWeb(); return; }
     const a = p.asks.get(m.id);
     if (!a) return;
     p.asks.delete(m.id);
@@ -1009,7 +1009,7 @@ export async function loadPiper(all = false) {
     voices = allowed();
     piperKnown = true;
     hooks.changed();
-    if ($('ttsDlg').open) render();
+    if (showing()) render();
     warmUp();
     checkVoice();
     return tts.piper.length;
@@ -1023,7 +1023,7 @@ export async function loadPiper(all = false) {
   voices = allowed();
   piperKnown = true;
   hooks.changed();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   checkVoice();
   return tts.piper.length;
 }
@@ -1058,7 +1058,7 @@ function kokoroStart() {
   if (kokoroWorker) return kokoroWorker;
   const w = new Worker(new URL('./kokoro-worker.js', import.meta.url), { type: 'module' });
   w.addEventListener('message', ({ data: m }) => {
-    if (m.op === 'progress') { webKokoro.downloading = m; if ($('ttsDlg').open) renderKokoro(); return; }
+    if (m.op === 'progress') { webKokoro.downloading = m; if (showing()) renderKokoro(); return; }
     const a = kokoroAsks.get(m.id);
     if (!a) return;
     kokoroAsks.delete(m.id);
@@ -1118,7 +1118,7 @@ async function loadKokoro(all = false) {
 function kokoroChanged() {
   voices = allowed();
   hooks.changed();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   warmUp();
   checkVoice();
   kokoroRest();
@@ -1238,7 +1238,7 @@ export async function loadGoogle() {
   }
   voices = allowed();
   hooks.changed();
-  if ($('ttsDlg').open) render(error);
+  if (showing()) render(error);
   checkVoice();
   return error;
 }
@@ -1280,7 +1280,7 @@ export async function loadPolly() {
   voices = allowed();
   hooks.changed();
   pollyProblem = error;
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   checkVoice();
   return error;
 }
@@ -1909,7 +1909,6 @@ function render(googleError = '') {
   const names = [...new Set(own)].map((uri) => voices.find((v) => v.voiceURI === uri)?.name || voiceLabel(uri));
   $('ttsBlockVoicesText').textContent = `${own.length === 1 ? '1 block has' : `${own.length} blocks have`} a voice of ${own.length === 1 ? 'its' : 'their'} own: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`;
   $('ttsMakeNote').textContent = piper ? '' : 'Needs a Piper, Kokoro, Google or Amazon Polly voice: the browser\'s own voices can\'t be kept.';
-  $('ttsExportNote').textContent = piper ? '' : 'Needs a Piper, Kokoro, Google or Amazon Polly voice: the browser\'s own voices can\'t be recorded.';
   $('ttsBody').classList.toggle('off', !tts.on);
   $('ttsBase').value = String(Math.round(tts.base * 100));
   $('ttsBaseOut').textContent = `${Math.round(tts.base * 100)}%`;
@@ -1931,14 +1930,15 @@ function render(googleError = '') {
   $('ttsDipCustomWrap').hidden = !dipCustom;
   if (document.activeElement !== $('ttsDipCustom')) $('ttsDipCustom').value = tts.dipDb;
   $('ttsDipFade').value = String(tts.dipFade);
-  $('ttsLoudness').value = tts.loudness;
+  $('ttsLoudness').value = $('ttsExtLoudness').value = tts.loudness;
+  $('ttsExtLoudness').disabled = !tts.extNarration;
   $('ttsStems').checked = !!tts.stems;
   $('ttsDipDb').disabled = $('ttsDipFade').disabled = $('ttsDipCustom').disabled = !tts.duck;
   $('ttsMixExport').disabled = !piper;
   $('ttsExtVideoExport').disabled = !piper;
   $('ttsKeepPauses').setAttribute('aria-pressed', String(tts.keepPauses));
   $('ttsExtNarration').setAttribute('aria-pressed', String(tts.extNarration));
-  $('ttsMixNote').textContent = piper ? '' : 'Needs a Piper, Kokoro, Google or Amazon Polly voice: the browser\'s own voices can\'t be recorded.';
+  for (const id of ['ttsExportNote', 'ttsMixNote', 'ttsExtNote']) $(id).textContent = piper ? '' : 'Needs a Piper, Kokoro, Google or Amazon Polly voice: the browser\'s own voices can\'t be recorded. Choose one in the text to speech settings.';
   $('ttsOnline').checked = tts.online;
   if (document.activeElement !== $('ttsSample')) $('ttsSample').value = testLine();
   $('ttsTest').disabled = !testLine().trim();
@@ -1971,7 +1971,7 @@ export function startFresh() {
   tts.base = f.base;
   save();
   warmUp();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   hooks.changed();
   checkVoice();
 }
@@ -2000,7 +2000,7 @@ export function setTtsOption(k, v) {
   tts[k] = v;
   save();
   warmUp();
-  if ($('ttsDlg').open) render();
+  if (showing()) render();
   hooks.changed();
   if (k === 'voice' || k === 'on') checkVoice();
 }
@@ -2025,15 +2025,21 @@ export async function checkFfmpeg() {
   return tts.ffmpeg;
 }
 
+// The text to speech settings, or an export's window with choices of its own.
+const EXPORTS = ['trackDlg', 'mixDlg', 'extDlg'];
+const showing = () => $('ttsDlg').open || EXPORTS.some((id) => $(id).open);
 export function openTts() {
+  // Always, even when it's open: it may be showing its other section, or search results.
+  openWith($('ttsDlg'));
+}
+export function openWith(dialog) {
   render();
   hooks.panelOpened?.();
   loadPiper(true); // in case Piper was started since
   checkFfmpeg();
   if (readKey()) loadGoogle(); // in case the key's voices have changed
   if (pollyCreds()) loadPolly();
-  // Always, even when it's open: it may be showing its other section, or search results.
-  $('ttsDlg').showModal();
+  dialog.showModal();
 }
 
 export function initTts(h) {
@@ -2086,7 +2092,7 @@ export function initTts(h) {
     else set('dipDb', v);
   });
   $('ttsDipFade').addEventListener('change', (e) => set('dipFade', +e.target.value));
-  $('ttsLoudness').addEventListener('change', (e) => set('loudness', e.target.value));
+  for (const id of ['ttsLoudness', 'ttsExtLoudness']) $(id).addEventListener('change', (e) => set('loudness', e.target.value));
   $('ttsStems').addEventListener('change', (e) => set('stems', e.target.checked));
   $('ttsOnline').addEventListener('change', (e) => {
     // Turning online voices off also drops an online voice that was chosen.

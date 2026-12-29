@@ -42,15 +42,14 @@ there first.
 | **Dip** | The open block | That block's dip: more, less or none |
 | **Vol** | The open block | That block's reading: quieter or louder |
 
-Then choose **Export → Full mix**. The text to speech settings open at **Export full mix**.
-Pick:
+Then choose **Export → Full mix**, and pick:
 
 - **Save as:** WAV, or a much smaller MP3.
 - **Loudness:** as it comes, or a target, such as −23 LUFS for broadcast in Europe or
   −24 LUFS in North America.
 - **Stems:** also save the lowered programme and the readings on their own.
 
-Click **Export full mix** to start.
+Click **Export** to start.
 
 To put the mix into the video, see [Putting it in the video](WRITING.md#putting-it-in-the-video).
 

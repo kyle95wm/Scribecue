@@ -38,7 +38,7 @@ export function encodeMp3(pcm, rate, kbps, progress = () => {}) {
     try { w = new Worker(new URL('./mp3-worker.js', import.meta.url)); } catch { return reject(new Error('workers are unavailable')); }
     const end = (f, v) => { w.terminate(); f(v); };
     w.onmessage = ({ data: m }) => {
-      if (m.type === 'progress') progress(m.done);
+      if (m.type === 'progress') { try { progress(m.done); } catch (e) { end(reject, e); } } // stopped
       else if (m.type === 'done') end(resolve, m.blob);
       else end(reject, new Error(m.message));
     };
