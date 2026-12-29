@@ -298,8 +298,8 @@ Then build and start it:
 docker compose up -d --build
 ```
 
-Reload Scribecue, and the new choices appear under **Export full mix** in the text to
-speech settings. The container takes about 240 MB.
+Reload Scribecue, and the new choices appear in **Export → Full mix**. The container takes
+about 240 MB.
 
 ffmpeg also makes a [video with subtitles](GETTING-STARTED.md#exporting): the script and the
 timecode burnt into a copy of the video. If ffmpeg was set up before this came in, run

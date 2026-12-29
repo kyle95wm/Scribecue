@@ -16,12 +16,28 @@ test('the Export window scrolls down, not sideways, in a short window', () => {
   assert.match(rule('.expscroll'), /overflow: hidden auto/);
 });
 
+const app = readFileSync(new URL('../app/js/app.js', import.meta.url), 'utf8');
+const dialog = (id) => html.match(new RegExp(`<dialog id="${id}"[\\s\\S]*?</dialog>`))?.[0] ?? '';
+
 // They used to start at once with the last settings, before anyone could change them.
-test('exports with settings open at them and wait', () => {
-  const app = readFileSync(new URL('../app/js/app.js', import.meta.url), 'utf8');
-  for (const [action, button] of [['exportTrack', 'ttsExport'], ['exportMix', 'ttsMixExport'], ['exportExtended', 'ttsExtVideoExport']]) {
-    assert.match(app, new RegExp(`^  ${action}: .*showExport\\(${button}\\)`, 'm'));
+test('exports with choices open in their own window and wait', () => {
+  for (const [action, ui, dlg, button, stop] of [
+    ['exportTrack', 'trackUi', 'trackDlg', 'ttsExport', 'ttsExportStop'],
+    ['exportMix', 'mixUi', 'mixDlg', 'ttsMixExport', 'ttsMixStop'],
+    ['exportExtended', 'extUi', 'extDlg', 'ttsExtVideoExport', 'ttsExtStop'],
+  ]) {
+    assert.match(app, new RegExp(`^  ${action}: .*openExportWindow\\(${ui}\\)`, 'm'));
     assert.doesNotMatch(app, new RegExp(`\\b${button}\\.click\\(`));
-    assert.match(html, new RegExp(`<h3 id="${button}Head">`));
+    for (const id of [button, stop]) assert.ok(dialog(dlg).includes(`id="${id}"`), `${id} is in ${dlg}`);
+    assert.match(dialog(dlg), /class="expopts"/);
   }
+});
+
+test('the exports’ choices are no longer in the text to speech settings', () => {
+  assert.doesNotMatch(dialog('ttsDlg'), /id="tts(Export|MixAs|MixExport|Loudness|Stems|ExtVideoExport)"/);
+});
+
+test('the extended video offers the same loudness targets as the full mix', () => {
+  const options = (id) => html.match(new RegExp(`<select id="${id}">([\\s\\S]*?)</select>`))[1];
+  assert.equal(options('ttsExtLoudness'), options('ttsLoudness'));
 });

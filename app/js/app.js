@@ -91,7 +91,7 @@ import { stt, initStt, openStt, canFill, transcribe, transcribeMarked, transcrib
 import { soundsLike, hasWord, mergeSay } from './tts.js';
 import { everyWords, changeEvery, editEvery, cleanEvery, everyIn, blockSay, usedSay, initEvery } from './saywords.js';
 import { startTips } from './tooltip.js';
-import { tts, webKokoro, kokoroReport, initTts, openTts, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
+import { tts, webKokoro, kokoroReport, initTts, openTts, openWith, speak, stop as stopSpeech, duration as speechLength, spoken, readWav, SPEEDS, isSpeed, toBase, baseFromSpeed, speedLabel,
   isBlockSpeed, topSpeed, lowSpeed, speedLimitWhy, speedName, speedPercent, typedSpeed, nudgeSpeed, MIN_SPEED, speedToFit, speedFromReadings, nextFitSpeed, bestFit, readingsOf, fixedShare, LANES,
   reviewVoices, voicesSettled, usingAudioVoice, measure, prefetch, readAhead, blocksToReadAhead, wakeVoice, renderTrack, makeReadings, chosenVoice, chosenVoiceName, chosenVoiceInfo, voiceName, voiceLabel, fillVoiceSelect, showCloudCost, cloudOf, setTtsOption, startFresh, onlyNotes, mixLevels, setMix, stepDip, dipLevel, LOUDNESS, DIP_BYS, isDip, FADES, isDipBy, typedDipBy, blockDipOf, dipFor, isVol, typedVol, volGain,
   savedReadings, clearSavedReadings, checkFfmpeg } from './tts.js';
@@ -1977,8 +1977,8 @@ function showExtended() {
   const { secs, blocks, exact } = extendedSecs(S.cues.filter((c) => spoken(c.text)), S.extendedAll, (c) => speechLength(said(c), c.speed, c.voice));
   $('ttsExtendedTotal').textContent = blocks ? `${blocks === 1 ? '1 block pauses' : `${blocks} blocks pause`} the video, adding ${exact ? '' : 'about '}${addedTime(secs)} to the running time.` : '';
   const any = hasExtended();
-  $('ttsExtExports').hidden = $('ttsExtVideo').hidden = !any;
-  $('ttsMixLonger').hidden = !withPauses();
+  $('ttsExtExports').hidden = !any;
+  for (const el of document.querySelectorAll('.exppauses')) el.hidden = !withPauses();
   $('ttsMixInto').disabled = withPauses();
 }
 $('ttsExtendedAll').addEventListener('click', () => {
@@ -4881,6 +4881,7 @@ let measuring = false;
 // wherever they were started, and in the text to speech settings too.
 const jobBox = $('jobBox'), jobBar = $('jobBar'), jobText = $('jobText');
 let jobActive = false;
+let exporting = false; // the job is an export with sound: see asExport
 let wholeRun = null; // and of transcribing the whole programme
 let aiRun = null; // AbortController of the AI drafting the script, while it runs
 async function asJob(fn, name = 'A job') {
@@ -4903,6 +4904,7 @@ async function stopJob() {
   aiRun?.abort();
   heardRun?.abort();
   wholeRun?.abort();
+  if (exporting) stopExports();
   stopSpeech();
   while (jobActive) await new Promise((r) => setTimeout(r, 50));
 }
@@ -4913,14 +4915,7 @@ $('jobStop').addEventListener('click', () => {
   heardRun?.abort();
   wholeRun?.abort();
   stopSpeech();
-  // An extended video from a narration runs here too.
-  if (narrWorker || mixWorker || ffJob) {
-    mixStopped = true;
-    narrWorker?.stop();
-    mixWorker?.stop();
-    ffXhr?.abort();
-    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
-  }
+  if (exporting) stopExports();
 });
 // Measures every block that hasn't been yet, at its current speed, showing progress in
 // place of a button. Returns false if Stop was pressed. ui: { btn, bar, stop, status }.
@@ -5215,43 +5210,80 @@ ttsFitStop.addEventListener('click', () => { measuring = false; stopSpeech(); })
 // Export description track: every block's Piper or Google reading in one WAV or MP3 file, each
 // at its block's start, as long as the video (or the last reading, without one), and
 // longer by the pauses of any extended blocks.
-const ttsExport = $('ttsExport'), ttsExportStatus = $('ttsExportStatus'), ttsExportBar = $('ttsExportBar');
+const ttsExport = $('ttsExport'), ttsExportStatus = $('ttsExportStatus');
+const trackUi = { btn: ttsExport, bar: $('ttsExportBar'), stop: $('ttsExportStop'), status: ttsExportStatus, dlg: $('trackDlg'), job: 'Description track' };
+const mixUi = { btn: $('ttsMixExport'), bar: $('ttsMixBar'), stop: $('ttsMixStop'), status: $('ttsMixStatus'), dlg: $('mixDlg'), job: 'Full mix' };
+const extUi = { btn: $('ttsExtVideoExport'), bar: $('ttsExtBar'), stop: $('ttsExtStop'), status: $('ttsExtStatus'), dlg: $('extDlg'), job: 'Extended video' };
+// Runs an export from its window, one at a time, with its progress there and under the
+// header, so the window can be closed. fn gets show(how far, what it's doing), which throws
+// once Stop is pressed.
+function asExport(ui, fn) {
+  if (exporting || notesRunning() || !burnStop.hidden) return (ui.status.textContent = 'Wait for the other export to finish first.');
+  if (jobActive) return (ui.status.textContent = 'Another job is running. Wait for it to finish, or press Stop at the top.');
+  const what = ui.job.toLowerCase(), opts = ui.dlg.querySelector('.expopts');
+  const show = (f, text) => {
+    if (mixStopped) throw stopped();
+    ui.bar.value = jobBar.value = f;
+    ui.status.textContent = text;
+    jobText.textContent = `${ui.job}: ${text}`;
+    jobBox.hidden = false;
+  };
+  return asJob(async () => {
+    exporting = true;
+    mixStopped = false;
+    pause();
+    busy(ui.btn, ui.bar, true);
+    ui.stop.hidden = false;
+    opts.inert = true;
+    try {
+      await fn(show);
+    } catch (e) {
+      if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
+      report(ui.status, e.stopped || mixStopped ? `Stopped the ${what}.` : `Couldn’t export the ${what}: ${e.message}`); // ffmpeg may answer first
+      if (mixStopped && !ui.dlg.open) ui.status.textContent = ''; // stopped from under the header
+    } finally {
+      exporting = false;
+      busy(ui.btn, ui.bar, false);
+      ui.stop.hidden = true;
+      opts.inert = false;
+      ui.btn.disabled = !usingAudioVoice();
+    }
+  }, `Export ${what}`);
+}
+for (const ui of [trackUi, mixUi, extUi]) {
+  ui.stop.addEventListener('click', stopExports);
+  ui.dlg.querySelector('.updbtns > :last-child').addEventListener('click', () => ui.dlg.close());
+  ui.dlg.querySelector('.expsettings').addEventListener('click', () => { ui.dlg.close(); openTts(); });
+  // What it said is there until it's been seen, even if the window was closed while it ran.
+  ui.dlg.addEventListener('close', () => {
+    if (!ui.stop.hidden) return;
+    ui.status.textContent = '';
+    const cmds = ui.dlg.querySelector('.ffcmds');
+    if (cmds) cmds.hidden = true;
+  });
+}
 ttsExport.addEventListener('click', () => checkFirst(exportTrack));
 async function exportTrack() {
   act('Export description track');
   const pausing = withPauses();
   const blocks = S.cues.filter((c) => spoken(c.text)).map((c) => ({ start: c.start, text: said(c), speed: c.speed, voice: c.voice, gain: volGain(c), extended: pausing && isExt(c) }));
   if (!blocks.length) return (ttsExportStatus.textContent = 'There are no blocks with text yet.');
-  pause();
-  busy(ttsExport, ttsExportBar, true);
-  try {
-    const as = trackFormat(tts.trackAs);
+  return asExport(trackUi, async (show) => {
+    const as = trackFormat(tts.trackAs), name = `${baseName()} - audio description.${as.ext}`;
     // With an MP3, making the readings is the first 80% of the bar and encoding the rest.
     const part = as.kbps ? 0.8 : 1;
-    const { pcm, rate, overlaps } = await renderTrack(blocks, S.hasVideo ? duration() : 0,
-      (k, n) => { ttsExportBar.value = part * k / n; ttsExportStatus.textContent = `Making readings: ${k} of ${n}`; });
-    const blob = as.kbps
-      ? await encodeMp3(pcm, rate, as.kbps, (f) => { ttsExportBar.value = part + (1 - part) * f; ttsExportStatus.textContent = `Making the MP3: ${Math.round(f * 100)}%`; })
-      : pcmToWav(pcm, rate);
-    const name = `${baseName()} - audio description.${as.ext}`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const { pcm, rate, overlaps } = await renderTrack(blocks, S.hasVideo ? duration() : 0, (k, n) => show(part * k / n, `Making readings: ${k} of ${n}`));
+    if (mixStopped) throw stopped();
+    const blob = as.kbps ? await encodeMp3(pcm, rate, as.kbps, (f) => show(part + (1 - part) * f, `Making the MP3: ${Math.round(f * 100)}%`)) : pcmToWav(pcm, rate);
+    saveBlob(blob, name);
     report(ttsExportStatus, `Saved ${name}.` + (overlaps
       ? ` ${overlaps === 1 ? '1 reading runs' : `${overlaps} readings run`} into the next block, so they overlap in the file.`
       : ''));
-  } catch (e) {
-    report(ttsExportStatus, `Couldn’t export the description track: ${e.message}`);
-  } finally {
-    busy(ttsExport, ttsExportBar, false);
-    ttsExport.disabled = !usingAudioVoice();
-  }
+  });
 }
 // Export full mix: the programme with the readings, mixed in mix-worker.js as playback
 // sounds. The readings are made first, at the level the voice gives them, as they play.
-const ttsMixExport = $('ttsMixExport'), ttsMixStatus = $('ttsMixStatus'), ttsMixBar = $('ttsMixBar'), ttsMixStop = $('ttsMixStop');
+const ttsMixExport = $('ttsMixExport'), ttsMixStatus = $('ttsMixStatus');
 let mixWorker = null, mixStopped = false;
 const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 // With ffmpeg in Docker: the mix, a WAV, goes to it with the video, if it's going in the
@@ -5376,41 +5408,30 @@ const mixBlocks = (pausing) => S.cues.filter((c) => spoken(c.text)).map((c) => {
   const extended = pausing && isExt(c);
   return { start: c.start, text: said(c), speed: c.speed, voice: c.voice, dip: extended ? 0 : blockDip(c), gain: volGain(c), extended };
 });
-const mixing = () => !ttsMixStop.hidden || !ttsExtStop.hidden || notesRunning();
+const mixing = () => exporting || notesRunning();
 ttsMixExport.addEventListener('click', () => checkFirst(exportMix));
 async function exportMix() {
   act('Export full mix');
   const file = S.videoFile;
   if (!file) return (ttsMixStatus.textContent = 'Open the programme’s video or audio first.');
-  if (mixing()) return (ttsMixStatus.textContent = 'Wait for the other export to finish first.');
   const pausing = withPauses();
   const blocks = mixBlocks(pausing);
   if (!blocks.length) return (ttsMixStatus.textContent = 'There are no blocks with text yet.');
-  pause();
-  busy(ttsMixExport, ttsMixBar, true);
-  ttsMixStop.hidden = false;
-  // ffmpeg's choices only count while it's running, as the settings show them.
-  if (!HOSTED && (mixFormat(tts.mixAs).ffmpeg || tts.mixInto)) await checkFfmpeg();
-  const as = mixFormat(tts.ffmpeg || !mixFormat(tts.mixAs).ffmpeg ? tts.mixAs : 'wav');
-  // In the video, if it's a video ffmpeg can put it in.
-  const ext = file.name.split('.').pop().toLowerCase();
-  const into = !pausing && tts.ffmpeg && tts.mixInto && FF_VIDEOS.includes(ext);
-  if (!pausing && tts.ffmpeg && tts.mixInto && !into) {
-    // It ends here, so the button comes back and other exports can start.
-    busy(ttsMixExport, ttsMixBar, false);
-    ttsMixStop.hidden = true;
-    return report(ttsMixStatus, `ffmpeg can put the mix in an MP4, MOV, MKV or WebM video, not a .${ext} file.`);
-  }
-  const ff = !!(tts.ffmpeg && (as.ffmpeg || into));
-  // Without ffmpeg, the browser puts it in the video, where it can save as it goes.
-  const inBrowser = !pausing && !tts.ffmpeg && !!tts.mixInto && S.hasVideo && canMux(ext) && !!window.showSaveFilePicker;
-  mixStopped = false;
-  $('ttsMixCmds').hidden = true;
-  // With ffmpeg or in the browser, mixing ends at 70%, and making the file takes the rest.
-  const share = ff || inBrowser ? 0.7 : 1;
-  const show = (f, text) => { if (mixStopped) throw stopped(); ttsMixBar.value = f; ttsMixStatus.textContent = text; };
-  let outFile = null, notInVideo = '';
-  try {
+  return asExport(mixUi, async (show) => {
+    // ffmpeg's choices only count while it's running, as the settings show them.
+    if (!HOSTED && (mixFormat(tts.mixAs).ffmpeg || tts.mixInto)) await checkFfmpeg();
+    const as = mixFormat(tts.ffmpeg || !mixFormat(tts.mixAs).ffmpeg ? tts.mixAs : 'wav');
+    // In the video, if it's a video ffmpeg can put it in.
+    const ext = file.name.split('.').pop().toLowerCase();
+    const into = !pausing && tts.ffmpeg && tts.mixInto && FF_VIDEOS.includes(ext);
+    if (!pausing && tts.ffmpeg && tts.mixInto && !into) return report(ttsMixStatus, `ffmpeg can put the mix in an MP4, MOV, MKV or WebM video, not a .${ext} file.`);
+    const ff = !!(tts.ffmpeg && (as.ffmpeg || into));
+    // Without ffmpeg, the browser puts it in the video, where it can save as it goes.
+    const inBrowser = !pausing && !tts.ffmpeg && !!tts.mixInto && S.hasVideo && canMux(ext) && !!window.showSaveFilePicker;
+    $('ttsMixCmds').hidden = true;
+    // With ffmpeg or in the browser, mixing ends at 70%, and making the file takes the rest.
+    const share = ff || inBrowser ? 0.7 : 1;
+    let outFile = null, notInVideo = '';
     // Asked first, while the click still counts: the mix takes a while.
     if (inBrowser) {
       try {
@@ -5431,7 +5452,7 @@ async function exportMix() {
     // Meeting a loudness target mixes twice: measuring, then mixing.
     const progress = (f) => show(0.2 + (share - 0.2) * f, loud.lufs == null || f >= 0.5 ? `Mixing: ${Math.round(f * 100)}%` : `Measuring loudness: ${Math.round(f * 200)}%`);
     progress(0);
-    const done = await mixProgramme(job, file, ttsMixStatus, progress);
+    const done = await mixProgramme(job, file, { set textContent(t) { show(0.2, t); } }, progress);
     const names = { mix: 'full mix', programme: 'programme (lowered)', readings: 'readings' };
     const saved = [];
     for (const { part, blob } of done.files) {
@@ -5472,19 +5493,11 @@ async function exportMix() {
     }
     const lufs = (v) => (Number.isFinite(v) ? `${v.toFixed(1)} LUFS` : 'silent');
     report(ttsMixStatus, `Saved ${saved.join(', ')}. Loudness: ${lufs(done.loudness)}` + (done.was != null ? `, from ${lufs(done.was)}.` : '.') + notInVideo);
-  } catch (e) {
-    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
-    if (e.stopped || mixStopped) ttsMixStatus.textContent = 'Stopped.'; // ffmpeg may answer first
-    else report(ttsMixStatus, `Couldn’t export the full mix: ${e.message}`);
-  } finally {
-    busy(ttsMixExport, ttsMixBar, false);
-    ttsMixStop.hidden = true;
-    ttsMixExport.disabled = !usingAudioVoice();
-  }
+  });
 }
 // Export extended video: the mix, with or without the readings, goes to ffmpeg with the video
 // and the pauses. Without ffmpeg, the mix and a filter file, for a command to run yourself.
-const ttsExtVideoExport = $('ttsExtVideoExport'), ttsExtStatus = $('ttsExtStatus'), ttsExtBar = $('ttsExtBar'), ttsExtStop = $('ttsExtStop');
+const ttsExtVideoExport = $('ttsExtVideoExport'), ttsExtStatus = $('ttsExtStatus');
 const saveBlob = (blob, name) => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -5497,16 +5510,10 @@ async function exportExtended() {
   act('Export extended video');
   const file = S.videoFile;
   if (!file || !S.hasVideo) return report(ttsExtStatus, 'Open the programme’s video first.');
-  if (mixing()) return (ttsExtStatus.textContent = 'Wait for the other export to finish first.');
   const blocks = mixBlocks(true);
   if (!blocks.some((b) => b.extended)) return report(ttsExtStatus, 'No block is extended yet.');
-  pause();
-  busy(ttsExtVideoExport, ttsExtBar, true);
-  ttsExtStop.hidden = false;
-  mixStopped = false;
-  $('ttsExtCmds').hidden = true;
-  const show = (f, text) => { if (mixStopped) throw stopped(); ttsExtBar.value = f; ttsExtStatus.textContent = text; };
-  try {
+  return asExport(extUi, async (show) => {
+    $('ttsExtCmds').hidden = true;
     if (!HOSTED) await checkFfmpeg();
     const ext = file.name.split('.').pop().toLowerCase();
     if (tts.ffmpeg && !FF_VIDEOS.includes(ext)) throw new Error(`ffmpeg can make an MP4, MOV, MKV or WebM video, not a .${ext} file`);
@@ -5520,7 +5527,7 @@ async function exportExtended() {
     // Without the narration it's the programme as it is, for mixing later.
     const job = { readings, pauses, fade: tts.dipFade, video: narrate ? levels.video : 1, reading: narrate ? levels.reading : 0,
       kbps: 0, wavMix: true, target: narrate ? loud.lufs ?? null : null, ceiling: narrate ? loud.ceiling : 0, stems: false };
-    const done = await mixProgramme(job, file, ttsExtStatus, (f) => show(share * (0.2 + 0.8 * f), `Mixing: ${Math.round(f * 100)}%`));
+    const done = await mixProgramme(job, file, { set textContent(t) { show(0.2 * share, t); } }, (f) => show(share * (0.2 + 0.8 * f), `Mixing: ${Math.round(f * 100)}%`));
     const mix = done.files[0].blob, base = baseName(), plain = narrate ? '' : ', no narration';
     if (tts.ffmpeg) {
       const name = await ffmpegMix(mix, file, 'aac', `${base} - extended${plain}`, show, pauses, share);
@@ -5534,15 +5541,7 @@ async function exportExtended() {
     $('ttsExtCmd').textContent = extendedCommand({ video: file.name, mix: names.mix, filter: names.filter, out: names.out });
     $('ttsExtCmds').hidden = false;
     report(ttsExtStatus, `Saved ${names.mix} and ${names.filter}.`);
-  } catch (e) {
-    if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
-    if (e.stopped || mixStopped) ttsExtStatus.textContent = 'Stopped.';
-    else report(ttsExtStatus, `Couldn’t export the extended video: ${e.message}`);
-  } finally {
-    busy(ttsExtVideoExport, ttsExtBar, false);
-    ttsExtStop.hidden = true;
-    ttsExtVideoExport.disabled = !usingAudioVoice();
-  }
+  });
 }
 // The pause list: exact lengths where the readings can be made, and otherwise estimates.
 const ttsPauseList = $('ttsPauseList'), ttsPauseStatus = $('ttsPauseStatus');
@@ -5572,9 +5571,6 @@ async function exportPauses() {
 $('ttsExtCmdCopy').addEventListener('click', async () => toast(await copyText($('ttsExtCmd').textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
 for (const [btn, code] of [['ttsCmdAddCopy', 'ttsCmdAdd'], ['ttsCmdReplaceCopy', 'ttsCmdReplace']]) {
   $(btn).addEventListener('click', async () => toast(await copyText($(code).textContent) ? 'Copied the command' : 'Couldn’t copy: the browser blocked clipboard access'));
-}
-for (const stop of [ttsMixStop, ttsExtStop]) {
-  stop.addEventListener('click', stopExports);
 }
 ttsAllStop.addEventListener('click', () => { measuring = false; stopSpeech(); });
 // A job carries on when the settings close: it shows under the header.
@@ -8715,6 +8711,7 @@ function exportNarrationVideo({ note, name, wav }) {
   pause();
   return asJob(async () => {
     mixStopped = false;
+    exporting = true;
     const show = (f, text) => { if (mixStopped) throw stopped(); jobBar.value = f; jobText.textContent = `Extended video: ${text}`; jobBox.hidden = false; };
     try {
       show(0, 'Starting');
@@ -8747,7 +8744,7 @@ function exportNarrationVideo({ note, name, wav }) {
     } catch (e) {
       if (ffJob) { fetch(`ffmpeg/jobs/${ffJob}`, { method: 'DELETE' }).catch(() => {}); ffJob = null; }
       toast(e.stopped || mixStopped ? 'Stopped the extended video' : `Couldn’t make the extended video: ${e.message}`);
-    }
+    } finally { exporting = false; }
   }, 'Export narrated video');
 }
 // Alts: wording the narrator recorded as well as the block's own. With the script as sent,
@@ -9600,7 +9597,7 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
   }
   const pausing = withPauses() && readings, longer = hasExtended(), plainRows = scriptCues(pausing);
   // One mix or ffmpeg job at a time. mixing() counts this one, so ask the others.
-  if (ffJob || !ttsMixStop.hidden || !ttsExtStop.hidden || !burnStop.hidden) return void report(status, 'Wait for the other export to finish first.');
+  if (ffJob || exporting || !burnStop.hidden) return void report(status, 'Wait for the other export to finish first.');
   mixStopped = false;
   const step = (f, text) => { if (mixStopped) throw stopped(); show(f, text); };
   let temp = null;
@@ -9690,6 +9687,7 @@ async function makeQcNotes({ video: withVideo, readings, height, ffmpeg, browser
 }
 function stopExports() {
   mixStopped = true;
+  narrWorker?.stop();
   mixWorker?.stop();
   ffXhr?.abort();
   ffFetch?.abort();
@@ -11092,11 +11090,10 @@ window.addEventListener('drop', (e) => {
 });
 
 for (const b of document.querySelectorAll('#videoSide button')) b.addEventListener('click', () => swapSides(b.dataset.value === 'left'));
-// An export with settings opens at them and waits: its button starts it, or Enter.
-function showExport(button) {
-  openTts();
-  $(`${button.id}Head`).scrollIntoView({ block: 'start' });
-  button.focus();
+// An export with choices opens in its own window, with its button ready for Enter.
+function openExportWindow({ dlg, btn, stop }) {
+  openWith(dlg);
+  (stop.hidden ? btn : stop).focus();
 }
 const actions = {
   openSubs: () => openAny(),
@@ -11108,9 +11105,9 @@ const actions = {
   exportSrt: () => exportSubs('srt'),
   exportVtt: () => exportSubs('vtt'),
   exportXlsx: () => exportSubs('xlsx'),
-  exportTrack: () => (writing() ? showExport(ttsExport) : modeOnly('The description track', 'write')),
-  exportMix: () => (writing() ? showExport(ttsMixExport) : modeOnly('The full mix', 'write')),
-  exportExtended: () => (writing() ? showExport(ttsExtVideoExport) : modeOnly('The extended video', 'write')),
+  exportTrack: () => (writing() ? openExportWindow(trackUi) : modeOnly('The description track', 'write')),
+  exportMix: () => (writing() ? openExportWindow(mixUi) : modeOnly('The full mix', 'write')),
+  exportExtended: () => (writing() ? openExportWindow(extUi) : modeOnly('The extended video', 'write')),
   exportPauses: () => {
     if (!writing()) return modeOnly('The pause list', 'write');
     openTts();
@@ -11530,10 +11527,11 @@ exportGo.addEventListener('click', runExport);
 exportDlg.addEventListener('dblclick', (e) => { if (e.target.closest('.wzcard')) runExport(); });
 $('exportCancel').addEventListener('click', () => exportDlg.close());
 exportDlg.addEventListener('click', (e) => { if (e.target === exportDlg) exportDlg.close(); });
-// The app's own keys stay off while it's open. Enter on a choice exports it. Held a moment
-// too long, it doesn't go on to press the export's own button, which has the focus by then.
+// Enter on a choice exports it. Held a moment too long, it doesn't go on to press a button in
+// the window that opens.
+const exportWindows = ['trackDlg', 'mixDlg', 'extDlg', 'dawDlg', 'burnDlg'].map($);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.repeat && [ttsExport, ttsMixExport, ttsExtVideoExport].includes(e.target)) e.preventDefault();
+  if (e.key === 'Enter' && e.repeat && exportWindows.some((d) => d.open)) e.preventDefault();
   if (!exportDlg.open) return;
   e.stopPropagation();
   if (e.key === 'Enter' && e.target.name === 'expPick') { e.preventDefault(); runExport(); }

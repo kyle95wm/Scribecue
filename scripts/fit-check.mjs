@@ -74,6 +74,22 @@ const AUDIT = `(() => {
     d.close();
     for (const [el, h] of was) el.hidden = h;
   }
+  // The full mix, part-way through, with every note and both commands.
+  {
+    const d = document.getElementById('mixDlg'), $ = (id) => document.getElementById(id);
+    const was = [...d.querySelectorAll('[hidden]')];
+    for (const el of was) el.hidden = false;
+    $('ttsMixStatus').textContent = 'Saved A_Long_Name_For_A_Programme_S01E04_LOCKED_CUT_v12_textless_2398 - full mix.wav. Loudness: −23.0 LUFS, from −18.2 LUFS.';
+    $('ttsCmdAdd').textContent = $('ttsCmdReplace').textContent = 'ffmpeg -i "A_Long_Name_For_A_Programme_S01E04_LOCKED_CUT_v12_textless_2398_ProRes_proxy.mov" '.repeat(4);
+    d.showModal();
+    if (outside(d.getBoundingClientRect())) out.push('Full mix runs off the window when full');
+    if (sideways(d) || d.scrollWidth > d.clientWidth + 2) out.push('Full mix scrolls sideways when full');
+    $('mixClose').focus();
+    if (outside($('mixClose').getBoundingClientRect())) out.push('Close is out of reach in Full mix');
+    d.close();
+    for (const el of was) el.hidden = true;
+    $('ttsMixStatus').textContent = '';
+  }
   // A returned spreadsheet with a lot to check.
   {
     const d = document.getElementById('sheetDlg'), $ = (id) => document.getElementById(id);

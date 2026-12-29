@@ -62,7 +62,7 @@ computer, and it works offline.
 - **Lengths are exact straight away,** and each line always takes the same time.
 - **You can export a description track:** every reading as one audio file, ready to mix
   with the programme. It's in **File → Export…**.
-- **WAV or MP3:** choose under **Save as** in the text to speech settings. A WAV keeps full
+- **WAV or MP3:** choose under **Save as** when you export it. A WAV keeps full
   quality for the final mix, at about 160 MB an hour. An MP3 is about 43 MB.
 
 There are four English voices. Click one to hear it: [Lessac](../docs/voices/lessac.mp3)
