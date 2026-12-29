@@ -21,6 +21,12 @@ test('an SRT script is read with its blocks only', () => {
   assert.deepEqual([s.bookmarks, s.comments, s.scenes, s.words, s.left], [[], [], [], [], []]);
 });
 
+test('a script says which of its blocks couldn’t be read', () => {
+  const s = readScript('ep1.srt', '1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:0x,000 --> 00:00:04,000\nB\n');
+  assert.equal(s.blocks.length, 1);
+  assert.deepEqual(s.skipped, [{ number: 2 }]);
+});
+
 test('a file with no blocks says so', () => {
   assert.throws(() => readScript('empty.srt', 'nothing here'), /no blocks/);
   assert.throws(() => readScript('bad.scribecue', '{not json'), /damaged/);

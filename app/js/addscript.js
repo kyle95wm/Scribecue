@@ -1,7 +1,7 @@
 // File → Add a script…: one or more scripts added to the open project, each moved to where
 // it starts in this video, such as episodes of a series in a version that joins them.
 // The page's side is in app.js.
-import { parseSubs, parseAdc } from './formats.js';
+import { readSubs, parseAdc } from './formats.js';
 import { fromProject, cleanWords, PROJECT_EXT } from './project.js';
 import { adcBookmarks, cleanBookmarks, newBookmarkId } from './bookmarks.js';
 import { cleanComments, newCommentId } from './comments.js';
@@ -22,9 +22,9 @@ const OWN = ['uid', 'qcReading', 'edited'];
 
 // A script read from a file: its blocks (as saved, in time order), and, from a project,
 // its bookmarks, comments at times, scenes and names and terms. `left` names what a project
-// had that isn't added. Throws when the file holds no blocks.
+// had that isn't added, and `skipped` the blocks that couldn't be read. Throws when the file holds no blocks.
 export function readScript(name, text) {
-  const out = { name, blocks: [], bookmarks: [], comments: [], scenes: [], words: [], left: [] };
+  const out = { name, blocks: [], bookmarks: [], comments: [], scenes: [], words: [], left: [], skipped: [] };
   if (name.toLowerCase().endsWith(PROJECT_EXT)) {
     let p;
     try { p = fromProject(JSON.parse(text)); } catch { throw new Error('the file is damaged'); }
@@ -36,10 +36,10 @@ export function readScript(name, text) {
     if (p.recording) out.left.push('recordings');
     if (p.reviewHistory || p.reviewAudio || p.blocks.some((b) => b.qcReading != null)) out.left.push('review');
   } else if (/\.adc$/i.test(name)) {
-    out.blocks = parseAdc(text).cues;
+    ({ cues: out.blocks, skipped: out.skipped } = parseAdc(text));
     out.bookmarks = adcBookmarks(text);
   } else {
-    out.blocks = parseSubs(text);
+    ({ cues: out.blocks, skipped: out.skipped } = readSubs(text));
   }
   if (!out.blocks.length) throw new Error('it has no blocks');
   return out;

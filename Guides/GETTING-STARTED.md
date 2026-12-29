@@ -768,6 +768,9 @@ words written, and recording time and takes. Pick **Last 7 days**, **Last 30 day
 
 Open any of them with `Ctrl/Cmd+O`, or drag them onto Scribecue.
 
+If a script has blocks that can't be read, such as one with a mistake in its time, a message
+gives their numbers. Fix them in a text editor, then open the script again.
+
 ### Files with several audio tracks
 
 If a file has more than one audio track, such as the original mix and a description mix,
