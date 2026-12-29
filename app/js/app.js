@@ -11092,6 +11092,12 @@ window.addEventListener('drop', (e) => {
 });
 
 for (const b of document.querySelectorAll('#videoSide button')) b.addEventListener('click', () => swapSides(b.dataset.value === 'left'));
+// An export with settings opens at them and waits: its button starts it, or Enter.
+function showExport(button) {
+  openTts();
+  $(`${button.id}Head`).scrollIntoView({ block: 'start' });
+  button.focus();
+}
 const actions = {
   openSubs: () => openAny(),
   addScript: () => addScript(),
@@ -11102,24 +11108,9 @@ const actions = {
   exportSrt: () => exportSubs('srt'),
   exportVtt: () => exportSubs('vtt'),
   exportXlsx: () => exportSubs('xlsx'),
-  exportTrack: () => {
-    if (!writing()) return modeOnly('The description track', 'write');
-    openTts();
-    ttsExport.scrollIntoView({ block: 'center' });
-    if (!ttsExport.disabled) ttsExport.click();
-  },
-  exportMix: () => {
-    if (!writing()) return modeOnly('The full mix', 'write');
-    openTts();
-    ttsMixExport.scrollIntoView({ block: 'center' });
-    if (!ttsMixExport.disabled) ttsMixExport.click();
-  },
-  exportExtended: () => {
-    if (!writing()) return modeOnly('The extended video', 'write');
-    openTts();
-    ttsExtVideoExport.scrollIntoView({ block: 'center' });
-    if (!ttsExtVideoExport.disabled) ttsExtVideoExport.click();
-  },
+  exportTrack: () => (writing() ? showExport(ttsExport) : modeOnly('The description track', 'write')),
+  exportMix: () => (writing() ? showExport(ttsMixExport) : modeOnly('The full mix', 'write')),
+  exportExtended: () => (writing() ? showExport(ttsExtVideoExport) : modeOnly('The extended video', 'write')),
   exportPauses: () => {
     if (!writing()) return modeOnly('The pause list', 'write');
     openTts();
@@ -11539,8 +11530,10 @@ exportGo.addEventListener('click', runExport);
 exportDlg.addEventListener('dblclick', (e) => { if (e.target.closest('.wzcard')) runExport(); });
 $('exportCancel').addEventListener('click', () => exportDlg.close());
 exportDlg.addEventListener('click', (e) => { if (e.target === exportDlg) exportDlg.close(); });
-// The app's own keys stay off while it's open. Enter on a choice exports it.
+// The app's own keys stay off while it's open. Enter on a choice exports it. Held a moment
+// too long, it doesn't go on to press the export's own button, which has the focus by then.
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.repeat && [ttsExport, ttsMixExport, ttsExtVideoExport].includes(e.target)) e.preventDefault();
   if (!exportDlg.open) return;
   e.stopPropagation();
   if (e.key === 'Enter' && e.target.name === 'expPick') { e.preventDefault(); runExport(); }

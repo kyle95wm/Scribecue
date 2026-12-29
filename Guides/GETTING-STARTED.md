@@ -563,6 +563,8 @@ When the script is finished, or to share it with someone who doesn't use Scribec
 1. Click **File**, then **Export…**, or press `Alt+Shift+E`.
 2. Pick a file. They're grouped by who they're for.
 3. Click **Export**, or press `Enter`. Double-clicking a file works too.
+4. **Description track**, **Full mix** and **Extended video** open at their settings. Choose
+   those, then click the export button there, or press `Enter`.
 
 ![The Export window, grouped by who the file is for](../docs/screenshots/export.png)
 
