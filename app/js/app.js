@@ -11,7 +11,7 @@ import { initComments, toggleComments, refreshComments, openBlockComments, showN
 import { planCut, timeInCut, blocksInCut, stretchesInCut } from './cutmatch.js';
 import { bookmarksAllowed, cleanBookmarks, newBookmarkId, adcBookmarks, bookmarkNear, shownTitle, KINDS as BOOKMARK_KINDS } from './bookmarks.js';
 import { initBookmarks, toggleBookmarks, refreshBookmarks, addBookmark, revealBookmark, bookmarksOpen } from './bookmarksdrawer.js';
-import { parseSubs, parseAdc, tidyText, scriptVoices, scriptVoicesHere, swapVoices, toSRT, toVTT, fmtTC, fmtTime, parseTC } from './formats.js';
+import { readSubs, skippedNote, parseAdc, tidyText, scriptVoices, scriptVoicesHere, swapVoices, toSRT, toVTT, fmtTC, fmtTime, parseTC } from './formats.js';
 import { initUpdates, openUpdates, updateChoice, renderUpdates, updateState } from './update.js';
 import { HOSTED, BRANCH } from './config.js';
 import { CHOICES, DEFAULTS, shownAppearance, loadAppearance, saveAppearance, applyAppearance, fillChoices, markChoices } from './appearance.js';
@@ -3168,11 +3168,12 @@ fileAdd.addEventListener('change', async () => {
 // What a script holds, or what's chosen of it, in the script's own times.
 function addInfo(a) {
   const { script } = a, kind = /\.scribecue$/i.test(script.name) ? 'Project' : 'Script';
+  const missed = skippedNote(script.skipped), more = missed && `. ${missed}`;
   const kept = a.keep ? script.blocks.filter((_, i) => a.keep.has(i)) : script.blocks;
-  if (!kept.length) return `${kind}, no blocks chosen of ${script.blocks.length}`;
+  if (!kept.length) return `${kind}, no blocks chosen of ${script.blocks.length}${more}`;
   const { first, last } = scriptSpan({ blocks: kept });
   const count = kept.length === script.blocks.length ? plural(kept.length) : `${kept.length} of ${plural(script.blocks.length)}`;
-  return `${kind}, ${count}, ${fmtTC(first, S.fps)} to ${fmtTC(last, S.fps)}`;
+  return `${kind}, ${count}, ${fmtTC(first, S.fps)} to ${fmtTC(last, S.fps)}${more}`;
 }
 // Choose blocks…: a script's blocks, each ticked to be added, as in the list. Built when
 // first opened, and kept, so a long script's list is only made once.
@@ -5136,12 +5137,13 @@ function runImportChoice(choice) {
 }
 // ownVoices, the toast from loading it: the script reads with its own voices, all here, as
 // Frazier read it, so its timings already fit. Keep them without asking.
-function afterImport(name, ownVoices = '') {
+// missed: what the file had that couldn't be read, as the window covers the toast saying so.
+function afterImport(name, ownVoices = '', missed = '') {
   if (!ttsOn() || !S.cues.some((c) => spoken(c.text))) return;
   if (tts.onImport !== 'ask') return runImportChoice(tts.onImport);
   if (ownVoices) return toast(`${ownVoices}. Its timings stay as they are, since it reads with its own voice${voiceList.length > 1 ? 's' : ''}`);
   const n = S.cues.length;
-  $('impWhat').textContent = `${name} has ${n} block${n > 1 ? 's' : ''} with timings of ${n > 1 ? 'their' : 'its'} own.`;
+  $('impWhat').textContent = `${name} has ${n} block${n > 1 ? 's' : ''} with timings of ${n > 1 ? 'their' : 'its'} own.${missed ? ` ${missed}.` : ''}`;
   $('impAlways').checked = false;
   showCloudCost();
   importDlg.showModal();
@@ -9701,7 +9703,7 @@ async function loadSubsFile(file) {
   let text;
   try { text = await file.text(); } catch (e) { return toast(`Couldn’t read ${file.name}${readProblem(e)}`); }
   const adc = /\.adc$/i.test(file.name) ? parseAdc(text) : null;
-  const parsed = adc ? adc.cues : parseSubs(text);
+  const { cues: parsed, skipped } = adc || readSubs(text);
   if (!parsed.length) return toast(`No cues found in ${file.name}`);
   if (!okToReplace(`Open ${file.name}`)) return;
   await stopJob();
@@ -9733,9 +9735,11 @@ async function loadSubsFile(file) {
   const base = adc && adc.base !== tts.base ? adc.base : null;
   if (base) setTtsOption('base', base);
   const marks = S.bookmarks.length ? `, with ${S.bookmarks.length} bookmark${S.bookmarks.length === 1 ? '' : 's'}` : '';
-  const loaded = `Loaded ${parsed.length} cues from ${file.name}${marks}${base ? `, at a base speed of ${Math.round(base * 100)}%` : ''}`;
-  toast(`${loaded}${undoStack.length > 1 ? ' — undo restores previous' : ''}`);
-  afterImport(file.name, await askVoices(adc, file.name) && loaded);
+  const missed = skippedNote(skipped);
+  const loaded = `Loaded ${blocksOf(parsed.length)} from ${file.name}${marks}${base ? `, at a base speed of ${Math.round(base * 100)}%` : ''}`;
+  const lost = missed && `. ${missed}`;
+  toast(`${loaded}${undoStack.length > 1 ? ' — undo restores previous' : ''}${lost}`);
+  afterImport(file.name, await askVoices(adc, file.name) && loaded + lost, missed);
 }
 
 // A Frazier script names a Google voice for itself, and maybe others for some blocks: ask
@@ -10311,10 +10315,11 @@ async function loadDialogueFile() {
   if (!sub || S.videoFile !== file) return;
   let text;
   try { text = await sub.text(); } catch (e) { return toast(`Couldn’t read ${sub.name}${readProblem(e)}`); }
-  const lines = parseSubs(text);
+  const { cues: lines, skipped } = readSubs(text);
   if (!lines.length) return toast(`No subtitles found in ${sub.name}`);
+  const missed = skippedNote(skipped, 'subtitle');
   const n = useSubtitleLines(file, sub.name, lines);
-  toast(`Dialogue lane: ${n.toLocaleString('en')} subtitles from ${sub.name}. D and Shift+D jump between free gaps`);
+  toast(`Dialogue lane: ${n.toLocaleString('en')} subtitles from ${sub.name}.${missed ? ` ${missed}.` : ''} D and Shift+D jump between free gaps`);
 }
 
 $('dialSel').addEventListener('change', (e) => {

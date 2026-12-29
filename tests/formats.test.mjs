@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTime, fmtTime, fmtTC, parseTC, isDropFrame, parseSubs, parseAdc, scriptVoices, scriptVoicesHere, swapVoices, adcText, tidyText, toSRT, toVTT } from '../app/js/formats.js';
+import { parseTime, fmtTime, fmtTC, parseTC, isDropFrame, parseSubs, readSubs, skippedNote, parseAdc, scriptVoices, scriptVoicesHere, swapVoices, adcText, tidyText, toSRT, toVTT } from '../app/js/formats.js';
 
 test('timecode counts frames at the video’s rate', () => {
   assert.equal(fmtTC(0, 25), '00:00:00:00');
@@ -73,6 +73,43 @@ test('parseSubs reads VTT with cue settings, skips junk and sorts', () => {
 test('parseSubs drops the notes of a block it skips', () => {
   const vtt = 'WEBVTT\n\nNOTE Scribecue text to speech speed: 1.3\n\n1\n00:00:01.000 --> bad\nA\n\n2\n00:00:02.000 --> 00:00:03.000\nB\n';
   assert.deepEqual(parseSubs(vtt), [{ start: 2, end: 3, text: 'B' }]);
+});
+
+test('a mistyped arrow is still read', () => {
+  for (const arrow of ['->', '–>', '—>', '- >', '--->', '->']) {
+    const { cues, skipped } = readSubs(`1\n00:00:01,000 ${arrow} 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n`);
+    assert.deepEqual(cues, [{ start: 1, end: 2, text: 'One' }, { start: 3, end: 4, text: 'Two' }], arrow);
+    assert.deepEqual(skipped, []);
+  }
+});
+
+test('blocks that can’t be read are listed by their number in the file', () => {
+  const srt = 'Credits\n\n1\n00:00:01,000 --> 00:00:02,000\nOne\n\nmore of one\n\nand more\n\n'
+    + '7\n00:00:0x,000 --> 00:00:04,000\nBad time\n\n8\n00:00:05,000 00:00:06,000\nNo arrow\n\n9\n\n10\n00:00:07,000 --> 00:00:08,000\nTen\n\n\n';
+  const { cues, skipped } = readSubs(srt);
+  assert.deepEqual(cues.map((c) => c.text), ['One', 'Ten']);
+  assert.deepEqual(skipped, [{ after: 0 }, { after: 1 }, { number: 7 }, { number: 8 }]);
+  // Extra empty lines between blocks lose nothing, and keep the numbers.
+  assert.deepEqual(readSubs('1\n00:01 --> 00:02\nA\n\n\n\n5\n00:03 --> bad\nB\n').skipped, [{ number: 5 }]);
+});
+
+test('a WebVTT file’s header, notes, styles and regions aren’t missing blocks', () => {
+  const vtt = 'WEBVTT - Title\nKind: captions\n\nSTYLE\n::cue { color: lime }\n\nREGION\nid:a\n\nNOTE\nhello\n\n00:01.000 --> 00:02.000\nA\n\n00:03.000 --> bad\nB\n';
+  assert.deepEqual(readSubs(vtt).skipped, [{ number: 2 }]); // no numbers, so counted
+  const notes = toVTT([{ start: 1, end: 2, text: 'A', speed: 1.3, extended: true, say: [['a', 'b']] }]);
+  assert.deepEqual(readSubs(notes).skipped, []);
+});
+
+test('what couldn’t be read is said in words', () => {
+  assert.equal(skippedNote([]), '');
+  assert.equal(skippedNote([{ number: 12 }]), '1 block couldn’t be read and was left out: number 12');
+  assert.equal(skippedNote([{ after: 0 }, { after: 4 }, { number: 9 }], 'subtitle'), '3 subtitles couldn’t be read and were left out: the one at the start, the one after number 4 and number 9');
+  assert.match(skippedNote(Array.from({ length: 8 }, (_, i) => ({ number: i + 1 }))), /^8 blocks .*number 5 and 3 more$/);
+});
+
+test('a Frazier script’s blocks without times are listed too', () => {
+  const adc = JSON.stringify({ cue_points: [{ start: 0, end: 1000, text: 'A' }, { start: null, end: 2000, text: 'B' }] });
+  assert.deepEqual(parseAdc(adc).skipped, [{ number: 2 }]);
 });
 
 test('parseSubs never returns an end before the start', () => {
@@ -162,8 +199,8 @@ test('parseAdc reads Frazier cue points in milliseconds, sorted, skipping broken
     { start: 9, end: 9, text: 'Backwards' },
     { start: 56.855, end: 59.239, text: 'Second Mathieu', say: [['Mathieu', 'matthew']] },
   ]);
-  assert.deepEqual(parseAdc('not json'), { cues: [], base: 1 });
-  assert.deepEqual(parseAdc('{"cue_points": null}'), { cues: [], base: 1 });
+  assert.deepEqual(parseAdc('not json'), { cues: [], base: 1, skipped: [] });
+  assert.deepEqual(parseAdc('{"cue_points": null}'), { cues: [], base: 1, skipped: [] });
 });
 
 test('block voices are kept in VTT as notes and read back', () => {

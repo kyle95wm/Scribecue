@@ -102,19 +102,43 @@ const fromVtt = (s) => s.replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (m, e) => VTT_RE
 // except the italic, bold and underline tags blocks may have.
 const toVtt = (s) => s.replace(/&/g, '&amp;').replace(/<(?!\/?[ibu]>)/gi, '&lt;');
 
-export function parseSubs(text) {
+// A time line whose arrow was mistyped, such as ->, –> or --->, with a time either side: [start, end].
+const TYPO_ARROW = /^\s*(\d+:[\d:.,]+)\s*[-–—]+\s*>\s*(\d+:[\d:.,]+)(?:\s|$)/;
+
+export const parseSubs = (text) => readSubs(text).cues;
+
+// A script's blocks, and what couldn't be read: { cues, skipped }. Each skipped one has the
+// block's number in the file, or, for words with no time of their own (such as after an
+// empty line inside a block), the number of the block they come after: { number } or { after }.
+export function readSubs(text) {
   text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const vtt = /^WEBVTT(?:[ \t]|\n|$)/.test(text);
-  const cues = [];
+  const cues = [], skipped = [];
   let notes = {}; // from notes since the last block, for the next one
-  for (const block of text.split(/\n[ \t]*\n/)) {
-    const lines = block.split('\n');
-    const i = lines.findIndex((l) => l.includes('-->'));
-    if (i < 0) { Object.assign(notes, readNote(block)); continue; }
-    const [a, b = ''] = lines[i].split('-->');
+  let last = 0; // the number of the block before
+  for (const [n, block] of text.split(/\n[ \t]*\n/).entries()) {
+    const lines = block.replace(/^\n+/, '').split('\n');
+    const own = /^\s*\d+\s*$/.test(lines[0]) ? +lines[0] : null;
+    let i = lines.findIndex((l) => l.includes('-->')), times;
+    if (i >= 0) times = lines[i].match(TYPO_ARROW)?.slice(1) || lines[i].split('-->');
+    else {
+      i = lines.slice(0, 2).findIndex((l) => TYPO_ARROW.test(l));
+      if (i >= 0) times = lines[i].match(TYPO_ARROW).slice(1);
+    }
+    if (!times) {
+      const note = readNote(block);
+      if (note) { Object.assign(notes, note); continue; }
+      if (vtt && (n === 0 || /^(NOTE|STYLE|REGION)(\s|$)/.test(lines[0]))) continue;
+      if (!lines.some((l, k) => l.trim() && !(k === 0 && own != null))) continue; // empty, or only a number
+      if (own != null) { skipped.push({ number: own }); last = own; notes = {}; }
+      else if (skipped.at(-1)?.after !== last) skipped.push({ after: last });
+      continue;
+    }
+    last = own ?? last + 1;
+    const [a, b = ''] = times;
     const start = parseTime(a);
     const end = parseTime(b.trim().split(/\s+/)[0] || '');
-    if (Number.isNaN(start) || Number.isNaN(end)) { notes = {}; continue; } // its notes go with it
+    if (Number.isNaN(start) || Number.isNaN(end)) { skipped.push({ number: last }); notes = {}; continue; } // its notes go with it
     const said = lines.slice(i + 1).join('\n');
     const cue = { start, end: Math.max(end, start), text: tidyText(vtt ? fromVtt(said) : said).trim() };
     if (notes.speed) cue.speed = notes.speed;
@@ -127,7 +151,18 @@ export function parseSubs(text) {
     notes = {};
     cues.push(cue);
   }
-  return cues.sort((x, y) => x.start - y.start);
+  return { cues: cues.sort((x, y) => x.start - y.start), skipped };
+}
+
+// Says what a script had that couldn't be read, by number, to find it in the file. '' if nothing.
+const NAMED = 5;
+export function skippedNote(skipped, what = 'block') {
+  const n = skipped?.length;
+  if (!n) return '';
+  const names = skipped.slice(0, NAMED).map((s) => (s.number != null ? `number ${s.number}` : s.after ? `the one after number ${s.after}` : 'the one at the start'));
+  if (n > NAMED) names.push(`${n - NAMED} more`);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return `${n} ${what}${n === 1 ? '' : 's'} couldn’t be read and ${n === 1 ? 'was' : 'were'} left out: ${list}`;
 }
 
 const clean = (s) => s.replace(/\n{2,}/g, '\n').trim();
@@ -174,11 +209,13 @@ export function adcText(html) {
 
 export function parseAdc(text) {
   let doc;
-  try { doc = JSON.parse(text.replace(/^﻿/, '')); } catch { return { cues: [], base: 1 }; }
-  if (!Array.isArray(doc?.cue_points)) return { cues: [], base: 1 };
+  try { doc = JSON.parse(text.replace(/^﻿/, '')); } catch { return { cues: [], base: 1, skipped: [] }; }
+  if (!Array.isArray(doc?.cue_points)) return { cues: [], base: 1, skipped: [] };
   const base = doc.base_speed >= 50 && doc.base_speed <= 150 ? Math.round(doc.base_speed) / 100 : 1;
   const voice = isAdcVoice(doc.voice) ? 'google:' + doc.voice : '';
-  const cues = doc.cue_points.filter((c) => Number.isFinite(c?.start) && Number.isFinite(c?.end)).map((c) => {
+  const timed = (c) => Number.isFinite(c?.start) && Number.isFinite(c?.end);
+  const skipped = doc.cue_points.flatMap((c, i) => (timed(c) ? [] : [{ number: i + 1 }]));
+  const cues = doc.cue_points.filter(timed).map((c) => {
     const { text: t, say } = adcText(c.text);
     const start = Math.max(0, c.start) / 1000;
     const cue = { start, end: Math.max(c.end / 1000, start), text: tidyText(t).trim() };
@@ -190,7 +227,7 @@ export function parseAdc(text) {
     if (say.length) cue.say = say;
     return cue;
   }).sort((x, y) => x.start - y.start);
-  return { cues, base, voice };
+  return { cues, base, voice, skipped };
 }
 const isAdcVoice = (v) => typeof v === 'string' && /^[a-z]{2,3}-[A-Z]{2}-\w+-\w+$/.test(v);
 
