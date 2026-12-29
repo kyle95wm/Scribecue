@@ -1,7 +1,8 @@
 // Checks that Scribecue fits a short window, about 900 × 500 px, in headless Chrome. Every
 // dialog, drawer, menu, tour card and tooltip must stay inside the window, scroll downwards
 // rather than sideways, and leave the page where it was. At 900 × 500 and 1100 × 500 the
-// video must keep some room, and at 720 × 600 nothing may be cut off.
+// video must keep some room, and at 720 × 600 nothing may be cut off. It also presses real
+// keys in every dialog, which must not reach the script behind.
 // See "Short windows" in AGENTS.md.
 // Usage: node scripts/fit-check.mjs   (CHROME=/path/to/chrome to choose the browser)
 import { createServer } from 'node:http';
@@ -414,6 +415,68 @@ try {
   await open(1100, 500);
   const stage = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);
   report(stage >= 200, `the video keeps room at 1100 × 500 (${stage} px)`);
+
+  // Last, as it changes modes. Real key presses in every dialog, in each mode: Enter and Space press the button that has
+  // the focus, and the app's own keys don't reach the script behind.
+  const key = async (key, code, keyCode, text, modifiers = 0) => {
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, text, modifiers }, sessionId);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers }, sessionId);
+  };
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+  const leaks = [];
+  let windows = 0;
+  for (const mode of ['write', 'transcribe', 'qc', 'record']) {
+    await js(`localStorage.setItem('scribecue.mode', '${mode === 'record' ? 'write' : mode}'); localStorage.setItem('scribecue.setupModes', '{"write":true,"transcribe":true,"qc":true,"record":true}'); localStorage.setItem('scribecue.welcome', '1'); true`);
+    await open(900, 500);
+    // Record mode needs a script, and is chosen from the switch.
+    if (mode === 'record') {
+      await js(`(async () => {
+        const wait = (test) => new Promise((r) => { let n = 0; const t = setInterval(() => { if (test() || ++n > 60) { clearInterval(t); r(); } }, 50); });
+        const shut = () => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); };
+        const files = new DataTransfer();
+        files.items.add(new File(['1\\n00:00:01,000 --> 00:00:04,000\\nA door opens.\\n'], 'one.srt'));
+        shut();
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }));
+        await wait(() => document.querySelector('#list .row'));
+        shut();
+        document.querySelector('#modeSw [data-mode="record"]').click();
+        await wait(() => document.getElementById('ownRecDlg').open || document.body.classList.contains('mode-record'));
+        if (document.getElementById('ownRecDlg').open) document.getElementById('ownRecGo').click();
+        await wait(() => document.body.classList.contains('mode-record'));
+        return 1;
+      })()`);
+    }
+    if (!(await js(`document.body.classList.contains('mode-${mode}')`))) { leaks.push(`${mode} mode didn't open`); continue; }
+    // Buttons note that they were pressed, and do nothing. Keys note whether the app took them.
+    await js(`(() => {
+      window.__pressed = 0; window.__took = [];
+      addEventListener('click', (e) => { if (window.__testing) { e.stopImmediatePropagation(); e.preventDefault(); __pressed++; } }, true);
+      addEventListener('keydown', (e) => { if (window.__testing) setTimeout(() => { if (e.defaultPrevented) __took.push(e.key); }); }, true);
+      return 1;
+    })()`);
+    for (const dlg of await js(`[...document.querySelectorAll('dialog')].map((d) => d.id)`)) {
+      const ready = await js(`(() => {
+        window.__testing = false;
+        for (const o of document.querySelectorAll('dialog[open]')) o.close();
+        const d = document.getElementById('${dlg}');
+        try { d.showModal(); } catch { return false; }
+        const b = [...d.querySelectorAll('button')].filter((x) => x.getClientRects().length && !x.disabled).at(-1);
+        b?.focus();
+        __pressed = 0; __took = []; __testing = true;
+        return !!b && document.activeElement === b;
+      })()`);
+      if (!ready) continue; // no button of its own: Settings holds it, or it fills in when used
+      windows++;
+      await key('Enter', 'Enter', 13, '\r');
+      await key(' ', 'Space', 32, ' ');
+      const pressed = await js('__pressed');
+      await key('b', 'KeyB', 66, 'b');
+      await key('z', 'KeyZ', 90, '', 2); // Ctrl+Z
+      const took = await js(`new Promise((r) => setTimeout(() => r(__took.map((k) => k === ' ' ? 'Space' : k).join(', ')), 5))`);
+      if (pressed !== 2 || took) leaks.push(`#${dlg} in ${mode} mode: ${pressed} of 2 presses${took ? `, and the app took ${took}` : ''}`);
+    }
+  }
+  report(!leaks.length && windows > 100, `keys stay in open windows (${windows} tried over four modes)${leaks.length ? ':\n       ' + leaks.join('\n       ') : ''}`);
 } catch (e) {
   failed = true;
   console.error(e.message);

@@ -11627,6 +11627,8 @@ const FRAZIER_ONLY = {
 };
 
 document.addEventListener('keydown', (e) => {
+  // Keys stay in an open window: Enter and Space press its buttons, and the browser closes it on Esc.
+  if (document.querySelector('dialog[open]')) return;
   const mod = e.metaKey || e.ctrlKey;
   if (fileKeys(e)) return;
   if (!helpEl.hidden) {
@@ -11637,7 +11639,6 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'Escape' && document.querySelector('dialog[open]')) return; // the browser closes it
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
     // Esc in a slider, menu or box acts as it does anywhere else.
     if (e.code !== 'Escape' || e.altKey || e.shiftKey || mod || e.isComposing) return;
