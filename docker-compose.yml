@@ -1,6 +1,13 @@
 services:
   scribecue:
-    build: .
+    build:
+      context: .
+      args:
+        # Your own relay and addresses, if you set them in .env (see Guides/SHARING.md).
+        SCRIBECUE_RELAY: ${SCRIBECUE_RELAY:-}
+        SCRIBECUE_WEB_APP: ${SCRIBECUE_WEB_APP:-}
+        SCRIBECUE_GOOGLE_CLIENT_ID: ${SCRIBECUE_GOOGLE_CLIENT_ID:-}
+        SCRIBECUE_GOOGLE_API_KEY: ${SCRIBECUE_GOOGLE_API_KEY:-}
     image: scribecue:latest
     container_name: scribecue
     # Bound to 127.0.0.1 so only this machine can reach the editor.

@@ -525,7 +525,8 @@ docker compose up -d --build
 
 If you downloaded a zip instead, download the
 [latest release](https://github.com/kyle95wm/Scribecue/releases/latest), replace the old
-folder with it, and run `docker compose up -d --build` inside it.
+folder with it, and run `docker compose up -d --build` inside it. If you have a `.env` file,
+copy it into the new folder first.
 
 Your text blocks and settings are kept, as long as you open Scribecue at the same address
 and port as before.
@@ -777,6 +778,9 @@ Start a new session afterwards. Run the command again to update them.
   changelog, trace errors or reproduce problems, because those need this folder.
 
 ### Running your own copy
+
+Only want your own relay? Set it in `.env`, as
+[Running your own relay](SHARING.md#running-your-own-relay) says. You don't need a fork.
 
 To publish a fork under your own name and addresses:
 

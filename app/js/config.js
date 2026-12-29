@@ -7,7 +7,8 @@ export const HOSTED = false;
 // everywhere else.
 export const BRANCH = '';
 
-// Where this Scribecue lives. A fork changes these three, then runs scripts/check.sh:
+// Where this Scribecue lives. To use your own relay in Docker, set it in .env instead of here
+// (scripts/docker-addresses.sh): git pull leaves that alone. A fork changes these three, then runs scripts/check.sh:
 // tests/addresses.test.mjs names every other file that has to match, such as the
 // Content-Security-Policy and the relay's settings.
 // The GitHub repository, as owner/name: releases, the update check and guide links.

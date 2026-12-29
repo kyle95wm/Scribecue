@@ -18,6 +18,7 @@ commenters each get their own link, and everyone sees changes within a second.
 - [Privacy](#privacy)
 - [How it works](#how-it-works)
 - [Running your own relay](#running-your-own-relay)
+  - [If you set up your relay before `.env`](#if-you-set-up-your-relay-before-env)
 - [Limits](#limits)
 - [Problems](#problems)
 
@@ -38,7 +39,8 @@ Make one link for each kind of access you need. The header then says **Shared**.
 ![Share this project: a password and expiry for each kind of link, Can edit, Can review and Can comment](../docs/screenshots/share.png)
 
 Links made in Docker, at `localhost`, open the web version,
-<https://scribecue.kyleadvoice.ca/>, so anyone can use them. You stay the owner in Docker.
+<https://scribecue.kyleadvoice.ca/>, so anyone can use them. You stay the owner in Docker. With
+[your own relay](#running-your-own-relay), they open your address instead.
 
 ## Kinds of link
 
@@ -249,25 +251,60 @@ You need:
 
 To set it up:
 
-1. Get the code: `git clone https://github.com/kyle95wm/Scribecue.git`.
-2. In `relay/wrangler.toml`:
-   - set `pattern` in `routes` to the relay's address, such as `share.example.com`.
-   - set `ORIGINS` to the addresses your Scribecue is served from, separated by commas.
-     `localhost` is always allowed.
+1. In the `Scribecue` folder, open `.env`. If there isn't one, copy
+   [`.env.example`](INSTALL.md#optional-extras) to make it.
+2. Add these lines, with your own addresses:
+
+   ```
+   SCRIBECUE_RELAY=wss://share.example.com
+   SCRIBECUE_WEB_APP=https://scribecue.example.com/
+   ```
+
 3. In `relay/`, run `npm install`, then `npx wrangler login`, then `npm run deploy`.
 4. Open `https://share.example.com/`. It should say "Scribecue relay".
-5. Add `wss://share.example.com` to `connect-src` in two places: the
-   `Content-Security-Policy` line in `app/index.html`, and the one in `nginx.conf`.
-6. Rebuild Scribecue: `docker compose up -d --build`.
-7. In each browser that uses it, open the console: Ctrl+Shift+J, or Cmd+Alt+J on a Mac.
-   Run `localStorage.setItem('scribecue.relay', 'wss://share.example.com')`, then reload.
-   If Chrome won't let you paste, type `allow pasting` first.
+5. Back in the `Scribecue` folder, run `docker compose up -d --build`, then reload the page.
 
-**To try it on one computer,** run `npm run dev` in `relay/` instead of deploying, and use
-`ws://127.0.0.1:8787` as the address. It's already allowed.
+| Setting | What it is |
+|---|---|
+| `SCRIBECUE_RELAY` | The relay's address. Without it, Scribecue uses its usual relay. |
+| `SCRIBECUE_WEB_APP` | Where people open your Scribecue. Links made at `localhost` open it. Leave it out if you only use `localhost`. |
+| `SCRIBECUE_ORIGINS` | Any other addresses it's opened from, with commas between. |
 
-**Updating:** after `git pull`, run `npm run deploy` again in `relay/`. If Scribecue and the
-relay don't match, the header says **Update needed**, and nothing is lost.
+- Git doesn't track `.env`, so `git pull` leaves your settings alone.
+- Projects already shared stay on the relay they were shared through. Share them again to
+  move them.
+- Google Drive is off with your own relay, until you
+  [set it up](../relay/README.md#google-drive-sync).
+
+**To try it on one computer,** run `npm run dev` in `relay/` instead of deploying, and open
+the browser's console on the Scribecue page. Run
+`localStorage.setItem('scribecue.relay', 'ws://127.0.0.1:8787')`, then reload.
+
+**Updating:** after `git pull`, run `npm install` and `npm run deploy` again in `relay/`, then
+rebuild Scribecue. If Scribecue and the relay don't match, the header says **Update needed**,
+and nothing is lost.
+
+### If you set up your relay before `.env`
+
+Earlier versions had you edit Scribecue's own files. Move your addresses to `.env` once, and
+updates won't touch them again. Your relay and its shared projects stay as they are.
+
+1. In the `Scribecue` folder, run `git stash`. It puts your edits aside, so the update can
+   come in.
+2. Run `git pull`.
+3. Add your addresses to `.env`, as in step 2 [above](#running-your-own-relay). Use the same
+   relay address as before. To see your old edits, run `git stash show -p`.
+4. If you set up Google Drive, add your client id and API key to `.env` too, as
+   [relay/README.md](../relay/README.md#google-drive-sync) says. The secrets stay on
+   Cloudflare.
+5. In `relay/`, run `npm install`, then `npm run deploy`.
+6. Back in the `Scribecue` folder, run `docker compose up -d --build`, then reload the page.
+7. In each browser where you set the relay in the console, run
+   `localStorage.removeItem('scribecue.relay')` there, then reload.
+
+Once sharing works, `git stash drop` deletes the old edits. Keep them if they had other changes
+of yours. If you publish your own fork with its addresses in `config.js`, you don't need to
+do any of this.
 
 ## Limits
 

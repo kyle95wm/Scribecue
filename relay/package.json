@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
-    "deploy": "wrangler deploy"
+    "deploy": "node deploy.mjs"
   },
   "devDependencies": {
     "wrangler": "4.152.0"

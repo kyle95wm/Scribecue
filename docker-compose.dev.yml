@@ -11,6 +11,11 @@ services:
       args:
         # Shown after the version in the footer.
         BRANCH: ${SCRIBECUE_BRANCH:-dev}
+        # The same relay and addresses as the release copy.
+        SCRIBECUE_RELAY: ${SCRIBECUE_RELAY:-}
+        SCRIBECUE_WEB_APP: ${SCRIBECUE_WEB_APP:-}
+        SCRIBECUE_GOOGLE_CLIENT_ID: ${SCRIBECUE_GOOGLE_CLIENT_ID:-}
+        SCRIBECUE_GOOGLE_API_KEY: ${SCRIBECUE_GOOGLE_API_KEY:-}
     image: scribecue:dev
     container_name: scribecue-dev
     # Bound to 127.0.0.1 so only this machine can reach it. Change the port with
