@@ -31,8 +31,10 @@ The rules are in `src/room.js`, tested by `tests/relay.test.mjs` without Cloudfl
 1. `npx wrangler login`, with the Cloudflare account that has `kyleadvoice.ca`.
 2. `npm run deploy`. The address is in `routes` in `wrangler.toml`.
 
-For a fork, use your own Cloudflare account and domain. Set `routes` and `ORIGINS` in
-`wrangler.toml`, and `RELAY` in `app/js/config.js`.
+To run your own, set `SCRIBECUE_RELAY` in the `.env` file in the main folder, as
+[Running your own relay](../Guides/SHARING.md#running-your-own-relay) says. `npm run deploy`
+then uses your address instead, and nothing git tracks changes. `npm run deploy -- --dry-run`
+checks it without deploying.
 
 Durable Objects with SQLite storage are on Cloudflare's free plan.
 
@@ -42,21 +44,22 @@ The relay also signs browsers in to Google Drive, for syncing settings (`src/goo
 swaps Google's sign-in code for a pass, and renews it. The long-lived token goes back to the
 browser sealed with a key only the relay has. It keeps nothing.
 
-To set it up for a fork:
+To set it up for your own relay:
 
 1. In Google Cloud, enable the **Google Drive API**.
 2. Under **Google Auth Platform**, fill in **Branding**, and add the scopes `openid`,
    `userinfo.email`, `drive.appdata` and `drive.file` under **Data Access**.
 3. Make a **Web application** client. Add each address Scribecue runs at as a JavaScript
    origin, and the same address with `/google.html` as a redirect URI.
-4. Put the client id in `GOOGLE_CLIENT_ID`, both in `wrangler.toml` and in
-   `app/js/config.js`.
+4. Put the client id in `.env`, as `SCRIBECUE_GOOGLE_CLIENT_ID`.
 5. Store the secrets, from this folder:
 
    ```sh
    npx wrangler secret put GOOGLE_CLIENT_SECRET
    openssl rand -base64 32 | npx wrangler secret put GOOGLE_SEAL_KEY
    ```
+
+6. Run `npm run deploy`, then rebuild Scribecue.
 
 Changing `GOOGLE_SEAL_KEY` disconnects every browser. People connect again.
 
@@ -68,7 +71,7 @@ signing in. That needs an API key:
 2. Under **API restrictions**, allow only the **Google Drive API**.
 3. Under **Application restrictions**, choose **Websites**, and add each address Scribecue
    runs at, such as `https://scribecue.example.com/*` and `http://localhost:8484/*`.
-4. Put it in `GOOGLE_API_KEY` in `app/js/config.js`. It's seen by anyone using the app; the
+4. Put it in `.env`, as `SCRIBECUE_GOOGLE_API_KEY`, and rebuild Scribecue. It's seen by anyone using the app; the
    restrictions are what protect it.
 
 ## Limits

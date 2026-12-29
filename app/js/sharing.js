@@ -15,13 +15,14 @@ export function relayUrl(storage = globalThis.localStorage) {
 
 // The web version. A link made at an address only this computer can open, such as Docker's
 // localhost, points here instead, so the people it's sent to can open it. Only with the
-// usual relay: the web version wouldn't find a project on another one.
+// usual relay: the web version wouldn't find a project on another one. A copy with its own
+// relay may have no web version, so its links stay as they are.
 export { WEB_APP };
 const LOCAL = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|.+\.localhost)$/i;
 export function linkBase(href, relay = relayUrl()) {
   let u;
   try { u = new URL(href); } catch { return href; }
-  return LOCAL.test(u.hostname) && relay === DEFAULT_RELAY ? WEB_APP : href;
+  return LOCAL.test(u.hostname) && relay === DEFAULT_RELAY && WEB_APP ? WEB_APP : href;
 }
 export const linksGoToWeb = (href, relay) => linkBase(href, relay) === WEB_APP && !String(href).startsWith(WEB_APP);
 
