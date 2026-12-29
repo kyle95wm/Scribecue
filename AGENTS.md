@@ -130,7 +130,8 @@ Export window (#149) and the File menu (#150) both broke in short windows.
 - `scripts/check.sh` runs `scripts/fit-check.mjs` at 900 × 500. It checks every dialog,
   the File menu, the drawers, each Settings section, the tour's cards, the right-click
   menus and the longest tooltip. At 720 × 600, the narrowest it supports, nothing may be cut
-  off. A new kind of menu or popover needs adding to it.
+  off. A new kind of menu or popover needs adding to it. It also checks that keys stay in
+  every open dialog, away from the script behind.
 
 ## Where things go
 
