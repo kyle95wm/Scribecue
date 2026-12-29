@@ -368,3 +368,21 @@ test('stems and a loudness target keep the pauses', async () => {
   const prog = await decode(m, 'programme');
   assert.equal(rms(prog.l, 1.05, 1.95, 48000), 0);
 });
+
+test('the original sound is never lowered, and is as long as the mix, stops and all', async () => {
+  const job = { pauses: [{ at: 1, secs: 1 }], readings: readings([[1, 2, 0], [3, 4, 12]], 0.3), video: 0.5 };
+  const m = await mix(programme(4, 2, sine(0.4)), { ...job, original: true });
+  assert.deepEqual(m.files.map((f) => f.part), ['mix', 'original']);
+  const mixed = await decode(m), { l, r, channels } = await decode(m, 'original');
+  assert.equal(channels, 2);
+  assert.equal(l.length, mixed.l.length);
+  near(peak(l, 0.2, 0.9), 0.4, 0.002, 'before, whatever the mix slider says');
+  assert.equal(peak(l, 1.05, 1.95), 0, 'silent while the picture is held');
+  near(peak(l, 3.3, 3.9), 0.4, 0.002, 'not lowered under a reading');
+  near(peak(r, 3.3, 3.9), 0.4, 0.002, 'right side too');
+  // With a loudness target, it moves with the mix.
+  const loud = await mix(programme(4, 2, sine(0.1)), { target: -16, original: true });
+  near(peak((await decode(loud, 'original')).l, 1, 3), peak((await decode(loud)).l, 1, 3), 0.002, 'the same level as the mix with nothing read');
+  // With stems too, each stays itself.
+  assert.deepEqual((await mix(programme(1, 2, sine(0.1)), { stems: true, original: true })).files.map((f) => f.part), ['mix', 'programme', 'readings', 'original']);
+});

@@ -3,10 +3,11 @@
 # of a video that a browser without H.264 or AAC can play:
 #
 #   GET    /status              -> {"ffmpeg": "6.1.1", "burn": true, "narrator": true, "ahead": true,
-#                                 "review": true}
+#                                 "review": true, "original": true}
 #                                narrator: it makes the narrator's smaller copy (the burn
 #                                job's "crf"). ahead: it takes a burn's "lead" and "ahead".
 #                                review: it takes a burn's "mix" and "rate", and pauses.
+#                                original: it takes a burn's "original".
 #                                Older servers leave them out.
 #   POST   /jobs                {"codec": "aac" | "ac3" | "eac3", "video": "mp4" | null,
 #                                "replace": false, "name": "Film - full mix"} -> {"id": "..."}
@@ -26,9 +27,13 @@
 #                                    file with its own styles.
 #                                    "mix": true, the mix in place of the video's sound, for
 #                                    a reviewer, with "pauses" too if it's extended.
+#                                    "original": true, with "mix": the programme's own
+#                                    sound as a second track, to switch to
 #                                    "rate": "25/1", the frame rate the timecode counts at,
 #                                    so it matches the times in the reviewer's spreadsheet
 #   PUT    /jobs/<id>/mix       the mix, a WAV, for the full mix, or a burn with mix
+#   PUT    /jobs/<id>/original  the programme's own sound, a WAV as long as the mix, for a
+#                                burn with original
 #   PUT    /jobs/<id>/subs      the script, an SRT (ASS with "lead" or "ahead"), for a burn
 #                                with subs or ahead
 #   PUT    /jobs/<id>/video     the video, with video set
@@ -86,6 +91,7 @@ SIZES = {"s": 16, "m": 20, "l": 25, "xl": 30}
 BOXES = {"none": None, "light": "8C", "dark": "40", "solid": "00"}
 MONO = "/usr/share/fonts/dejavu/DejaVuSansMono.ttf"
 MAX_SUBS = 8 << 20
+REVIEW_TRACKS = ("With description", "Original sound")  # as in app/js/ffcmd.js
 STALE = 300  # seconds without a word from the page before a job is deleted
 
 jobs = {}
@@ -159,8 +165,9 @@ def good_rate(rate):
 
 
 def good_burn(burn):
-    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf", "lead", "ahead", "mix", "rate"}
-            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode", "lead", "mix"))
+    return (isinstance(burn, dict) and set(burn) <= {"subs", "timecode", "size", "bg", "pos", "height", "crf", "lead", "ahead", "mix", "original", "rate"}
+            and all(type(burn.get(k, False)) is bool for k in ("subs", "timecode", "lead", "mix", "original"))
+            and (burn.get("mix") or not burn.get("original"))
             and ("rate" not in burn or good_rate(burn["rate"]))
             and burn.get("ahead", 0) in AHEADS and type(burn.get("ahead", 0)) is int
             and burn.get("height", 0) in HEIGHTS and type(burn.get("height", 0)) is int
@@ -193,6 +200,10 @@ def needs_subs(burn):
 def needs_mix(job):
     """Whether a job's sound comes from the page: the full mix, or a reviewer's video."""
     return bool(job["burn"].get("mix")) if job["burn"] else not job["copy"]
+
+
+def has_original(job):
+    return bool(job["burn"] and job["burn"].get("original"))
 
 
 def subs_file(burn):
@@ -273,8 +284,17 @@ def command(job):
         else:
             picture = ["-vf", burn_filter(burn, rate, subs), "-map", "0:v:0"]
         sound = ["-map", "1:a:0"] if burn.get("mix") else ["-map", f"0:a:{job.get('track') or 0}?"]
+        wavs = ["mix.wav"] if burn.get("mix") else []
+        if burn.get("original"):
+            wavs.append("original.wav")
+            sound += ["-map", "2:a:0"]
+            # MP4 players read a track's name from handler_name. Only the first is on, or
+            # some play both.
+            for i, title in enumerate(REVIEW_TRACKS):
+                sound += [f"-metadata:s:a:{i}", f"title={title}", f"-metadata:s:a:{i}", f"handler_name={title}",
+                          f"-disposition:a:{i}", "0" if i else "default"]
         return [
-            "-i", video, *(["-i", os.path.join(folder, "mix.wav")] if burn.get("mix") else []), *picture, *sound,
+            "-i", video, *[a for w in wavs for a in ("-i", os.path.join(folder, w))], *picture, *sound,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", str(burn.get("crf", 20)), "-ac", "2", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", *(["-shortest"] if pauses else []), "-map_metadata", "0", os.path.join(folder, "out.mp4"),
         ], probe(video)[1] + sum(p[1] for p in pauses or [])
@@ -359,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True, "ahead": True, "review": True})
+            return self.reply(200, {"ffmpeg": self.server.version, "burn": os.path.exists(MONO), "narrator": True, "ahead": True, "review": True, "original": True})
         job, part = self.job()
         if not job:
             return self.reply(404, {"error": "no such job"})
@@ -408,6 +428,7 @@ class Handler(BaseHTTPRequestHandler):
         if not job or part != "/start":
             return self.reply(404, {"error": "no such job"})
         need = ([subs_file(job["burn"])] if needs_subs(job["burn"] or {}) else []) + (["mix.wav"] if needs_mix(job) else []) + (
+            ["original.wav"] if has_original(job) else []) + (
             ["video." + job["video"]] if job["video"] else [])
         if job["state"] != "waiting" or not all(os.path.exists(os.path.join(job["dir"], f)) for f in need):
             return self.reply(409, {"error": "the files haven't all arrived"})
@@ -417,8 +438,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         job, part = self.job()
-        if (not job or part not in ("/mix", "/video", "/subs") or (part == "/video" and not job["video"])
-                or (part == "/mix" and not needs_mix(job)) or (part == "/subs" and not needs_subs(job["burn"] or {}))):
+        if (not job or part not in ("/mix", "/original", "/video", "/subs") or (part == "/video" and not job["video"])
+                or (part == "/mix" and not needs_mix(job)) or (part == "/original" and not has_original(job))
+                or (part == "/subs" and not needs_subs(job["burn"] or {}))):
             return self.reply(404, {"error": "no such job"})
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0:
@@ -428,7 +450,7 @@ class Handler(BaseHTTPRequestHandler):
         # Room for this file and what ffmpeg makes from it, with some to spare.
         if shutil.disk_usage(WORK).free < size * 2 + (512 << 20):
             return self.reply(507, {"error": f"Docker has too little disk space for a {size / 1e9:.1f} GB file"})
-        name = {"/mix": "mix.wav", "/subs": subs_file(job["burn"] or {})}.get(part) or "video." + job["video"]
+        name = {"/mix": "mix.wav", "/original": "original.wav", "/subs": subs_file(job["burn"] or {})}.get(part) or "video." + job["video"]
         path, left = os.path.join(job["dir"], name), size
         with open(path + ".part", "wb") as f:
             while left:

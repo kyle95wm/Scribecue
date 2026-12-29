@@ -53,7 +53,10 @@ test('the instructions name what’s in the zip, and match the spreadsheet’s o
   for (const w of ['Who it’s for', 'QC note', 'Change', 'Reword', 'Remove', 'Add', 'Description', 'Start']) {
     assert.ok(notes.includes(w.replace('’', '\'')), `the instructions say ${w}`); assert.ok(xlsx.includes(w), `the spreadsheet has ${w}`);
   }
+  assert.doesNotMatch(notes, /two sound tracks/);
+  const two = howTo({ kind: 'notes', main: 'a.xlsx', video: 'a.mp4', timecode: true, original: true });
+  assert.match(two, /two sound tracks: "With description" and "Original sound"/); assert.match(two, /VLC: choose Audio, then Audio Track/);
   const pack = howTo({ kind: 'scribecue', main: 'Film.scribecueqc', video: 'Film.mp4' });
   assert.match(pack, /can't be changed/); assert.match(howTo({ kind: 'scribecue', main: 'a', video: '', edits: true }), /also correct/);
-  for (const t of [notes, pack]) assert.doesNotMatch(t, /[^\x00-\x7f]|(?<!\r)\n/, 'plain letters and line ends that any editor opens');
+  for (const t of [notes, two, pack]) assert.doesNotMatch(t, /[^\x00-\x7f]|(?<!\r)\n/, 'plain letters and line ends that any editor opens');
 });

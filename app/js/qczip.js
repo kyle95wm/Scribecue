@@ -3,13 +3,15 @@
 // time, so a long film never has to fit in memory.
 import { storeZip, readZip } from './zip.js';
 import { REVIEW_EXT } from './qc.js';
+import { REVIEW_TRACKS } from './ffcmd.js';
 import { picker, videoType } from './pickers.js';
 
 export const HOW_TO = 'How to review.txt';
 export const zipName = (base) => `${base} QC package.zip`;
 
 // What the reviewer reads first. video: its file's name, or '' if it isn't in the zip.
-export function howTo({ kind, main, video, edits = false, timecode = false }) {
+// original: the video has the programme's own sound as a second track.
+export function howTo({ kind, main, video, edits = false, timecode = false, original = false }) {
   const about = [`${main}: ${kind === 'notes' ? 'the script. Each row is a block, one piece of description' : 'the script and its readings, to open in Scribecue'}.`,
     video ? `${video}: the programme to watch.` : 'The video isn\'t in here. The writer sends it separately.'];
   const steps = kind === 'notes' ? [
@@ -28,7 +30,8 @@ export function howTo({ kind, main, video, edits = false, timecode = false }) {
     `Save with Ctrl+S (Cmd+S on a Mac). It saves a ${REVIEW_EXT} file.`,
     `Send only that ${REVIEW_EXT} file back.`,
   ];
-  const extra = kind === 'notes' ? ['Don\'t delete or move columns, or rename the headings. One column is hidden. Leave it.', 'If the picture stops while a description is read, that\'s meant to happen.']
+  const extra = kind === 'notes' ? [...(original ? [`The video has two sound tracks: "${REVIEW_TRACKS[0]}" and "${REVIEW_TRACKS[1]}". Switch to the second to hear the programme alone, such as to check if a description covers someone talking.\n  In VLC: choose Audio, then Audio Track.\n  In QuickTime Player: choose View, then Languages, then the second one. It doesn\'t show their names.\n  Not every player can switch. VLC is free: https://www.videolan.org`] : []),
+    'Don\'t delete or move columns, or rename the headings. One column is hidden. Leave it.', 'If the picture stops while a description is read, that\'s meant to happen.']
     : ['Scribecue is free: https://scribecue.kyleadvoice.ca'];
   return ['HOW TO REVIEW', '', 'In this zip', ...about.map((s) => `- ${s}`), '', 'What to do', ...steps.map((s, i) => `${i + 1}. ${s}`), '', 'Good to know', ...extra.map((s) => `- ${s}`), ''].join('\r\n').replace(/(?<!\r)\n/g, '\r\n');
 }

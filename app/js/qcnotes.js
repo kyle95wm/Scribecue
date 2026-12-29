@@ -32,7 +32,7 @@ export function notesPlan(o, { has, ffmpeg, browser = false, voices, tts, readin
   };
 }
 // What ffmpeg in Docker's status says about a reviewer's video.
-export const reviewVideoFrom = (status) => (!status?.burn ? false : status.review ? true : 'old');
+export const reviewVideoFrom = (status) => (!status?.burn ? false : status.review && status.original ? true : 'old');
 
 let h, choices, readings = null, ffmpeg = false, browser = false, running = false;
 const load = () => { try { return cleanChoices(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { return cleanChoices(); } };
@@ -63,7 +63,7 @@ export function paintNotes(cloud) {
   $('qcVideoNote').textContent = !has ? 'Open the programme’s video to make a copy for them.'
     : !p.video ? 'Send them the video or the finished mix yourself.'
       : ['The time is on the picture, to match the spreadsheet.', !voices ? 'A voice in this project can’t be put in a file, so the video has the programme’s own sound.'
-        : p.readings ? (extended ? 'The video stops for extended blocks.' : '')
+        : p.readings ? `They can switch to the programme’s own sound in VLC or QuickTime Player.${extended ? ' The video stops for extended blocks.' : ''}`
           : 'Without the readings, it has the programme’s own sound.',
       ffmpeg === true ? 'ffmpeg in Docker makes it, which can take a while for a long film.'
         : browser ? 'This browser makes it, which can take a while for a long film. Keep this tab open until it’s done.'

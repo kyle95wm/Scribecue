@@ -225,6 +225,21 @@ class Burning(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertEqual(text.count("fps=fps="), 1)
 
+    def test_a_reviewer_can_switch_to_the_original_sound(self):
+        burn = {"timecode": True, "mix": True, "original": True, "rate": "25/1"}
+        self.assertTrue(server.good_burn(burn))
+        self.assertFalse(server.good_burn({"timecode": True, "original": True}), "only beside a mix")
+        self.assertFalse(server.good_burn({**burn, "original": 1}))
+        args, _ = self.burn(burn)
+        self.assertEqual(after(args, "-i"), ["/work/j/video.mkv", "/work/j/mix.wav", "/work/j/original.wav"])
+        self.assertEqual(after(args, "-map"), ["0:v:0", "1:a:0", "2:a:0"])
+        self.assertEqual(after(args, "-disposition:a:0"), ["default"])
+        self.assertEqual(after(args, "-disposition:a:1"), ["0"])
+        self.assertEqual(after(args, "-metadata:s:a:1"), ["title=Original sound", "handler_name=Original sound"])
+        self.assertTrue(server.has_original({"burn": burn}))
+        self.assertFalse(server.has_original({"burn": None}))
+        self.assertFalse(server.has_original({"burn": {"mix": True}}))
+
     def test_which_jobs_wait_for_a_mix(self):
         self.assertTrue(server.needs_mix({"burn": None, "copy": None}))
         self.assertFalse(server.needs_mix({"burn": None, "copy": "mp4"}))

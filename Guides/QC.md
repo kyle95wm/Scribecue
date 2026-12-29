@@ -24,6 +24,7 @@ one project with your findings. You don't need an AI provider or a paid voice to
 - [Check spelling and grammar first](#check-spelling-and-grammar-first)
 - [Save and return the review](#save-and-return-the-review)
 - [Notes in a spreadsheet](#notes-in-a-spreadsheet)
+  - [Switching to the original sound](#switching-to-the-original-sound)
 - [When the spreadsheet comes back](#when-the-spreadsheet-comes-back)
 - [Compare a returned review](#compare-a-returned-review)
   - [After you accept](#after-you-accept)
@@ -358,7 +359,7 @@ the writer.
 
    | Choice | What it does |
    | --- | --- |
-   | **The readings** | Mixes the voices in, as in the [full mix](WRITING.md#exporting-the-full-mix). Turn it off if the video already has the narration. |
+   | **The readings** | Mixes the voices in, as in the [full mix](WRITING.md#exporting-the-full-mix). The reviewer can still [switch to the original sound](#switching-to-the-original-sound). Turn it off if the video already has the narration. |
    | **Resolution** | Smaller is quicker to make and send. |
 
 3. Click **Make QC package** and choose where to save it. You can close the window while it works.
@@ -400,6 +401,23 @@ the writer.
 `narrator`, in the search box, then click **OK**. That includes notes they share with others.
 
 6. Save it as an Excel file (`.xlsx`) and send it back.
+
+### Switching to the original sound
+
+A video with the readings has two sound tracks: **With description**, which plays first, and
+**Original sound**. Switch to hear whether a block covers dialogue, or to watch without the
+readings.
+
+| Player | To switch |
+| --- | --- |
+| VLC | **Audio → Audio Track** |
+| QuickTime Player | **View → Languages**, then the second one. It doesn't show their names. |
+
+- **Not every player can switch.** Browsers and online previews often play only the first.
+  [VLC](https://www.videolan.org) is free.
+- **How to review.txt** tells the reviewer this too.
+- **With Extended AD,** the original sound goes quiet while the video stops, so both tracks
+  keep time.
 
 ## When the spreadsheet comes back
 

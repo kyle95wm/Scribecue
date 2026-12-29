@@ -1,10 +1,11 @@
 // Makes a reviewer's video in the browser, for when ffmpeg isn't running: a smaller picture
-// with the timecode on it, and the mix as its sound. It's read a piece at a time
+// with the timecode on it, and the mix as its sound. A second mix is another track to switch
+// to. It's read a piece at a time
 // and written straight to the file chosen, so a long film never has to fit in memory.
 //
 //   in:  { cmd: 'look', video: File }
 //   out: { type: 'done', can, sound }: whether this browser can make it, and has it sound
-//   in:  { cmd: 'make', video, mix: Blob (16-bit WAV) or null, handle, fps, height, pauses }
+//   in:  { cmd: 'make', video, mixes: [{ blob: 16-bit WAV, name }], handle, fps, height, pauses }
 //   out: { type: 'progress', done }  ...  then { type: 'done' }
 //        or { type: 'error', message }
 importScripts('../vendor/mediabunny.js');
@@ -29,12 +30,16 @@ async function look({ video }) {
   return { can: await M.canEncodeVideo('avc', { width, height, bitrate: plan.reviewBitrate(width, height, 30) }), sound: !!(await input.getPrimaryAudioTrack()) };
 }
 
-async function make({ video, mix, handle, fps, height: wanted, pauses }) {
+async function make({ video, mixes, handle, fps, height: wanted, pauses }) {
   const input = open(video), v = await input.getPrimaryVideoTrack();
   if (!v) throw new Error('the video has no picture');
   const { width, height } = plan.outSize(v.displayWidth, v.displayHeight, wanted);
-  let wav = null;
-  if (mix) wav = wavInfo(new DataView(await mix.slice(0, 4096).arrayBuffer()));
+  const sounds = [];
+  for (const { blob, name } of mixes) {
+    const wav = wavInfo(new DataView(await blob.slice(0, 4096).arrayBuffer()));
+    sounds.push({ blob, name, wav, frame: 2 * wav.channels, pos: wav.start, end: wav.start + Math.min(wav.bytes, blob.size - wav.start) });
+  }
+  const wav = sounds[0]?.wav;
   const bitrate = 192000;
   if (wav && !(await M.canEncodeAudio('aac', { numberOfChannels: wav.channels, sampleRate: wav.rate, bitrate }))) {
     importScripts('../vendor/mediabunny-aac.js');
@@ -50,20 +55,29 @@ async function make({ video, mix, handle, fps, height: wanted, pauses }) {
   // A picture that can be jumped to every 2 seconds, so going back and forth is quick.
   const picture = new M.VideoSampleSource({ codec: 'avc', bitrate: plan.reviewBitrate(width, height, fps), keyFrameInterval: 2 });
   output.addVideoTrack(picture);
-  const sound = wav && new M.AudioSampleSource({ codec: 'aac', bitrate });
-  if (sound) output.addAudioTrack(sound);
+  // Only the first is on, so a player doesn't play them together.
+  sounds.forEach((s, i) => {
+    s.source = new M.AudioSampleSource({ codec: 'aac', bitrate });
+    output.addAudioTrack(s.source, { ...(s.name ? { name: s.name } : {}), disposition: { default: !i } });
+  });
 
-  // The mix up to a time, half a second at a time, so the file is written in time order.
-  let pos = wav?.start ?? 0;
-  const frame = wav ? 2 * wav.channels : 1, end = wav ? wav.start + Math.min(wav.bytes, mix.size - wav.start) : 0;
+  // The sound up to a time, half a second at a time, so the file is written in time order.
+  const at = ({ pos, wav: w, frame }) => (pos - w.start) / frame / w.rate;
   const soundTo = async (t) => {
-    while (sound && pos < end && (pos - wav.start) / frame / wav.rate <= t) {
-      const bytes = await mix.slice(pos, Math.min(end, pos + Math.round(wav.rate / 2) * frame)).arrayBuffer(), usable = bytes.byteLength - (bytes.byteLength % frame);
-      if (!usable) { pos = end; break; }
-      const sample = new M.AudioSample({ data: new Int16Array(bytes, 0, usable / 2), format: 's16', numberOfChannels: wav.channels, sampleRate: wav.rate, timestamp: (pos - wav.start) / frame / wav.rate });
-      pos += bytes.byteLength;
-      await sound.add(sample);
-      sample.close();
+    // Half a second of each in turn, so neither track waits for the other.
+    for (let more = true; more;) {
+      more = false;
+      for (const s of sounds) {
+        if (s.pos >= s.end || at(s) > t) continue;
+        const { wav: w, frame } = s;
+        const bytes = await s.blob.slice(s.pos, Math.min(s.end, s.pos + Math.round(w.rate / 2) * frame)).arrayBuffer(), usable = bytes.byteLength - (bytes.byteLength % frame);
+        if (!usable) { s.pos = s.end; continue; }
+        const sample = new M.AudioSample({ data: new Int16Array(bytes, 0, usable / 2), format: 's16', numberOfChannels: w.channels, sampleRate: w.rate, timestamp: at(s) });
+        s.pos += bytes.byteLength;
+        await s.source.add(sample);
+        sample.close();
+        more = true;
+      }
     }
   };
 
@@ -100,7 +114,7 @@ async function make({ video, mix, handle, fps, height: wanted, pauses }) {
     await upTo(Math.max(n + 1, Math.round((pauses.length && mixSecs ? Math.max(over, mixSecs) : over) * fps)));
     held.close();
     await soundTo(Infinity);
-    picture.close(); sound?.close();
+    picture.close(); for (const s of sounds) s.source.close();
     await output.finalize();
   } catch (e) {
     held?.close();
