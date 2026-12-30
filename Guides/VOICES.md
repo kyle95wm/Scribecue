@@ -77,6 +77,9 @@ and [Ryan](../docs/voices/ryan.mp3) (US), and [Alba](../docs/voices/alba.mp3) an
 The first voice is about 100 MB, and each one after that about 63 MB. Setup can download
 one for you too. To free the space, pick the voice and click **Remove**.
 
+Voices download from [Hugging Face](https://huggingface.co/rhasspy/piper-voices). It sees your
+IP address and the voice you chose, but never your script.
+
 ### With Docker
 
 Piper can run in a container next to Scribecue, which reads a little faster. See
@@ -98,7 +101,7 @@ Kokoro runs on your computer's graphics chip, so it needs a browser that can use
 as Chrome or Edge. Without one, Settings says so.
 
 1. In **Settings → Text to speech**, under **Natural voices**, click **Download Kokoro**.
-   It's about 370 MB, once.
+   It's about 370 MB, once, mostly from Hugging Face, as with Piper.
 2. Scribecue checks how fast Kokoro reads on this computer. If it's fast enough, Heart is
    chosen.
 

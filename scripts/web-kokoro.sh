@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 # Fetches Kokoro text to speech for the web version of Scribecue into DIR/kokoro:
 # transformers.js and the ONNX Runtime build it runs on (WebGPU), kokoro-js, which turns
-# text into what the model reads, espeak-ng's phonemizer, the Kokoro model at full
-# precision, and its English voices. The Pages workflow runs it, so the files are served
-# from Scribecue's own site and nobody's browser has to reach another one. Every file is
-# checked against the checksum below.
+# text into what the model reads, espeak-ng's phonemizer, and Kokoro's English voices. The
+# Pages workflow runs it. The model is on Hugging Face, at a fixed revision, as GitHub Pages
+# has little room left: browsers download it from there and check it
+# (app/js/voicefiles.js). Every file is checked against the checksum below.
 #
 #   scripts/web-kokoro.sh DIR
 #
-# To change versions, update the names and checksums together. Each file must stay under
-# GitHub Pages' 100 MB limit, so the model's weights are moved into files of up to 90 MB
-# beside it, which transformers.js loads as "external data" (model.onnx_data,
-# model.onnx_data_1, ...). That also takes less of the browser's memory than one file.
-# Half precision (fp16) is smaller but reads some blocks as silence, so it isn't used.
-# Needs python3, for the onnx package that moves the weights: 3.12 or another version onnx
-# has a ready-made install for. The Pages workflow sets up 3.12.
+# To change versions, update the names and checksums together. scripts/kokoro-model.sh makes
+# the model's files. The weights are in files of up to 90 MB, loaded as "external data",
+# which takes less of the browser's memory than one file.
 set -euo pipefail
 
 out="${1:?usage: scripts/web-kokoro.sh DIR}/kokoro"
@@ -26,9 +22,11 @@ TRANSFORMERS=@huggingface/transformers@4.3.1
 ORT=onnxruntime-web@1.31.0-dev.20260914-8d85527a0 # the version transformers.js was built with
 KOKORO_JS=kokoro-js@1.2.1
 PHONEMIZER=phonemizer@1.2.1
-ONNX=onnx==1.17.0
 MODEL=onnx-community/Kokoro-82M-v1.0-ONNX
 MODEL_REV=1939ad2a8e416c0acfeecc08a694d14ef25f2231 # huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+# Our copy of the model, split up by scripts/kokoro-model.sh.
+MODEL_FILES=KyleADVoice/kokoro-82m-web
+MODEL_FILES_REV=b825e013a625f015be470f38833ef4a32bd09355
 # The English voices, with checksums: kokoro-js only reads US and UK English. The first is
 # the default.
 VOICES="
@@ -91,48 +89,22 @@ sums="
 config.json df34b4f930b23447cd4dc410fabfb42eb3f24e803e6c3f97d618fb359380a36f
 tokenizer.json 77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34
 tokenizer_config.json be1cb066d6ef6b074b3f15e6a6dd21ac88ff3cdaedf325f0aaed686c70f75d20
-onnx/model.onnx 8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb
 "
 files=()
-mkdir -p "$out/models/$MODEL/onnx"
+mkdir -p "$out/models/$MODEL"
 while read -r name sum; do
   [ -n "$name" ] || continue
   f="$out/models/$MODEL/$name"
-  [ "$name" = onnx/model.onnx ] && f="$work/model.onnx"
   [ -f "$f" ] || curl -sSfL --retry 3 -o "$f" "https://huggingface.co/$MODEL/resolve/$MODEL_REV/$name"
   check "$f" "$sum"
-  [ "$name" = onnx/model.onnx ] || files+=("\"models/$MODEL/$name\"")
+  files+=("\"models/$MODEL/$name\"")
 done <<< "$sums"
 
-# The weights, out of the model and into files of up to 90 MB.
-python3 -m venv "$work/py"
-"$work/py/bin/pip" install --quiet --disable-pip-version-check "$ONNX"
-"$work/py/bin/python" - "$work/model.onnx" "$out/models/$MODEL/onnx" <<'PY'
-import os, sys
-import onnx
-from onnx.external_data_helper import set_external_data
-src, out = sys.argv[1], sys.argv[2]
-LIMIT = 90 * 1024 * 1024
-model = onnx.load(src)
-names, files, size = [], {}, 0
-for t in model.graph.initializer:
-    n = len(t.raw_data)
-    if n < 1024:
-        continue  # small ones stay in the model
-    if not names or size + n > LIMIT:
-        names.append("model.onnx_data" + (f"_{len(names)}" if names else ""))
-        files[names[-1]] = open(os.path.join(out, names[-1]), "wb")
-        size = 0
-    f = files[names[-1]]
-    set_external_data(t, location=names[-1], offset=f.tell(), length=n)
-    f.write(t.raw_data)
-    t.ClearField("raw_data")
-    size += n
-for f in files.values():
-    f.close()
-onnx.save_model(model, os.path.join(out, "model.onnx"))
-PY
-# The same model and onnx version always give the same files.
+# The model itself stays on Hugging Face. Each file is downloaded here too, to be sure it's
+# still there and is the one expected, but isn't kept.
+from=()
+model_bytes=0
+chunks=0
 converted="
 model.onnx 06b9e376683bd7db447ee8ebbd94833d65b97e626e639c8ddf2ba83e7492e9fb
 model.onnx_data 19673885a695a614b86802e604f6f35e357bc97ae84c250188348608f23db183
@@ -142,11 +114,14 @@ model.onnx_data_3 f4542dbe591e36847e1e43237c2398056489b851c564c5ad158af569f39088
 "
 while read -r name sum; do
   [ -n "$name" ] || continue
-  check "$out/models/$MODEL/onnx/$name" "$sum"
+  link="https://huggingface.co/$MODEL_FILES/resolve/$MODEL_FILES_REV/$name"
+  curl -sSfL --retry 3 -o "$work/$name" "$link"
+  check "$work/$name" "$sum"
+  model_bytes=$((model_bytes + $(wc -c < "$work/$name")))
+  case "$name" in model.onnx_data*) chunks=$((chunks + 1)) ;; esac
   files+=("\"models/$MODEL/onnx/$name\"")
+  from+=("\"models/$MODEL/onnx/$name\": {\"url\": \"$link\", \"sha256\": \"$sum\"}")
 done <<< "$converted"
-[ "$(ls "$out/models/$MODEL/onnx/" | wc -l)" -eq 5 ] || { echo "Unexpected model files" >&2; exit 1; }
-chunks=$(ls "$out/models/$MODEL/onnx/" | grep -c '^model\.onnx_data')
 
 mkdir -p "$out/voices"
 voices=()
@@ -162,6 +137,6 @@ files+=('"transformers.min.js"' '"ort-wasm-simd-threaded.asyncify.mjs"' '"ort-wa
 
 # What the web version downloads, with the total size in bytes.
 bytes=$(find "$out" -type f ! -name kokoro.json -exec stat -c %s {} + 2>/dev/null || find "$out" -type f ! -name kokoro.json -exec stat -f %z {} +)
-total=$(echo "$bytes" | awk '{ s += $1 } END { print s }')
-(IFS=,; printf '{"model": "%s", "bytes": %s, "chunks": %s, "voices": [%s], "files": [%s]}\n' "$MODEL" "$total" "$chunks" "${voices[*]}" "${files[*]}") > "$out/kokoro.json"
+total=$(echo "$bytes" | awk -v m="$model_bytes" '{ s += $1 } END { printf "%d", s + m }')
+(IFS=,; printf '{"model": "%s", "bytes": %s, "chunks": %s, "voices": [%s], "files": [%s], "from": {%s}}\n' "$MODEL" "$total" "$chunks" "${voices[*]}" "${files[*]}" "${from[*]}") > "$out/kokoro.json"
 echo "Kokoro for the web: $(du -sh "$out" | cut -f1) in $out"

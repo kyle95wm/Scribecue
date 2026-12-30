@@ -1,12 +1,13 @@
 // Runs Piper for the web version of Scribecue (see piper-engine.js), away from the page
 // so reading a block never holds up the video or typing. It also downloads the engine
-// and voices from Scribecue's own site and keeps them in the browser's storage, so they
-// download once and then work offline.
+// from Scribecue's own site and voices from Hugging Face (see voicefiles.js), and keeps
+// them in the browser's storage, so they download once and then work offline.
 //
 // Messages in: { id, op: 'status' | 'download' | 'remove' | 'synthesize', ... }.
 // Messages out: { id, ok, result | error }, and { op: 'progress', voice, loaded, total }
 // while downloading.
 import { createEngine } from './piper-engine.js';
+import { getFile, checkFile } from './voicefiles.js';
 
 const BASE = new URL('../piper/', import.meta.url);
 const STORE = 'piper-voices'; // not "scribecue-…", which new versions clear out
@@ -27,10 +28,14 @@ const read = async (name) => {
   return r;
 };
 
+async function manifest() {
+  const r = await fetch(url('voices.json'), { cache: 'no-cache' }).catch(() => null);
+  return r?.ok ? r.json() : null;
+}
+
 // The voices on offer, with sizes, and which are downloaded already.
 async function status() {
-  const r = await fetch(url('voices.json'), { cache: 'no-cache' }).catch(() => null);
-  const list = r?.ok ? await r.json() : null;
+  const list = await manifest();
   const c = await store();
   const downloaded = [];
   for (const k of await c.keys()) {
@@ -45,12 +50,11 @@ async function download(voice, report) {
   const c = await store();
   const need = [];
   for (const n of [...ENGINE, ...voiceFiles(voice)]) if (!(await c.match(url(n)))) need.push(n);
-  const heads = await Promise.all(need.map((n) => fetch(url(n), { cache: 'no-cache' })));
-  heads.forEach((r, i) => { if (!r.ok) throw new Error(`couldn’t download ${need[i]} (${r.status})`); });
+  const list = await manifest();
+  const heads = await Promise.all(need.map((n) => getFile(n, url(n), list?.from)));
   // Sizes from the voice list, since a compressed download's own length is the smaller
   // compressed one.
-  const { offered, engine: engineSize } = await status();
-  let total = (need.some((n) => ENGINE.includes(n)) ? engineSize : 0) + (need.some((n) => n.endsWith('.onnx')) ? offered?.[voice] || 0 : 0);
+  let total = (need.some((n) => ENGINE.includes(n)) ? list?.engine || 0 : 0) + (need.some((n) => n.endsWith('.onnx')) ? list?.voices?.[voice] || 0 : 0);
   let loaded = 0;
   for (let i = 0; i < need.length; i++) {
     const parts = [];
@@ -64,7 +68,9 @@ async function download(voice, report) {
       report(loaded, total);
     }
     const type = heads[i].headers.get('content-type') || 'application/octet-stream';
-    await c.put(url(need[i]), new Response(new Blob(parts, { type }), { headers: { 'Content-Type': type } }));
+    const blob = new Blob(parts, { type });
+    await checkFile(need[i], blob, list?.from);
+    await c.put(url(need[i]), new Response(blob, { headers: { 'Content-Type': type } }));
   }
   report(total, total);
 }

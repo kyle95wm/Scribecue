@@ -61,16 +61,18 @@ test('the web version’s Kokoro files are fetched and checked like Whisper’s'
   for (const f of ['transformers.min.js', 'ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm', 'phonemizer.js', 'kokoro.js']) {
     assert.match(script, new RegExp(`check "\\$out/${f.replace(/\./g, '\\.')}" [0-9a-f]{64}`), f);
   }
-  for (const f of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model.onnx']) {
+  for (const f of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'model.onnx', 'model.onnx_data', 'model.onnx_data_3']) {
     assert.match(script, new RegExp(`^${f.replace(/\./g, '\\.')} [0-9a-f]{64}$`, 'm'), f);
   }
-  // Pages takes files up to 100 MB: the weights go in files of up to 90 MB, loaded as
-  // external data, which also takes less memory.
-  assert.match(script, /LIMIT = 90 \* 1024 \* 1024/);
-  assert.match(script, /^ONNX=onnx==[\d.]+$/m);
+  // The model stays on Hugging Face, at a fixed revision, so it can't change under a release.
+  assert.match(script, /^MODEL_FILES_REV=[0-9a-f]{40}$/m);
+  // The weights go in files of up to 90 MB, loaded as external data, which takes less memory.
+  const model = read('../scripts/kokoro-model.sh');
+  assert.match(model, /LIMIT = 90 \* 1024 \* 1024/);
+  assert.match(model, /^ONNX=onnx==[\d.]+$/m);
   assert.match(read('../app/js/kokoro-worker.js'), /use_external_data_format: dataFiles/);
   // The whole model, not half precision, which reads some blocks as silence.
-  assert.doesNotMatch(script, /fp16\.onnx/);
+  assert.doesNotMatch(model, /fp16\.onnx/);
   assert.match(read('../app/js/kokoro-worker.js'), /dtype: 'fp32', device: 'webgpu'/);
 });
 

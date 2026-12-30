@@ -1,7 +1,8 @@
 // Runs Kokoro voices for the web version of Scribecue, away from the page so reading a
-// block never holds up the video or typing. It downloads transformers.js, kokoro-js, the
-// model and its voices from Scribecue's own site (scripts/web-kokoro.sh) and keeps them in
-// the browser's storage, so they download once and then work offline.
+// block never holds up the video or typing. It downloads transformers.js, kokoro-js and the
+// voices from Scribecue's own site (scripts/web-kokoro.sh) and the model from Hugging Face
+// (see voicefiles.js), and keeps them in the browser's storage, so they download once and
+// then work offline.
 //
 // Kokoro only runs on the graphics chip (WebGPU): on the processor alone, in a browser, it
 // reads slower than real time. Even with one, some computers are too slow, so after the
@@ -12,6 +13,7 @@
 // downloading.
 
 import { chunks, joinReading, CHECK_TEXT } from './kokoro-engine.js';
+import { getFile, checkFile } from './voicefiles.js';
 
 const BASE = new URL('../kokoro/', import.meta.url);
 const STORE = 'kokoro-model'; // not "scribecue-…", which new versions clear out
@@ -52,8 +54,7 @@ async function download(report) {
     else need.push(f);
   }
   for (const f of need) {
-    const r = await fetch(url(f), { cache: 'no-cache' });
-    if (!r.ok) throw new Error(`couldn’t download ${f} (${r.status})`);
+    const r = await getFile(f, url(f), list.from);
     const parts = [];
     const reader = r.body.getReader();
     for (;;) {
@@ -64,6 +65,7 @@ async function download(report) {
       report(Math.min(loaded, list.bytes), list.bytes);
     }
     const blob = new Blob(parts);
+    await checkFile(f, blob, list.from);
     const type = r.headers.get('content-type') || 'application/octet-stream';
     await c.put(url(f), new Response(blob, { headers: { 'Content-Type': type, 'Content-Length': String(blob.size) } }));
   }
