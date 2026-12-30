@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.166.1",
+    "date": "2026-12-30",
+    "notes": "## Voices download from Hugging Face in the web version\n\n- In the web version, new downloads of Piper and Kokoro voices now come from Hugging Face, a site that hosts voice models. Before, they came from Scribecue's own site, which was running out of room.\n- Voices you've already downloaded stay in your browser. You don't need to download them again.\n- Your script still isn't sent anywhere for these voices. They read on your computer, as before. Hugging Face sees your IP address when you download one, as any site does.\n- Each download is checked before it's kept. A damaged or changed file is refused, with a message.\n- **Can't download a voice?** Your network may block Hugging Face. See [Troubleshooting](https://github.com/kyle95wm/Scribecue/blob/main/Guides/TROUBLESHOOTING.md).\n- Running Scribecue with Docker? Its voices work as they did."
+  },
+  {
     "version": "0.166.0",
     "date": "2026-12-29",
     "notes": "## Hear the original sound in a QC video\n\n- A QC video made for someone without Scribecue, with the readings in it, now has two sound tracks: **With description**, which plays first, and **Original sound**.\n- The reviewer can switch to hear whether a block covers dialogue, or to watch without the readings. **How to review.txt** tells them how.\n- Not every player can switch. VLC and QuickTime Player can: see [Switching to the original sound](https://github.com/kyle95wm/Scribecue/blob/main/Guides/QC.md#switching-to-the-original-sound).\n- Making these videos with ffmpeg in Docker? Update its container too. The usual update command does it.\n\n## Scripts no longer lose blocks without saying so\n\n- When you open a script with a block that can't be read, such as one with a mistake in its time, a message now gives its number in the file. Before, the block was left out and nothing said so.\n- It's the same in **Add a script…**, and when you load a subtitle file for the dialogue lane.\n- A mistyped arrow in a time, such as `->` instead of `-->`, is now read. Thanks to the person who reported this."
