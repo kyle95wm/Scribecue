@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Fetches Piper for the web version of Scribecue into DIR/piper: the engine (ONNX
-# Runtime and espeak-ng's piper_phonemize, both as WebAssembly) and the voices. The
-# Pages workflow runs it, so the files are served from Scribecue's own site and nobody's
-# browser has to reach another one. Every file is checked against the checksum below.
+# Runtime and espeak-ng's piper_phonemize, both as WebAssembly) and a list of the voices.
+# The Pages workflow runs it. The voices themselves stay on Hugging Face, at a fixed
+# revision, as GitHub Pages has little room left: browsers download them from there and
+# check them (app/js/voicefiles.js). This downloads each one too, to be sure it's still
+# there and matches the checksum below, but only keeps its settings (.onnx.json).
 #
 #   scripts/web-piper.sh DIR
 #
@@ -52,20 +54,24 @@ en_GB-alan-medium.onnx 0a309668932205e762801f1efc2736cd4b0120329622adf62be09e563
 en_GB-alan-medium.onnx.json c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e
 "
 list=()
+from=()
 for v in $VOICES; do
   id="${v%%/*}-${v##*/}-medium"
   for ext in onnx onnx.json; do
     f="$out/$id.$ext"
-    [ -f "$f" ] || curl -sSfL --retry 3 -o "$f" \
-      "https://huggingface.co/rhasspy/piper-voices/resolve/$VOICES_REV/${v%%_*}/$v/medium/$id.$ext"
-    check "$f" "$(echo "$sums" | awk -v n="$id.$ext" '$1 == n { print $2 }')"
+    [ "$ext" = onnx ] && f="$work/$id.onnx"
+    link="https://huggingface.co/rhasspy/piper-voices/resolve/$VOICES_REV/${v%%_*}/$v/medium/$id.$ext"
+    sum="$(echo "$sums" | awk -v n="$id.$ext" '$1 == n { print $2 }')"
+    [ -f "$f" ] || curl -sSfL --retry 3 -o "$f" "$link"
+    check "$f" "$sum"
+    [ "$ext" = onnx ] && from+=("\"$id.onnx\": {\"url\": \"$link\", \"sha256\": \"$sum\"}")
   done
-  list+=("\"$id\": $(stat -c %s "$out/$id.onnx" 2>/dev/null || stat -f %z "$out/$id.onnx")")
+  list+=("\"$id\": $(stat -c %s "$work/$id.onnx" 2>/dev/null || stat -f %z "$work/$id.onnx")")
 done
-# What the web version offers, with download sizes in bytes.
+# What the web version offers, with download sizes in bytes, and where the voices are.
 engine=0
 for f in ort-wasm-simd-threaded.wasm piper_phonemize.data piper_phonemize.wasm ort.wasm.min.mjs ort-wasm-simd-threaded.mjs piper_phonemize.mjs; do
   engine=$((engine + $(stat -c %s "$out/$f" 2>/dev/null || stat -f %z "$out/$f")))
 done
-(IFS=,; printf '{"engine": %s, "voices": {%s}}\n' "$engine" "${list[*]}") > "$out/voices.json"
+(IFS=,; printf '{"engine": %s, "voices": {%s}, "from": {%s}}\n' "$engine" "${list[*]}" "${from[*]}") > "$out/voices.json"
 echo "Piper for the web: $(du -sh "$out" | cut -f1) in $out"

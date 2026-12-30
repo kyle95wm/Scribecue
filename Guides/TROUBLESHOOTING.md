@@ -89,6 +89,7 @@ Keys and billing have their own lists: see [Google voices](GOOGLE-VOICES.md#if-s
 | Problem | What to do |
 | --- | --- |
 | "Scribecue isn't ready to work offline yet" | Click it to see why. Usually, reload once while online. |
+| A voice won't download: **couldn't reach Hugging Face** | Your network may block huggingface.co, as some workplaces do. Try another network. Voices you already have still work. |
 | A Piper voice or speech to text doesn't work offline | Download it first, while online. **Settings → Offline and storage** shows what's ready. |
 | AI help doesn't work offline | Online providers need a connection. Ollama, on your computer, works offline. |
 

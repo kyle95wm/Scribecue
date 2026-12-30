@@ -80,7 +80,7 @@ function showVoiceOffer() {
     row.textContent = `${voiceLabel(id)}${get.includes(id) ? '' : `: ${missingVoiceAdvice(id, { pollyKey: hasPollyKey(), hosted: HOSTED })}`}`;
     return row;
   }));
-  $('qcVoiceGet').hidden = !get.length;
+  $('qcVoiceGet').hidden = $('qcVoiceFrom').hidden = !get.length;
   $('qcVoiceGet').textContent = `Download ${megabytes(size)}`;
   $('qcVoiceStatus').textContent = '';
   if (!$('qcVoiceDlg').open) $('qcVoiceDlg').showModal();
