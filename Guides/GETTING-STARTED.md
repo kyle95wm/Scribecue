@@ -611,7 +611,10 @@ Your project is your master copy, so keep it. The other files are made for one p
 
 ### Checking spelling and grammar
 
-Scribecue checks the script when you export it, as a file, a package or audio. If something
+Misspelled words have a red underline in the list. Right-click one to change it, ignore it
+or add it to the project. A suggestion here changes only that word.
+
+Scribecue also checks the script when you export it, as a file, a package or audio. If something
 looks wrong, it lists it first. Fix it, or choose **Export anyway**.
 
 To check without exporting, choose **Export → Check spelling and grammar**, or press
@@ -631,10 +634,12 @@ To check without exporting, choose **Export → Check spelling and grammar**, or
 - **Exporting again:** you're only asked about new problems.
 - **Harder mistakes:** the check works offline, but it only catches simple grammar.
   [Check with AI](AI.md#what-it-does) goes further.
-- **In QC mode:** it lists problems but can't change text. Go to the block to comment.
-- **Settings:** under Editing, turn off **Check before exporting**, or choose American,
-  British or Canadian **Spelling**. Speech to text and AI help use it too.
-- **Other languages:** the check is English only, so turn it off for them.
+- **While you type:** underlines in the text box are your browser's own. They don't know the
+  words in your project.
+- **In QC mode:** it shows problems but can't change text. Go to the block to comment.
+- **Settings:** under Editing, turn off **Check before exporting** or **Underline misspelled
+  words**, or choose American, British or Canadian **Spelling**. Speech to text and AI help use it too.
+- **Other languages:** the check is English only, so turn both off for them.
 
 ### DAW markers
 

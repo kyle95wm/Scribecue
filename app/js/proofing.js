@@ -50,6 +50,32 @@ export function knownWords({ words = [], notes = '', blocks = [], say = [] } = {
   return known;
 }
 
+const isKnown = (w, known) => { const lower = w.toLowerCase(); return known.has(lower) || known.has(lower.replace(/'s$/, '')); };
+const inDictionary = (w, dict) => dict.correct(w) || dict.correct(unaccented(w));
+// What to offer instead of a word, in the same case, best first.
+export const suggestions = (word, dict) => {
+  const w = straight(word);
+  return [...new Set([COMMON[w.toLowerCase()], ...dict.suggest(w)].filter(Boolean))].slice(0, 3).map((f) => cased(word, f));
+};
+
+// For the underlines in the list (spellmarks.js). The words in a text that haven't been
+// looked up yet, to ask the dictionary about: right has the ones that have.
+export const newWords = (text, right) => wordsIn(text).map(({ word }) => straight(word)).filter((w) => !right.has(w));
+export const notInDictionary = (words, dict) => words.filter((w) => !inDictionary(w, dict));
+// Where a text's misspelled words are. right: a Map of word -> whether the dictionary has it.
+export const misspelled = (text, right, known = new Set()) =>
+  wordsIn(text).filter(({ word }) => { const w = straight(word); return right.get(w) === false && !isKnown(w, known); });
+
+// A text in pieces, for the list: [{ text, found, at }]. found: it's part of what was searched
+// for. at: where the misspelled word it's part of starts, or null. The two can overlap.
+export function textPieces(text, query = '', wrong = []) {
+  const finds = [], lower = query ? text.toLowerCase() : '';
+  if (query) for (let k = lower.indexOf(query); k >= 0; k = lower.indexOf(query, k + query.length)) finds.push({ start: k, end: k + query.length });
+  const cuts = [...new Set([0, text.length, ...[...finds, ...wrong].flatMap(({ start, end }) => [start, end])])].sort((a, z) => a - z);
+  const over = (list, from) => list.find(({ start, end }) => start <= from && from < end);
+  return cuts.slice(0, -1).map((from, i) => ({ text: text.slice(from, cuts[i + 1]), found: !!over(finds, from), at: over(wrong, from)?.start ?? null }));
+}
+
 // dict: { correct(word), suggest(word) }. known: from knownWords. A Map can be passed as
 // memo, so a word is looked up once however often it's used.
 export function spellingIssues(blocks, dict, known = new Set(), memo = new Map()) {
@@ -57,9 +83,7 @@ export function spellingIssues(blocks, dict, known = new Set(), memo = new Map()
   const look = (word) => {
     const w = straight(word);
     if (memo.has(w)) return memo.get(w);
-    const lower = w.toLowerCase(), stem = lower.replace(/'s$/, '');
-    const right = known.has(lower) || known.has(stem) || dict.correct(w) || dict.correct(unaccented(w));
-    const fixes = right ? null : [...new Set([COMMON[lower], ...dict.suggest(w)].filter(Boolean))].slice(0, 3).map((f) => cased(word, f));
+    const fixes = isKnown(w, known) || inDictionary(w, dict) ? null : suggestions(word, dict);
     memo.set(w, fixes);
     return fixes;
   };

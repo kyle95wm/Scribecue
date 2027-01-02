@@ -5,6 +5,7 @@ import nspell from '../app/vendor/nspell.js';
 import {
   wordsIn, knownWords, spellingIssues, grammarIssues, mergeIssues, groupIssues, issueKey, applyFixes, cased,
   aiBatches, aiCheckPrompt, aiCheckSystem, readAiCheck, aiIssues, defaultLanguage,
+  newWords, notInDictionary, misspelled, suggestions, textPieces,
 } from '../app/js/proofing.js';
 
 import { toProject, fromProject } from '../app/js/project.js';
@@ -170,7 +171,7 @@ test('a project keeps its words', () => {
 
 test('the dictionaries and checker work offline', () => {
   const sw = readFileSync(new URL('../app/sw.js', import.meta.url), 'utf8');
-  for (const file of ['js/proofing.js', 'js/proofing-worker.js', 'js/proofdialog.js', 'vendor/nspell.js',
+  for (const file of ['js/proofing.js', 'js/proofing-worker.js', 'js/proofdialog.js', 'js/spellmarks.js', 'vendor/nspell.js',
     ...['en-us', 'en-gb', 'en-ca'].flatMap((l) => [`vendor/dictionaries/${l}.aff`, `vendor/dictionaries/${l}.dic`])]) {
     assert.ok(sw.includes(`'${file}'`), file);
   }
@@ -181,4 +182,46 @@ test('picks the dictionary from the browser’s language', () => {
   assert.equal(defaultLanguage('en-GB'), 'en-gb');
   assert.equal(defaultLanguage('en-US'), 'en-us');
   assert.equal(defaultLanguage('fr-FR'), 'en-us');
+});
+
+// ---- the underlines in the list
+
+const look = (text, known) => {
+  const right = new Map(), words = newWords(text, right), wrong = notInDictionary(words, us);
+  for (const w of words) right.set(w, !wrong.includes(w));
+  return misspelled(text, right, known);
+};
+
+test('marks misspelled words where they are, once the dictionary has answered', () => {
+  const text = '<i>Teh</i> dog barks definately.';
+  assert.deepEqual(look(text).map(({ word, start, end }) => [word, text.slice(start, end)]), [['Teh', 'Teh'], ['definately', 'definately']]);
+  assert.deepEqual(misspelled(text, new Map()), []); // not asked yet: nothing is marked
+  assert.deepEqual(look('Mara doesn’t visit the café.'), []);
+});
+
+test('the underlines and the check agree on what’s wrong', () => {
+  const text = 'Zarnok’s dog recieves teh wug at the café in Dont Street.', known = knownWords({ words: ['Zarnok'] });
+  assert.deepEqual(look(text, known).map((w) => w.word), spellingIssues([block(text)], us, known).map((i) => i.found));
+});
+
+test('only asks about words it hasn’t seen', () => {
+  assert.deepEqual(newWords('The wug barks', new Map([['The', true], ['wug', false]])), ['barks']);
+});
+
+test('suggests in the same case, best first', () => {
+  assert.equal(suggestions('Teh', us)[0], 'The');
+  assert.equal(suggestions('dont', us)[0], 'don’t');
+  assert.ok(suggestions('recieves', us).length <= 3);
+});
+
+test('splits a block’s text into found and misspelled pieces', () => {
+  const join = (p) => p.map((x) => x.text).join('');
+  assert.deepEqual(textPieces('a teh b', '', [{ start: 2, end: 5 }]), [
+    { text: 'a ', found: false, at: null }, { text: 'teh', found: false, at: 2 }, { text: ' b', found: false, at: null }]);
+  // A search that covers part of a misspelled word: both show.
+  const both = textPieces('Teh dog', 'eh d', [{ start: 0, end: 3 }]);
+  assert.equal(join(both), 'Teh dog');
+  assert.deepEqual(both.map((p) => [p.text, p.found, p.at]), [['T', false, 0], ['eh', true, 0], [' d', true, null], ['og', false, null]]);
+  assert.deepEqual(textPieces('aaaa', 'aa').map((p) => p.found), [true, true]);
+  assert.deepEqual(textPieces('', 'x'), []);
 });
