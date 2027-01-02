@@ -12,11 +12,14 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'scribecue.proof', PAGE = 200, IDLE = 30000;
 const SHOW_AFTER = 300; // ms: a quick check before an export shows no window at all
 const STILL_ALLOWED = 3000; // ms: past this, the browser may refuse to open a save window
-const opts = { warn: true, language: defaultLanguage(globalThis.navigator?.language) };
+const opts = { warn: true, underline: true, language: defaultLanguage(globalThis.navigator?.language) };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   // Speech to text used to have its own spelling. A British choice there carries over.
   if (!saved.language && JSON.parse(localStorage.getItem('scribecue.stt'))?.spelling === 'uk' && opts.language === 'en-us') saved.language = 'en-gb';
+  // Someone who turned the check off, as for a script that isn't in English, doesn't get
+  // underlines either, unless they turn them on.
+  if (saved.underline == null && saved.warn === false) saved.underline = false;
   Object.assign(opts, saved);
 } catch { /* ignore */ }
 const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch { /* ignore */ } };
@@ -33,6 +36,8 @@ const withText = () => h.blocks().filter((b) => b.text.trim());
 // The English chosen in Settings, under Editing: 'en-us', 'en-gb' or 'en-ca'.
 export const spellingLanguage = () => opts.language;
 
+export const underlining = () => opts.underline;
+
 // What was ignored or accepted goes with the project.
 function sameProject() {
   if (h.project() === project) return;
@@ -40,21 +45,34 @@ function sameProject() {
   ignored = new Set(); accepted = new Set(); suggestions = [];
 }
 
-function endWorker() { worker?.terminate(); worker = null; }
-function runWorker(blocks, known, progress) {
+// Questions for the worker still waiting for an answer: number -> { ok, no, progress }.
+const asked = new Map();
+function endWorker(why) {
+  worker?.terminate();
+  worker = null;
+  for (const { no } of asked.values()) no(new Error(why || 'the check stopped'));
+  asked.clear();
+}
+// Asks proofing-worker.js, which the underlines in the list use too (spellmarks.js).
+export function askWorker(question, progress = () => {}) {
   clearTimeout(idle);
-  worker ||= new Worker(new URL('./proofing-worker.js', import.meta.url), { type: 'module' });
+  if (!worker) {
+    worker = new Worker(new URL('./proofing-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      const q = asked.get(data.job);
+      if (!q) return;
+      if (!data.error && !data.result) return q.progress(data.done, data.total);
+      asked.delete(data.job);
+      if (data.error) q.no(new Error(data.error)); else q.ok(data.result);
+      if (!asked.size) { clearTimeout(idle); idle = setTimeout(endWorker, IDLE); }
+    };
+    worker.onerror = (e) => endWorker(e.message || 'the check didn’t start');
+  }
   const n = ++job;
   return new Promise((ok, no) => {
-    worker.onmessage = ({ data }) => {
-      if (data.job !== n) return;
-      if (data.error) no(new Error(data.error));
-      else if (data.issues) ok(data.issues);
-      else progress(data.done, data.total);
-    };
-    worker.onerror = (e) => { endWorker(); no(new Error(e.message || 'the check didn’t start')); };
-    worker.postMessage({ job: n, language: opts.language, known: [...known], blocks });
-  }).finally(() => { idle = setTimeout(endWorker, IDLE); });
+    asked.set(n, { ok, no, progress });
+    worker.postMessage({ ...question, job: n });
+  });
 }
 
 function showProgress(done, total) {
@@ -64,13 +82,19 @@ function showProgress(done, total) {
   bar.value = done;
 }
 
+// A word ignored in the window or in the list is ignored in both.
+const wordKey = (found) => issueKey({ kind: 'spelling', found });
+export const isIgnored = (word) => { sameProject(); return ignored.has(wordKey(word)); };
+export const ignoredWords = () => { sameProject(); return ignored; };
+export function ignoreWord(word) { sameProject(); ignored.add(wordKey(word)); h.marks(); }
+
 // Checks the script as it is now, and updates what the window shows.
 async function refresh() {
   sameProject();
   const blocks = withText();
   try {
-    const found = await runWorker(blocks.map(({ id, text }) => ({ id, text })),
-      knownWords({ words: h.words(), notes: `${h.generalNotes()}\n${h.notes()}`, blocks, say: h.everySay?.() || [] }), showProgress);
+    const known = knownWords({ words: h.words(), notes: `${h.generalNotes()}\n${h.notes()}`, blocks, say: h.everySay?.() || [] });
+    const { issues: found } = await askWorker({ language: opts.language, known: [...known], blocks: blocks.map(({ id, text }) => ({ id, text })) }, showProgress);
     issues = mergeIssues(blocks, aiIssues(suggestions, blocks), found).filter((i) => !ignored.has(issueKey(i)));
     rows = groupIssues(issues);
   } finally {
@@ -181,6 +205,7 @@ function ignore(row) {
   issues = issues.filter((i) => !ignored.has(issueKey(i)));
   rows = groupIssues(issues);
   render();
+  h.marks();
 }
 function addWord(row) {
   h.addWord(row.found.replace(/['’]s$/, ''));
@@ -278,7 +303,14 @@ export function initCheck(hooks) {
     run?.();
   });
   document.addEventListener('keydown', (e) => { if (dlg.open) e.stopPropagation(); }, true);
-  const warn = $('setCheckWarn'), lang = $('setCheckLang');
+  const warn = $('setCheckWarn'), under = $('setUnderline'), lang = $('setCheckLang');
+  under.setAttribute('aria-pressed', String(opts.underline));
+  under.addEventListener('click', () => {
+    opts.underline = !opts.underline;
+    under.setAttribute('aria-pressed', String(opts.underline));
+    saveOpts();
+    h.marks();
+  });
   warn.setAttribute('aria-pressed', String(opts.warn));
   lang.value = opts.language;
   warn.addEventListener('click', () => {
@@ -286,5 +318,5 @@ export function initCheck(hooks) {
     warn.setAttribute('aria-pressed', String(opts.warn));
     saveOpts();
   });
-  lang.addEventListener('change', () => { opts.language = lang.value; saveOpts(); });
+  lang.addEventListener('change', () => { opts.language = lang.value; saveOpts(); h.marks(); });
 }

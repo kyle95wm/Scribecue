@@ -23,6 +23,8 @@ import { askOnline, namesFor } from './sttonline.js';
 import { partsOf as comparedParts, linesFrom as comparedLines, triesOf, verdict, linesOf, blocksFor } from './trackdiff.js';
 import { cleanScenes, splitRecap, withRecap, plainRecap } from './aiscript.js';
 import { initCheck, openCheck, checkFirst, spellingLanguage } from './proofdialog.js';
+import { initSpellMarks, spellSoon, wrongIn, unseen } from './spellmarks.js';
+import { textPieces } from './proofing.js';
 import { initWelcome, openWelcome, openModeSetup, modeSetUp, welcomed, markWelcomed } from './welcome.js';
 import { collaborationJob, retainHistory, makesFiles } from './collaboration.js';
 import { initReviewCompare, openReviewCompare, finishReview } from './qcreviewdrawer.js';
@@ -1636,6 +1638,7 @@ function changed(id = null) {
   stopPreviousReading();
   S.lastChange = Date.now();
   S.changeGen = (S.changeGen || 0) + 1;
+  spellSoon(); // the text, or the words that count as right
   commentEnd = S.comments.reduce((end, c) => Math.max(end, c.time + 5), 0);
   commentTimes = [...S.comments.filter((c) => !c.resolved).map((c) => c.time), ...S.cues.filter((b) => b.comments?.some((c) => !c.resolved)).map((b) => b.start)].sort((a, b) => a - b);
   S.maxEnd = S.cues.reduce((m, c) => Math.max(m, c.end), 0);
@@ -2704,21 +2707,19 @@ function matches(c, i) {
   return plain(c.text).toLowerCase().includes(query);
 }
 
-// Row text with every occurrence of the query wrapped in <mark>.
+// Row text with every occurrence of the query wrapped in <mark>, and misspelled words underlined.
 function fillText(tx, c) {
   tx.textContent = '';
   const text = c.text || '(empty)';
-  if (!query || query.startsWith('#') || !c.text) { tx.textContent = text; return; }
-  const lower = text.toLowerCase();
-  let at = 0;
-  for (let k = lower.indexOf(query); k >= 0; k = lower.indexOf(query, at)) {
-    tx.append(text.slice(at, k));
-    const m = document.createElement('mark');
-    m.textContent = text.slice(k, k + query.length);
-    tx.append(m);
-    at = k + query.length;
-  }
-  tx.append(text.slice(at));
+  const find = query.startsWith('#') ? '' : query, wrong = wrongIn(c);
+  if (!c.text || (!find && !wrong.length)) { tx.textContent = text; return; }
+  tx.append(...textPieces(text, find, wrong).map((p) => {
+    if (!p.found && p.at == null) return p.text;
+    const el = document.createElement(p.found ? 'mark' : 'span');
+    el.textContent = p.text;
+    if (p.at != null) { el.className = 'misspelled'; el.dataset.at = p.at; }
+    return el;
+  }));
 }
 
 function applyFilter() {
@@ -2809,6 +2810,7 @@ function fillRow(r, c, i) {
   nt.textContent = rowNotes(c.notes);
   nt.hidden = !nt.textContent;
   fillText(tx, c);
+  if (unseen(c)) spellSoon();
   tx.classList.toggle('blank', !c.text);
   r.hidden = false;
 }
@@ -6165,6 +6167,7 @@ function setMode(m, quiet = false) {
   else if (m === 'transcribe' && stt.on) warmStt();
   if (qc()) S.qcLast = null;
   renderList();
+  spellSoon(); // none in Record mode
   updateEditor();
   updateInd();
   tlDirty = true;
@@ -11259,7 +11262,21 @@ initCheck({
     changed();
   },
   go: (id) => select(id),
-  openAiSettings,
+  openAiSettings, marks: spellSoon,
+});
+initSpellMarks({
+  blocks: () => S.cues, words: () => S.words, everySay, notes: () => S.notes, generalNotes,
+  shows: () => S.mode !== 'record', canEdit: () => !qc() && S.mode !== 'record', closeMenus,
+  addWord(word) { S.words = cleanWords([...S.words, word]); changed(); },
+  paint(c) { const r = rowMap.get(c.id); if (r && !r.hidden) fillText(r.children[2], c); },
+  fix(id, text, start, end, fix) {
+    const c = S.cues[idx(id)];
+    if (!c || c.text !== text) return toast('That block has changed since. Right-click the word again');
+    pushUndo();
+    c.text = text.slice(0, start) + fix + text.slice(end);
+    adapt(c);
+    changed(id);
+  },
 });
 
 // A click outside an open drawer gives the keys back to the editor.

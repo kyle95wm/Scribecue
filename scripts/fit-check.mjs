@@ -407,6 +407,28 @@ try {
   const more = await js(AUDIT_MORE);
   report(!more.length, `drawers, Settings, the tour, menus and tooltips fit 900 × 500${more.length ? ':\n       ' + more.join('\n       ') : ''}`);
 
+  // The spelling menu, opened on a word, then at the window's corners: all of it inside.
+  await js(`localStorage.setItem('scribecue.v1', JSON.stringify({ cues: [{ start: 1, end: 3, text: 'She recieves a letter.' }], dirty: false })); localStorage.setItem('scribecue.mode', 'write'); true`);
+  await open(900, 500);
+  const spell = await js(`(async () => {
+    const out = [], menu = document.getElementById('spellMenu'), wait = async (test) => { for (let n = 0; n < 100 && !test(); n++) await new Promise((r) => setTimeout(r, 50)); return test(); };
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    const word = () => document.querySelector('#list .misspelled');
+    if (!await wait(word)) return ['no word was underlined'];
+    for (const [x, y] of [[100, 150], [898, 498], [2, 498], [898, 2]]) {
+      word().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      if (!await wait(() => !menu.hidden && menu.querySelectorAll('[role=menuitem]').length > 2)) { out.push('it did not open at ' + x + ', ' + y); continue; }
+      const r = menu.getBoundingClientRect();
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push('it runs off the window at ' + x + ', ' + y);
+      [...menu.querySelectorAll('[role=menuitem]')].at(-1).focus();
+      if (document.scrollingElement.scrollTop || document.scrollingElement.scrollLeft) out.push('it moved the page');
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    }
+    return out;
+  })()`);
+  report(!spell.length, `the spelling menu fits 900 × 500${spell.length ? ': ' + spell.join(', ') : ''}`);
+  await js(`localStorage.clear(); true`);
+
   // A narrow, short window keeps the list beside the video, so the picture has room.
   await open(900, 500);
   const narrow = await js(`Math.round(document.querySelector('.stage').getBoundingClientRect().height)`);

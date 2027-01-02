@@ -326,7 +326,7 @@ Agree who resolves issues and who approves the finished programme.
 
 ## Check spelling and grammar first
 
-Press `Alt+Shift+K` when a script arrives. If the list is long, you can send it back before
+Misspelled words are underlined in the list. For grammar too, press `Alt+Shift+K` when a script arrives. If the list is long, you can send it back before
 you spend time on it. See [Checking spelling and grammar](GETTING-STARTED.md#checking-spelling-and-grammar).
 
 ## Save and return the review
