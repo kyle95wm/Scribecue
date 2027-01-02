@@ -46,8 +46,8 @@ turn it back on.
 
 | Key | Action |
 | --- | --- |
-| `V` | Read the block with the video playing |
-| `Shift+V` | Read the block, and set its end to where the reading finishes |
+| `V` | Read the block with the video playing, and set its end to where the reading finishes |
+| `Shift+V` | The same, straight from the block's start, without the lead-in |
 | `[` `]` | Make the block's reading slower / faster (with `Shift`: by 1%) |
 | `Alt+Shift+V` | Text to speech settings |
 | `Alt+Shift+P` | Sounds like: how a word in the block is said |
@@ -59,13 +59,15 @@ tag next to the end time shows this. To make a block longer or shorter, change i
 with `[` `]`, not its end. Moving the block, or changing its start, moves the whole block.
 
 **It never runs into the next block.** If the reading doesn't fit, its time shows in red,
-such as `TTS 2.9 s`, and so does the block's length in the list. If there's no way to fit
-it, see [Extended AD](#extended-ad).
+such as `TTS 2.9 s`, and so does the block's length in the list. Move or delete the next
+block, and the end moves to use the room. If there's no way to fit it, see [Extended AD](#extended-ad).
 
 - `~` before a time means it's an estimate. It becomes exact once the block has been read.
 - A dot (●) after a block's length means its reading is made, so the length is exact.
 
-Blocks opened from a file, or marked with `H`, keep their timing until you edit them.
+Blocks opened from a file, or marked with `H`, keep their timing until you press `V` on
+them, or change their words, speed, voice or how a word sounds. Playing the video past them
+doesn't change it.
 
 ## Speed
 
@@ -262,8 +264,12 @@ asks whether to update the blocks' ends to match, or leave them.
 **When a Frazier `.adc` script names voices,** Scribecue first asks whether to use them.
 Choose other voices to pick one in place of each.
 
-If you use the script's voices and all of them are set up here, its timings already fit.
-Scribecue keeps them and doesn't ask about timings.
+If you use the script's voices and all of them are set up here, Scribecue doesn't ask about
+timings. It changes the ends to match the readings.
+
+- Google reads each block that hasn't been read yet, which counts towards your characters.
+- A block that can't be read keeps the script's timing.
+- Undo brings back the script's timings.
 
 Tick **Always do this** on the timings questions to stop them asking. You can change your answer
 later in the text to speech settings.

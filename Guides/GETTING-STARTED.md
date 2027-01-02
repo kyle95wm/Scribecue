@@ -179,7 +179,7 @@ Click a block in the list to open it. The playhead stays where it is while you e
 | Set the start or end to the playhead | `A` / `S` |
 | Move the start or end by 100 ms | `Q` `W` / `E` `R` (add `Shift` for 10 ms) |
 | Move the whole block by 100 ms | `,` `.` (add `Shift` for 10 ms) |
-| Set the end to where the reading finishes (Write) | `Shift+V` |
+| Read a block, and set its end to where the reading finishes (Write) | `V` |
 
 On the timeline:
 

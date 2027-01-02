@@ -1842,7 +1842,10 @@ function nudge(what, d) {
   else if (what === 'end') { c.end = clamp(c.end + d, c.start + MIN_DUR, hi); resized(c, 'end'); }
   else {
     c.start += step.d; c.end += step.d;
+    fitAuto(c);
   }
+  const before = S.cues[selIdx() - 1]; // it may have room now
+  if (what !== 'end' && before && fitAuto(before)) changed(before.id);
   changed(c.id);
   revealRange(c.start, c.end);
 }
@@ -1868,6 +1871,8 @@ function nudgeTicked(d) {
   if (Math.abs(step.d) < 0.0005) return null;
   pushUndo(undefined, step.jump ? 'jump' : 'nudge-ticked');
   moveTicked(S.cues, ticked, step.d, duration());
+  const grown = S.cues.filter((t, k) => (ticked.has(t.id) || ticked.has(S.cues[k + 1]?.id)) && fitAuto(t) && !ticked.has(t.id));
+  for (const t of grown) changed(t.id);
   // Their order doesn't change, so refilling their rows is enough, as when dragging them.
   // Rebuilding the whole list on every press makes a held key lag on a long script.
   const c = (ticked.has(S.sel) && selCue()) || tickedCues()[0];
@@ -1900,7 +1905,7 @@ function setEdge(which) {
     c.end = Math.min(hi, t);
     resized(c, 'end');
   }
-  changed(c.id);
+  changed(refit() ? null : c.id);
 }
 
 // The pencil in the block editor: the block starts at the playhead, keeping its length.
@@ -1911,7 +1916,7 @@ function moveToPlayhead() {
   if (t < lo || t + len > hi) return toast('The block doesn’t fit there without running into another one');
   pushUndo();
   c.start = t; c.end = t + len;
-  changed(c.id);
+  changed(refit() ? null : c.id);
   revealRange(c.start, c.end);
 }
 // The block editor's frame buttons and keys: the block moves a frame and the playhead goes
@@ -2274,6 +2279,7 @@ function del(c = needSel()) {
   const wasSel = c.id === S.sel;
   pushUndo();
   S.cues.splice(i, 1);
+  fitAuto(S.cues[i - 1]); // its reading may have room now
   changed();
   if (wasSel) {
     const n = S.cues[Math.min(i, S.cues.length - 1)];
@@ -2660,6 +2666,7 @@ function bindTimeInput(input, which) {
       if (which === 'start') c.start = clamp(t, 0, c.end - MIN_DUR);
       else c.end = Math.max(t, c.start + MIN_DUR);
       resized(c, which);
+      refit();
       changed();
       select(c.id, { seek: false });
     }
@@ -2965,7 +2972,13 @@ $('frAll').addEventListener('click', () => {
   const re = findRe(), { matches, blocks } = countMatches(findCues(), re);
   if (!matches) return showFindCount();
   pushUndo();
-  for (const c of findCues()) c.text = replaceIn(c.text, re, $('frWith').value);
+  for (const c of findCues()) {
+    const text = replaceIn(c.text, re, $('frWith').value);
+    if (text === c.text) continue;
+    c.text = text;
+    adapt(c);
+  }
+  refit();
   changed();
   showFindCount();
   $('frCount').textContent = `Replaced ${matches} in ${blocks} block${blocks === 1 ? '' : 's'}. ${IS_MAC ? '⌘Z' : 'Ctrl+Z'} undoes it.`;
@@ -3072,6 +3085,7 @@ $('bulkDelGo').addEventListener('click', () => {
   for (const c of S.cues) if (!ticked.has(c.id)) S.cues[k++] = c;
   S.cues.length = k;
   stopTicking();
+  refit();
   changed();
   if (lostSel) { const c = S.cues[Math.min(first, S.cues.length - 1)]; select(c ? c.id : null, { seek: false }); }
   toast(`Deleted ${plural(n)} — ${undoHint()}`);
@@ -3093,6 +3107,7 @@ function bulkMove(dir) {
   if (Math.abs(moveLimit(S.cues, ticked, dir * by, duration(), activeZones())) < 0.0005) return toast(`The ticked blocks can’t move ${dir < 0 ? 'earlier' : 'later'} without running into other blocks`);
   pushUndo();
   const d = moveTicked(S.cues, ticked, dir * by, duration(), activeZones());
+  refit();
   changed();
   const short = Math.abs(d) < by - 0.0005 ? ', as far as they go' : '';
   toast(`Moved ${plural(ticked.size)} ${Math.abs(d).toFixed(3)} s ${dir < 0 ? 'earlier' : 'later'}${short} — ${undoHint()}`);
@@ -3563,7 +3578,7 @@ $('bulkVoiceGo').addEventListener('click', () => {
   if (voiceLocked()) return toast(VOICE_LOCKED);
   const uri = bulkVoicePick.value, cues = tickedCues();
   pushUndo();
-  for (const c of cues) { if (uri) c.voice = uri; else delete c.voice; fitAuto(c); }
+  for (const c of cues) { if (uri) c.voice = uri; else delete c.voice; adapt(c); fitAuto(c); }
   changed();
   tlDirty = true;
   toast(`${plural(cues.length)} read with ${uri ? blockVoiceName(uri) : 'the voice in Settings'} — ${undoHint()}`);
@@ -3816,6 +3831,7 @@ const zoneById = (id) => S.zones.find((z) => z.id === id);
 // After zones change: undo, save, and say how many blocks are in them now.
 function zonesChanged(snap, said) {
   pushUndo(snap);
+  refit();
   changed();
   const n = blocksInZones(S.cues, S.zones);
   toast(`${said}${n ? ` — ${n === 1 ? '1 block is' : `${n} blocks are`} in a no-go zone, marked in red` : ''} — ${undoHint()}`);
@@ -4241,6 +4257,7 @@ function endDrag() {
   if ((d.mode === 'blank' || d.mode === 'lasso') && !d.moved && !d.shift && ticked.size) { ticked.clear(); tickAnchor = null; paintTicks(); }
   if (d.moved && d.id != null && d.mode !== 'none') {
     pushUndo(d.snap);
+    refit();
     changed();
     if (d.mode === 'create') { select(d.id, { seek: false, reveal: false }); editText(); }
   }
@@ -4720,8 +4737,8 @@ function stopLoop() {
 // ---------------------------------------------------------------- text to speech
 
 // V: read the block under the playhead (or the selected one) from its start, with the
-// video playing alongside. Playback stops at the block's end, or where the reading
-// ends if it runs over. ⇧V then sets the block's end to where the reading finished.
+// video playing alongside, and end the block where the reading does. Playback stops there.
+// ⇧V does the same to measure it: from the block's start, without the lead-in.
 function speakBlock(fit) {
   if (qc()) { const c = selCue() || cueAt(now()); if (!c) return; if (fit) return; if (isExt(c) && S.qcSource !== 'video') return playCue(); leadBefore(c, seek); S.playUntil = S.qcSource === 'preview' || (S.qcSource === 'package' && liveRead(c)) ? null : c.end; play(); if (leadTo != null) leadRead = () => qcRead(c, true); else qcRead(c, true); return; }
   const guide = S.mode === 'record'; // a guide reading of the line, before taking it
@@ -4743,15 +4760,19 @@ function speakBlock(fit) {
       const cur = S.cues[idx(id)];
       if (secs == null || !cur) return;
       if (fit) { pause(); fitToSpeech(cur, secs); return; }
-      const room = cur.end - cur.start;
+      // Read on purpose, so the block ends where its reading does from here on, even one still
+      // at the timing it was opened with. Playing past such a block leaves it alone.
+      if (!guide && !ext) {
+        const first = !cur.auto;
+        if (first) { pushUndo(); adapt(cur); }
+        if (fitAuto(cur) || first) changed(cur.id);
+      }
       if (now() >= cur.end) pause(); else S.playUntil = cur.end;
       if (guide) return;
       if (ext) return toast(`Reading takes ${secs.toFixed(1)} s, and the video pauses for it`);
-      // An auto block has just been refitted to this reading.
-      if (cur.auto && room + 0.0005 >= secs) return toast(`Reading takes ${secs.toFixed(1)} s. The block now ends where the reading finishes`);
-      toast(runsPast(secs, room)
-        ? `Reading takes ${secs.toFixed(1)} s, ${(secs - room).toFixed(1)} s longer than the block. ⇧V fits the block to it`
-        : `Reading takes ${secs.toFixed(1)} s and fits, with ${(room - secs).toFixed(1)} s to spare`);
+      toast(runsPast(secs, cur.end - cur.start)
+        ? `Reading takes ${secs.toFixed(1)} s, but the next block starts first, so the end stops there`
+        : `Reading takes ${secs.toFixed(1)} s. The block now ends where the reading finishes`);
     },
   });
   const read = () => (ext ? startHold(c, reading) : reading());
@@ -4864,9 +4885,14 @@ function fitSpeed(c) {
 // Speeds aren't moved here: Fit speeds to timings sets them itself, each to one it has
 // read, and moving one as other blocks' readings arrive left it at a speed with no reading.
 function fitAllAuto() {
+  if (refit()) changed();
+}
+// Ends stop at the next block or no-go zone. Once one moves or goes, a reading it cut short
+// has room again. Call before changed(). Says whether any end moved.
+function refit() {
   let any = false;
   for (const c of S.cues) any = fitAuto(c) || any;
-  if (any) changed();
+  return any;
 }
 
 // Update all timings: set every block's end from its reading, optionally reading each
@@ -4964,7 +4990,10 @@ async function measureAll(blocks, ui) {
 }
 
 // ask: false when the choice was already made, as when opening a script.
-async function updateAllTimings(ask = true) {
+// opened: the message from opening a script that reads with its own voices. Its timings are
+// good ones, so a block that can't be read now keeps its own rather than getting an estimate.
+async function updateAllTimings(ask = true, opened = '') {
+  const lead = opened && `${opened}. `;
   if (qc()) return toast('The script and timings are fixed in QC mode');
   const blocks = S.cues.filter((c) => spoken(c.text));
   if (!blocks.length) return (ttsAllStatus.textContent = 'There are no blocks with text yet.');
@@ -4973,7 +5002,7 @@ async function updateAllTimings(ask = true) {
   const audio = blocks.every((c) => usingAudioVoice(c.voice));
   if (audio || $('ttsAllExact').checked) {
     if (!(await measureAll(blocks, { btn: ttsAll, bar: ttsAllBar, stop: ttsAllStop, status: ttsAllStatus, job: 'Updating timings' }))) {
-      return report(ttsAllStatus, 'Update all timings stopped. No timings were changed.');
+      return report(ttsAllStatus, `${lead}Update all timings stopped. No timings were changed.`);
     }
   }
   if (qc()) return;
@@ -4982,11 +5011,12 @@ async function updateAllTimings(ask = true) {
     return (ttsAllStatus.textContent = '');
   }
   pushUndo();
-  let moved = 0, short = 0, estimated = 0;
+  let moved = 0, short = 0, estimated = 0, unread = 0;
   for (let i = 0; i < S.cues.length; i++) {
     const c = S.cues[i], next = S.cues[i + 1];
     if (!spoken(c.text) || isExt(c)) continue;
     const { secs, exact } = speechLength(said(c), c.speed, c.voice);
+    if (opened && !exact) { unread++; continue; }
     const hi = next ? Math.max(next.start, c.start + MIN_DUR) : Math.max(duration(), c.start + secs);
     const end = clamp(c.start + secs, c.start + MIN_DUR, hi);
     if (c.start + secs > hi + 0.0005) short++;
@@ -4997,7 +5027,8 @@ async function updateAllTimings(ask = true) {
     if (Math.abs(end - c.end) > 0.0005) { c.end = end; moved++; }
   }
   changed();
-  const msg = `Updated ${moved} of ${n} block${n > 1 ? 's' : ''}.` +
+  const msg = `${lead}${opened ? 'Timed to its readings: updated' : 'Updated'} ${moved} of ${n} block${n > 1 ? 's' : ''}.` +
+    (unread ? ` ${unread === 1 ? '1 block' : `${unread} blocks`} couldn’t be read, and kept the script’s timing.` : '') +
     (short ? ` ${short === 1 ? "1 block doesn't" : `${short} blocks don't`} fit before the next one (red in the list).` : '') +
     (estimated && !audio ? ` ${estimated === n ? 'All' : estimated} used estimated lengths: tick the box above for exact ones.` : '');
   report(ttsAllStatus, msg);
@@ -5137,13 +5168,13 @@ function runImportChoice(choice) {
   if (choice !== 'fit' && choice !== 'ends') return;
   asJob(() => (choice === 'fit' ? fitAllSpeeds(false) : updateAllTimings(false)), choice === 'fit' ? 'Fit all speeds' : 'Update all timings');
 }
-// ownVoices, the toast from loading it: the script reads with its own voices, all here, as
-// Frazier read it, so its timings already fit. Keep them without asking.
+// ownVoices, the toast from loading it: the script reads with its own voices, all here, so
+// they're what its blocks are timed to, without asking.
 // missed: what the file had that couldn't be read, as the window covers the toast saying so.
 function afterImport(name, ownVoices = '', missed = '') {
   if (!ttsOn() || !S.cues.some((c) => spoken(c.text))) return;
   if (tts.onImport !== 'ask') return runImportChoice(tts.onImport);
-  if (ownVoices) return toast(`${ownVoices}. Its timings stay as they are, since it reads with its own voice${voiceList.length > 1 ? 's' : ''}`);
+  if (ownVoices) return asJob(() => updateAllTimings(false, ownVoices), 'Update all timings');
   const n = S.cues.length;
   $('impWhat').textContent = `${name} has ${n} block${n > 1 ? 's' : ''} with timings of ${n > 1 ? 'their' : 'its'} own.${missed ? ` ${missed}.` : ''}`;
   $('impAlways').checked = false;
@@ -5630,6 +5661,7 @@ function setBlockVoice(c, uri) {
   if (voiceLocked()) { toast(VOICE_LOCKED); return; }
   pushUndo(undefined, 'voice-' + c.id);
   if (uri) c.voice = uri; else delete c.voice;
+  adapt(c);
   fitAuto(c);
   changed(c.id);
   tlDirty = true;
@@ -5904,6 +5936,8 @@ sayDlg.addEventListener('close', () => {
   if (!same) { if (pairs.length) c.say = pairs; else delete c.say; }
   for (const o of follow) { o.say = o.say.filter((p) => !alike(p)); if (!o.say.length) delete o.say; }
   for (const o of others) o.say = mergeSay(o.say, pairs.filter(([w]) => hasWord(o.text, w)));
+  for (const o of new Set([...(same ? [] : [c]), ...follow, ...others])) adapt(o);
+  refit();
   changed();
   if (listed) { everyWas = everyWords(); readingsChanged(); return toastEvery(every); }
   const words = pairs.length === 1 ? '1 word sounds' : `${pairs.length} words sound`;
@@ -9750,7 +9784,7 @@ async function loadSubsFile(file) {
 // A Frazier script names a Google voice for itself, and maybe others for some blocks: ask
 // whether to read with them, or with others. Closing the question, or with text to speech
 // off, keeps the voice in Settings, and blocks keep their own. Gives true when the script
-// reads with its own voices, all of them here, so its timings already fit the readings.
+// reads with its own voices, all of them here, so its blocks can be timed to them.
 const voiceDlg = $('voiceDlg');
 let voiceList = [], voiceDone = null, voiceAdc = null, voiceKept = false;
 const andList = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
@@ -11259,6 +11293,7 @@ initCheck({
   apply(texts) {
     pushUndo();
     for (const [id, text] of texts) { const c = S.cues.find((x) => x.id === id); if (c) { c.text = text; adapt(c); } }
+    refit();
     changed();
   },
   go: (id) => select(id),
@@ -11275,6 +11310,7 @@ initSpellMarks({
     pushUndo();
     c.text = text.slice(0, start) + fix + text.slice(end);
     adapt(c);
+    fitAuto(c);
     changed(id);
   },
 });
@@ -11413,6 +11449,7 @@ initAi({
     if (!found.length) { toast('Those blocks aren’t there any more'); return 0; }
     pushUndo();
     for (const [c, text] of found) { c.text = text; adapt(c); }
+    refit();
     changed();
     if (found.length === 1) select(found[0][0].id, { seek: false });
     const what = found.length === 1 ? `Block #${idx(found[0][0].id) + 1} changed` : `${found.length} blocks changed`;
@@ -11431,11 +11468,10 @@ initAi({
     if (sped) {
       c.speed = speed;
       c.pinned = true;
-      delete c.fit;
-      c.auto = true;
-      fitAuto(c);
       tlDirty = true;
     }
+    adapt(c);
+    fitAuto(c);
     changed();
     select(c.id, { seek: false });
     toast(`Draft used for block #${idx(id) + 1}${sped ? `, read at ${speedLabel(speed)}` : ''} — ${IS_MAC ? '⌘' : 'Ctrl+'}Z to undo`);
