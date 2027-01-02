@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.167.0",
+    "date": "2027-01-01",
+    "notes": "## Misspelled words are underlined in the list\n\n- A word that looks misspelled now has a red underline in the list of blocks. Right-click it for suggestions. Thanks to the person who asked for this.\n- A suggestion changes only the word you clicked. `Ctrl/Cmd+Z` undoes it.\n- **Ignore** stops marking a word until you open another project. **Add to project** accepts a name or term, and saves it with the project.\n- In QC, words are underlined but can't be changed there. Record mode has no underlines.\n- Underlines in the text box, while you type, are still your browser's own. They don't know the words in your project.\n- **Script not in English?** Turn off **Underline misspelled words** in Settings, under Editing. If you had already turned off **Check before exporting**, underlines start off too.\n\nSee [Checking spelling and grammar](https://github.com/kyle95wm/Scribecue/blob/main/Guides/GETTING-STARTED.md#checking-spelling-and-grammar)."
+  },
+  {
     "version": "0.166.1",
     "date": "2026-12-30",
     "notes": "## Voices download from Hugging Face in the web version\n\n- In the web version, new downloads of Piper and Kokoro voices now come from Hugging Face, a site that hosts voice models. Before, they came from Scribecue's own site, which was running out of room.\n- Voices you've already downloaded stay in your browser. You don't need to download them again.\n- Your script still isn't sent anywhere for these voices. They read on your computer, as before. Hugging Face sees your IP address when you download one, as any site does.\n- Each download is checked before it's kept. A damaged or changed file is refused, with a message.\n- **Can't download a voice?** Your network may block Hugging Face. See [Troubleshooting](https://github.com/kyle95wm/Scribecue/blob/main/Guides/TROUBLESHOOTING.md).\n- Running Scribecue with Docker? Its voices work as they did."
