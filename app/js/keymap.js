@@ -86,7 +86,7 @@ export const GROUPS = [
   ]],
   ['Writing', [
     ['read', 'Read the selected block aloud', ['KeyV']],
-    ['fitToReading', 'Set the block’s end to where the reading finishes', ['Shift+KeyV']],
+    ['fitToReading', 'Read the block without the lead-in, and set its end', ['Shift+KeyV']],
     ['ttsPanel', 'Text to speech settings', ['Alt+Shift+KeyV']],
     ['soundsLike', 'Sounds like: how words in this block are said', ['Alt+Shift+KeyP']],
     ['comments', 'Comments', ['Alt+Shift+KeyC']],

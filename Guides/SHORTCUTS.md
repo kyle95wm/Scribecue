@@ -74,7 +74,7 @@ few differences.
 | `Q` `W` | Start −/+ 100 ms (with `Shift`: 10 ms) |
 | `E` `R` | End −/+ 100 ms (with `Shift`: 10 ms) |
 | `,` `.` | Move the block −/+ 100 ms (with `Shift`: 10 ms) |
-| `V` / `Shift+V` | [Read the block aloud](WRITING.md) / fit the block to the reading |
+| `V` / `Shift+V` | [Read the block aloud](WRITING.md), and end it where the reading finishes / the same, without the lead-in |
 | `[` `]` | Make the block's reading slower / faster (with `Shift`: by 1%) |
 | `L` | [Loop this block](TRANSCRIBING.md#hearing-a-block-again) until you finish editing it |
 | `Alt+Enter` | Start a [no-go zone](GETTING-STARTED.md#no-go-zones) at the playhead, then end it there |
